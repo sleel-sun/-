@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+// 校验 mac 产物：renderer 一致性、app.asar 内容、Info.plist、图标、Mach-O 架构、zip 完整性。
+// 用法：node scripts/verify.mjs
+
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const plist = require('plist');
+const asar = require('@electron/asar');
+
+const macDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const rootDir = path.resolve(macDir, '..');
+const releaseDir = path.join(rootDir, 'release', 'mac');
+const ARCHES = ['arm64', 'x64'];
+const RENDERER_FILES = ['index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'src/app.js', 'src/icons.js', 'src/model.js'];
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+const rel = (p) => path.relative(rootDir, p);
+const checks = [];
+function check(name, ok, detail = '') {
+  checks.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+}
+
+console.log('== 渲染层与 App 包 ==');
+for (const file of RENDERER_FILES) {
+  const rootFile = path.join(rootDir, file);
+  const copied = path.join(macDir, 'renderer', file);
+  if (!existsSync(rootFile)) {
+    check(`renderer 源文件存在 ${file}`, false);
+    continue;
+  }
+  const same = existsSync(copied) && sha256(await readFile(rootFile)) === sha256(await readFile(copied));
+  check(`renderer 与根目录一致 ${file}`, same);
+}
+
+const iconSha = sha256(await readFile(path.join(macDir, 'assets', 'icon.icns')));
+
+for (const arch of ARCHES) {
+  console.log(`\n== darwin ${arch} ==`);
+  const appDir = path.join(releaseDir, arch, 'Shiji.app');
+  const zipPath = path.join(releaseDir, `Shiji-macOS-${arch}.zip`);
+  const asarPath = path.join(appDir, 'Contents', 'Resources', 'app.asar');
+  const plistPath = path.join(appDir, 'Contents', 'Info.plist');
+  const binaryPath = path.join(appDir, 'Contents', 'MacOS', 'Shiji');
+  const frameworkPath = path.join(appDir, 'Contents', 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'Electron Framework');
+
+  check('Shiji.app 存在', existsSync(appDir), rel(appDir));
+  check('zip 存在', existsSync(zipPath), existsSync(zipPath) ? `${(await stat(zipPath)).size} 字节` : '');
+  check('app.asar 存在', existsSync(asarPath), existsSync(asarPath) ? `${(await stat(asarPath)).size} 字节` : '');
+
+  if (existsSync(plistPath)) {
+    const info = plist.parse(await readFile(plistPath, 'utf8'));
+    check('CFBundleDisplayName = 时迹', info.CFBundleDisplayName === '时迹', String(info.CFBundleDisplayName));
+    check('CFBundleName = 时迹', info.CFBundleName === '时迹', String(info.CFBundleName));
+    check('CFBundleIdentifier = com.shiji.app', info.CFBundleIdentifier === 'com.shiji.app', String(info.CFBundleIdentifier));
+    check('CFBundleIconFile = icon.icns', info.CFBundleIconFile === 'icon.icns', String(info.CFBundleIconFile));
+    check('CFBundleShortVersionString = 1.0.0', info.CFBundleShortVersionString === '1.0.0', String(info.CFBundleShortVersionString));
+    check('LSMinimumSystemVersion = 11.0', info.LSMinimumSystemVersion === '11.0', String(info.LSMinimumSystemVersion));
+    check('NSHighResolutionCapable = true', info.NSHighResolutionCapable === true || info.NSHighResolutionCapable === 'true', String(info.NSHighResolutionCapable));
+  }
+
+  const iconPath = path.join(appDir, 'Contents', 'Resources', 'icon.icns');
+  check('Resources/icon.icns 与源图标一致', existsSync(iconPath) && sha256(await readFile(iconPath)) === iconSha);
+
+  if (existsSync(asarPath)) {
+    const entries = asar.listPackage(asarPath).map((e) => e.replace(/\\/g, '/'));
+    check('app.asar 含 main.cjs / preload.cjs / package.json', ['/main.cjs', '/preload.cjs', '/package.json'].every((e) => entries.includes(e)));
+    check('app.asar 含 renderer/index.html', entries.includes('/renderer/index.html'));
+    check('app.asar 含托盘图标', entries.includes('/assets/trayTemplate.png') && entries.includes('/assets/tray.png'));
+    check('app.asar 不含 scripts/ 与 node_modules/', !entries.some((e) => e.startsWith('/scripts') || e.startsWith('/node_modules')), `共 ${entries.length} 个条目`);
+    let rendererOk = true;
+    for (const file of RENDERER_FILES) {
+      const asarData = asar.extractFile(asarPath, `renderer/${file}`);
+      const rootData = await readFile(path.join(rootDir, file));
+      if (sha256(asarData) !== sha256(rootData)) {
+        rendererOk = false;
+        check(`app.asar 内 renderer/${file} 与根目录一致`, false);
+      }
+    }
+    check('app.asar 内全部 renderer 文件与根目录一致', rendererOk);
+  }
+
+  if (existsSync(binaryPath)) {
+    const out = execFileSync('file', ['-b', binaryPath], { encoding: 'utf8' }).trim();
+    const want = arch === 'arm64' ? 'arm64' : 'x86_64';
+    check(`主可执行文件架构 ${want}`, out.includes('Mach-O') && out.includes(want), out.split(',')[0]);
+  }
+  if (existsSync(frameworkPath)) {
+    const out = execFileSync('file', ['-b', frameworkPath], { encoding: 'utf8' }).trim();
+    const want = arch === 'arm64' ? 'arm64' : 'x86_64';
+    check(`Electron Framework 架构 ${want}`, out.includes('Mach-O') && out.includes(want), out.split(',')[0]);
+  }
+
+  if (existsSync(zipPath)) {
+    let testOut = '';
+    let testOk = true;
+    try {
+      testOut = execFileSync('unzip', ['-tq', zipPath], { encoding: 'utf8' }).trim();
+    } catch (err) {
+      testOk = false;
+      testOut = String(err.message || err);
+    }
+    check('zip 完整性 unzip -tq', testOk && /No errors detected/.test(testOut), testOut.split('\n').pop());
+    const listing = execFileSync('unzip', ['-l', zipPath], { encoding: 'utf8' });
+    check('zip 根目录为 Shiji.app/', listing.includes('Shiji.app/Contents/Info.plist') && listing.includes('Shiji.app/Contents/Resources/app.asar'));
+    const info = execFileSync('zipinfo', ['-l', zipPath], { encoding: 'utf8' });
+    const links = info.split('\n').filter((l) => l.startsWith('l')).length;
+    check('zip 保留符号链接（Electron Framework）', links >= 10, `${links} 条符号链接`);
+  }
+}
+
+const failed = checks.filter((c) => !c.ok);
+console.log(`\n== 结果：${checks.length - failed.length}/${checks.length} 通过 ==`);
+if (failed.length) {
+  for (const f of failed) console.error(`FAIL: ${f.name} ${f.detail}`);
+  process.exit(1);
+}

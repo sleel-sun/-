@@ -1,0 +1,24 @@
+{
+  "appId": "com.shiji.app",
+  "appName": "时迹",
+  "webDir": "www",
+  "backgroundColor": "#f3f0e7",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "hostname": "localhost",
+    "cleartext": false,
+    "allowNavigation": []
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile",
+    "backgroundColor": "#f3f0e7",
+    "allowsLinkPreview": false
+  },
+  "android": {
+    "backgroundColor": "#f3f0e7",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

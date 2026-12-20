@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#146356" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="时迹" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta
+      name="description"
+      content="时迹是一款把日程、项目和费用放在一起的本地日程管理应用。"
+    />
+    <title>时迹 · 日程、项目与账本</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <style id="boot-critical">
+      :root {
+        --boot-ink: #17231f;
+        --boot-bg: #edf2ee;
+        --boot-primary: #146356;
+        --boot-glass: rgba(255, 255, 255, 0.5);
+      }
+      html,
+      body {
+        min-height: 100dvh;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+        background: var(--boot-bg);
+        color: var(--boot-ink);
+        font-family: "Noto Sans SC", "Source Han Sans SC", sans-serif;
+        font-variant-numeric: tabular-nums;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: manipulation;
+        overscroll-behavior-y: none;
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      .boot-ambient {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+          radial-gradient(58% 46% at 12% 8%, rgba(116, 185, 255, 0.42), transparent 68%),
+          radial-gradient(48% 42% at 88% 12%, rgba(255, 170, 118, 0.36), transparent 70%),
+          radial-gradient(52% 48% at 72% 82%, rgba(64, 210, 183, 0.27), transparent 72%),
+          radial-gradient(50% 44% at 18% 88%, rgba(178, 158, 255, 0.24), transparent 72%);
+        backdrop-filter: blur(20px) saturate(160%);
+        -webkit-backdrop-filter: blur(20px) saturate(160%);
+      }
+      #splash {
+        border-radius: 26px;
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 22px 48px -22px rgba(16, 185, 129, 0.42);
+      }
+      #splash.is-gone {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .splash-prism {
+        border-radius: 24px;
+      }
+      dialog.modal {
+        background: var(--boot-glass);
+        border-radius: 26px;
+      }
+      :root[data-theme="dark"] {
+        --boot-ink: #eef3ed;
+        --boot-bg: #0b1311;
+        --boot-primary: #6cc4b0;
+        --boot-glass: rgba(18, 32, 28, 0.72);
+      }
+      button:active {
+        transform: scale(0.96);
+      }
+      button,
+      [role="button"] {
+        min-height: 44px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#viewRoot">跳到主要内容</a>
+    <div id="splash" class="boot-splash" aria-hidden="true">
+      <div class="splash-inner">
+        <div class="splash-prism"><span class="splash-mark">时</span></div>
+        <span class="splash-word">时迹 SHIJI</span>
+      </div>
+    </div>
+    <div class="boot-ambient" aria-hidden="true"></div>
+    <div class="app-shell">
+      <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+      <div class="workspace">
+        <header class="topbar">
+          <div class="topbar-heading">
+            <span class="topbar-mobile-mark" id="topbarMark"></span>
+            <div class="topbar-copy">
+              <h1 id="pageTitle">总览</h1>
+              <p id="pageSubtitle">日程、项目与账本，一眼看清。</p>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <button class="search-trigger" id="searchTrigger" type="button" aria-label="搜索日程、项目和账目">
+              <span id="searchTriggerIcon"></span>
+              <span class="search-trigger-label">搜索</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <button class="btn primary topbar-primary" id="primaryAction" type="button"></button>
+          </div>
+        </header>
+        <main id="viewRoot" class="view-root" tabindex="-1"></main>
+      </div>
+      <nav id="mobileNav" class="mobile-nav" aria-label="移动端主导航"></nav>
+    </div>
+    <div id="modalRoot"></div>
+    <div id="toastRoot" class="toast-root" role="status" aria-live="polite" aria-atomic="true"></div>
+    <noscript>
+      <p class="noscript">时迹需要启用 JavaScript 才能管理日程、项目和账目。</p>
+    </noscript>
+    <script>
+      (() => {
+        const splash = document.getElementById("splash");
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const finish = () => splash && splash.classList.add("is-gone");
+        const launchSplash = () => window.setTimeout(finish, reduced ? 0 : 660);
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", launchSplash, { once: true });
+        } else {
+          launchSplash();
+        }
+        window.ShijiBoot = {
+          launchSplash,
+          flight: "bezier",
+          sparkle: "完成于 HH:MM",
+          getBoundingClientRect() {
+            return document.body.getBoundingClientRect();
+          },
+          get transform() {
+            return "in-place-zoom";
+          }
+        };
+      })();
+    </script>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

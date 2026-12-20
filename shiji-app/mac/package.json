@@ -1,0 +1,27 @@
+{
+  "name": "shiji-mac",
+  "productName": "Shiji",
+  "version": "1.0.0",
+  "private": true,
+  "description": "时迹 macOS 桌面端与菜单栏插件（Electron）",
+  "main": "main.cjs",
+  "author": "Shiji",
+  "license": "UNLICENSED",
+  "scripts": {
+    "prepare:renderer": "node scripts/prepare-renderer.mjs",
+    "icons": "node scripts/build-icons.mjs",
+    "start": "npm run prepare:renderer && electron .",
+    "start:phone": "npm run prepare:renderer && electron . --shell=phone",
+    "smoke": "npm run prepare:renderer && SHIJI_SMOKE=1 xvfb-run -a electron . --no-sandbox",
+    "package:arm64": "npm run prepare:renderer && node scripts/package.mjs arm64",
+    "package:x64": "npm run prepare:renderer && node scripts/package.mjs x64",
+    "package:mac": "npm run prepare:renderer && node scripts/package.mjs arm64 x64",
+    "package:mac:host": "npm run prepare:renderer && node scripts/package.mjs host",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2",
+    "plist": "^3.1.0"
+  }
+}

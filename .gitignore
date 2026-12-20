@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+npm-debug.log*
+
+# Generated build inputs and outputs
+shiji-app/mac/renderer/
+shiji-app/mac/release/
+shiji-app/release/
+shiji-app/mobile/www/
+shiji-app/mobile/android/
+shiji-app/mobile/ios/

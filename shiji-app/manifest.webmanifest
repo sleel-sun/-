@@ -1,0 +1,21 @@
+{
+  "name": "时迹 · 日程、项目与账本",
+  "short_name": "时迹",
+  "description": "把日程、项目和费用放在一起的本地日程管理应用。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F1E9",
+  "theme_color": "#146356",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

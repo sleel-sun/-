@@ -1,0 +1,114 @@
+name: Build Apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: shiji-app/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: shiji-app/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37" "build-tools;36.0.0"
+      - name: Install dependencies
+        run: npm ci
+      - name: Add Android platform
+        run: npm run add:android
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiji-android-debug-apk
+          path: shiji-app/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS Simulator App
+    runs-on: macos-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: shiji-app/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: shiji-app/mobile/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Ensure CocoaPods
+        run: command -v pod >/dev/null 2>&1 || brew install cocoapods
+      - name: Add iOS platform
+        run: npm run add:ios
+      - name: Build iOS Simulator app
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Archive Simulator app
+        run: |
+          cd ios/build/Build/Products/Debug-iphonesimulator
+          zip -qry "$GITHUB_WORKSPACE/shiji-ios-simulator.zip" App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiji-ios-simulator-app
+          path: shiji-ios-simulator.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS Desktop
+    runs-on: macos-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: shiji-app/mac
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: shiji-app/mac/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Package macOS apps
+        run: npm run package:mac
+      - name: Verify macOS packages
+        run: npm run verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiji-macos-desktop
+          path: shiji-app/mac/release/mac/Shiji-macOS-*.zip
+          if-no-files-found: error
