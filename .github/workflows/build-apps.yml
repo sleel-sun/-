@@ -319,7 +319,14 @@ jobs:
             gh release create "$tag" release-assets/* --title "时迹 ${tag#v}" --notes-file release-notes.md > /tmp/release-out.txt 2>&1
           fi
           rc=$?
+          publish_rc=0
+          publish_out=""
           if [ "$rc" -eq 0 ]; then
+            # gh release create 带附件时先建草稿、传完再发布；上传失败会留下草稿，
+            # 之后 upload --clobber 成功也不会自动发布，所以这里显式把草稿转正。
+            publish_out=$(gh release edit "$tag" --draft=false --latest 2>&1)
+            publish_rc=$?
+            echo "publish: $publish_out"
             for name in $(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null); do
               if [ ! -f "release-assets/$name" ]; then
                 echo "prune stale asset: $name"
@@ -327,11 +334,13 @@ jobs:
               fi
             done
           fi
-          echo "action=$action rc=$rc"
+          echo "action=$action rc=$rc publish_rc=$publish_rc"
           cat /tmp/release-out.txt
           echo "$action" > /tmp/release-action.txt
           echo "$rc" > /tmp/release-rc.txt
+          echo "$publish_rc" > /tmp/release-publish-rc.txt
           if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          if [ "$publish_rc" -ne 0 ]; then exit "$publish_rc"; fi
       - name: Record release status
         if: always()
         env:
@@ -346,10 +355,11 @@ jobs:
           action_path = pathlib.Path("/tmp/release-action.txt")
           rc_path = pathlib.Path("/tmp/release-rc.txt")
           out_path = pathlib.Path("/tmp/release-out.txt")
+          pub_path = pathlib.Path("/tmp/release-publish-rc.txt")
           status = {
               "tag": os.environ["TAG"],
               "action": action_path.read_text().strip() if action_path.exists() else "unknown",
-              "ok": rc_path.exists() and rc_path.read_text().strip() == "0",
+              "ok": rc_path.exists() and rc_path.read_text().strip() == "0" and (not pub_path.exists() or pub_path.read_text().strip() == "0"),
               "output": out_path.read_text(errors="replace")[-4000:] if out_path.exists() else "",
           }
           pathlib.Path("release-status/release.json").write_text(
