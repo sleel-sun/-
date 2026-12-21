@@ -78,7 +78,7 @@ PORT=8080 npm start
 | 目标 | 入口 | 产物 / 状态 |
 | --- | --- | --- |
 | macOS 桌面应用 + 菜单栏插件 | `mac/`（Electron 45.8.2，`com.shiji.app`） | `release/mac/Shiji-macOS-arm64.zip`、`release/mac/Shiji-macOS-x64.zip`，解压后为 `Shiji.app` |
-| 手机壳（Capacitor） | `mobile/`（`@capacitor/*` 9.2.0） | 外壳与 `www/` 已生成；本机无 Android SDK / Xcode，**未产出 APK / IPA** |
+| 手机壳（Capacitor） | `mobile/`（`@capacitor/*` 9.2.0） | 外壳与 `www/` 已生成；APK 与 iOS 模拟器包由 GitHub Actions 远端构建（见下） |
 
 打包与校验：
 
@@ -92,6 +92,18 @@ npm run verify
 macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口、右键打开菜单（新建日程、记一笔、手机预览、桌面工作台、退出）。详细行为、签名与 Gatekeeper 说明见 [`mac/README.md`](mac/README.md)，安装说明见 [`release/mac/README.md`](release/mac/README.md)。
 
 手机端当前可直接以 PWA 方式安装（HTTPS 部署后在浏览器“添加到主屏幕”）；要出原生安装包，在装有 Android Studio / JDK 21 / SDK 37 或 Xcode 的机器上进入 `mobile/`，先 `npm install && npm run prepare:www`，再执行 `npm run add:android` 或 `npm run add:ios`，并在对应 IDE 中构建、签名。详见 [`mobile/README.md`](mobile/README.md) 与 [`release/mobile/README.md`](release/mobile/README.md)。
+
+### 远端构建（GitHub Actions）
+
+推送到 `main` 或手动触发 `.github/workflows/build-apps.yml`，会在三个独立 job 中构建并把产物上传为 workflow artifact：
+
+| Job | 产物 | 说明 |
+| --- | --- | --- |
+| Android APK | `shiji-android-debug-apk` → `app-debug.apk` | JDK 21，`sdkmanager` 显式安装 `platforms;android-37.0`、`build-tools;37.0.0`，debug 签名 |
+| iOS 模拟器包 | `shiji-ios-simulator` → `shiji-ios-simulator.zip` | Xcode 工程走 Swift Package Manager（无 CocoaPods），`iphonesimulator` 未签名构建 |
+| macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.zip`、`Shiji-macOS-x64.zip` | 与本地 `npm run package:mac` 相同 |
+
+每次运行的结论和 Android 构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。注意 `android-actions/setup-android` 默认安装的 `tools` 包已不在 SDK 仓库里，工作流把它限制为 `platform-tools`，其余 SDK 组件由 `sdkmanager` 安装。
 
 ## 测试
 
