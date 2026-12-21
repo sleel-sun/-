@@ -28,6 +28,21 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Record Android toolchain
+        if: always()
+        run: |
+          {
+            echo "== toolchain =="
+            echo "JAVA_HOME=${JAVA_HOME:-}"
+            java -version 2>&1 || true
+            echo "ANDROID_HOME=${ANDROID_HOME:-}"
+            echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+            echo "sdkmanager=$(command -v sdkmanager || echo missing)"
+            sdkmanager --version 2>&1 || true
+            ls -la "${ANDROID_SDK_ROOT:-/tmp}" 2>&1 | head -20 || true
+          } | tee -a "$RUNNER_TEMP/android-build.log" || true
       - name: Install Android SDK platform
         run: |
           set -o pipefail
