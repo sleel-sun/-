@@ -3,7 +3,7 @@
 // 用法：node scripts/verify.mjs
 
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -120,15 +120,12 @@ for (const arch of ARCHES) {
   if (process.platform === 'darwin' || existsSync(dmgPath)) {
     check('dmg 存在', existsSync(dmgPath), existsSync(dmgPath) ? `${(await stat(dmgPath)).size} 字节` : '');
     if (existsSync(dmgPath)) {
-      let dmgOut = '';
-      let dmgOk = true;
-      try {
-        dmgOut = execFileSync('hdiutil', ['verify', dmgPath], { encoding: 'utf8' }).trim();
-      } catch (err) {
-        dmgOk = false;
-        dmgOut = String(err.message || err);
-      }
-      check('dmg 完整性 hdiutil verify', dmgOk && /VALID/i.test(dmgOut), dmgOut.split('\n').pop());
+      // hdiutil 把「is VALID」写到 stderr，stdout 只有 CRC 行，需要合并两路输出判断。
+      const dmgRun = spawnSync('hdiutil', ['verify', dmgPath], { encoding: 'utf8' });
+      const dmgOut = `${dmgRun.stdout || ''}\n${dmgRun.stderr || ''}${dmgRun.error ? `\n${dmgRun.error.message}` : ''}`.trim();
+      const dmgOk = dmgRun.status === 0 && /is VALID/i.test(dmgOut);
+      const dmgDetail = dmgOut.split('\n').filter((line) => /VALID|CRC32/.test(line)).join(' | ') || dmgOut.split('\n').pop();
+      check('dmg 完整性 hdiutil verify', dmgOk, dmgDetail);
     }
   }
 }
