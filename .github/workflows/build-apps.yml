@@ -257,6 +257,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: downloads
@@ -266,7 +267,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p release-assets
           find downloads -type f -name 'app-debug.apk' -exec cp {} release-assets/shiji-android-debug.apk \;
           find downloads -type f -name 'shiji-ios-simulator.zip' -exec cp {} release-assets/shiji-ios-simulator.zip \;
@@ -293,7 +294,46 @@ jobs:
           - 不登录时数据只保存在本机；账号同步需自行运行同步服务器，用法见 README「启用账号与多端同步」。
           NOTES
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" release-assets/* --clobber
+            action=upload
+            gh release upload "$tag" release-assets/* --clobber > /tmp/release-out.txt 2>&1
           else
-            gh release create "$tag" release-assets/* --title "时迹 ${tag#v}" --notes-file release-notes.md
+            action=create
+            gh release create "$tag" release-assets/* --title "时迹 ${tag#v}" --notes-file release-notes.md > /tmp/release-out.txt 2>&1
           fi
+          rc=$?
+          echo "action=$action rc=$rc"
+          cat /tmp/release-out.txt
+          echo "$action" > /tmp/release-action.txt
+          echo "$rc" > /tmp/release-rc.txt
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+      - name: Record release status
+        if: always()
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-status
+          python3 - <<'PY'
+          import json, os, pathlib
+          action_path = pathlib.Path("/tmp/release-action.txt")
+          rc_path = pathlib.Path("/tmp/release-rc.txt")
+          out_path = pathlib.Path("/tmp/release-out.txt")
+          status = {
+              "tag": os.environ["TAG"],
+              "action": action_path.read_text().strip() if action_path.exists() else "unknown",
+              "ok": rc_path.exists() and rc_path.read_text().strip() == "0",
+              "output": out_path.read_text(errors="replace")[-4000:] if out_path.exists() else "",
+          }
+          pathlib.Path("release-status/release.json").write_text(
+              json.dumps(status, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          cat release-status/release.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan release-status
+          git rm -rf --cached . >/dev/null
+          git add release-status/release.json
+          git commit -m "Record release status for ${TAG}"
+          git push --force origin release-status
