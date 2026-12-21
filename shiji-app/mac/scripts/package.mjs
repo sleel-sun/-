@@ -3,6 +3,7 @@
 // 产物：
 //   shiji-app/release/mac/<arch>/Shiji.app
 //   shiji-app/release/mac/Shiji-macOS-<arch>.zip
+//   shiji-app/release/mac/Shiji-macOS-<arch>.dmg（仅在 macOS 上构建时生成，使用 hdiutil）
 // 用法：node scripts/package.mjs arm64 x64   |   node scripts/package.mjs host
 
 import { packager } from '@electron/packager';
@@ -180,7 +181,28 @@ async function packageArch(arch) {
   const zipSize = (await stat(zipPath)).size;
   console.log(`[package] ${arch}: ${finalApp} | ${zipPath} (${(zipSize / 1024 / 1024).toFixed(1)} MiB)`);
 
-  return { arch, finalApp, zipPath, zipSize, asarSize: asarInfo.asarSize, plist: plistInfo.after };
+  // macOS 上额外生成 DMG（Linux 交叉打包没有 hdiutil，跳过）。
+  let dmgPath = null;
+  let dmgSize = 0;
+  if (process.platform === 'darwin') {
+    dmgPath = path.join(releaseDir, `Shiji-macOS-${arch}.dmg`);
+    await rm(dmgPath, { force: true });
+    const stageDir = path.join(releaseDir, `.dmg-${arch}`);
+    await rm(stageDir, { recursive: true, force: true });
+    await mkdir(stageDir, { recursive: true });
+    execFileSync('cp', ['-R', finalApp, stageDir], { stdio: 'inherit' });
+    execFileSync('ln', ['-s', '/Applications', path.join(stageDir, 'Applications')], { stdio: 'inherit' });
+    execFileSync(
+      'hdiutil',
+      ['create', '-volname', '时迹', '-srcfolder', stageDir, '-ov', '-format', 'UDZO', '-fs', 'HFS+', dmgPath],
+      { stdio: 'inherit' }
+    );
+    await rm(stageDir, { recursive: true, force: true });
+    dmgSize = (await stat(dmgPath)).size;
+    console.log(`[package] ${arch}: ${dmgPath} (${(dmgSize / 1024 / 1024).toFixed(1)} MiB)`);
+  }
+
+  return { arch, finalApp, zipPath, zipSize, dmgPath, dmgSize, asarSize: asarInfo.asarSize, plist: plistInfo.after };
 }
 
 async function main() {
@@ -200,6 +222,7 @@ async function main() {
   console.log('\n[package] 全部完成：');
   for (const r of results) {
     console.log(`  ${r.arch}: ${r.zipPath} (${(r.zipSize / 1024 / 1024).toFixed(1)} MiB)`);
+    if (r.dmgPath) console.log(`  ${r.arch}: ${r.dmgPath} (${(r.dmgSize / 1024 / 1024).toFixed(1)} MiB)`);
   }
 }
 

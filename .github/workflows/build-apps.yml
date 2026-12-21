@@ -94,24 +94,31 @@ jobs:
         run: npm ci
       - name: Add iOS platform
         run: npm run add:ios
-      - name: Build iOS Simulator app
+      - name: Build iOS device app (unsigned)
         run: |
+          set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj \
             -scheme App \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
-      - name: Archive Simulator app
+      - name: Package unsigned IPA
         run: |
-          cd ios/build/Build/Products/Debug-iphonesimulator
-          zip -qry "$GITHUB_WORKSPACE/shiji-ios-simulator.zip" App.app
+          rm -rf /tmp/shiji-ipa
+          mkdir -p /tmp/shiji-ipa/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app /tmp/shiji-ipa/Payload/App.app
+          rm -f "$GITHUB_WORKSPACE/Shiji-iOS-unsigned.ipa"
+          (cd /tmp/shiji-ipa && zip -qry "$GITHUB_WORKSPACE/Shiji-iOS-unsigned.ipa" Payload)
+          ls -la "$GITHUB_WORKSPACE/Shiji-iOS-unsigned.ipa"
       - uses: actions/upload-artifact@v4
         with:
-          name: shiji-ios-simulator-app
-          path: shiji-ios-simulator.zip
+          name: shiji-ios-ipa
+          path: Shiji-iOS-unsigned.ipa
           if-no-files-found: error
 
   macos:
@@ -137,7 +144,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: shiji-macos-desktop
-          path: shiji-app/release/mac/Shiji-macOS-*.zip
+          path: shiji-app/release/mac/Shiji-macOS-*.dmg
           if-no-files-found: error
 
   report:
@@ -233,7 +240,7 @@ jobs:
               cp "$file" "upload/${name}"
             fi
             printf '%s %s\n' "$name" "$size" >> upload/SIZES.txt
-          done < <(find downloads -type f \( -name '*.apk' -o -name '*.zip' \) -print0 | sort -z)
+          done < <(find downloads -type f \( -name '*.apk' -o -name '*.zip' -o -name '*.dmg' -o -name '*.ipa' \) -print0 | sort -z)
           sort upload/SIZES.txt -o upload/SIZES.txt
           ls -la upload
       - name: Push artifacts branch
@@ -270,8 +277,8 @@ jobs:
           set -uo pipefail
           mkdir -p release-assets
           find downloads -type f -name 'app-debug.apk' -exec cp {} release-assets/shiji-android-debug.apk \;
-          find downloads -type f -name 'shiji-ios-simulator.zip' -exec cp {} release-assets/shiji-ios-simulator.zip \;
-          find downloads -type f -name 'Shiji-macOS-*.zip' -exec cp {} release-assets/ \;
+          find downloads -type f -name '*.ipa' -exec cp {} release-assets/ \;
+          find downloads -type f -name 'Shiji-macOS-*.dmg' -exec cp {} release-assets/ \;
           ls -la release-assets
           tag="${GITHUB_REF_NAME}"
           cat > release-notes.md <<'NOTES'
@@ -285,12 +292,12 @@ jobs:
 
           ### 下载
           - `shiji-android-debug.apk` — Android 调试签名安装包
-          - `shiji-ios-simulator.zip` — iOS 模拟器 App
-          - `Shiji-macOS-arm64.zip` — macOS Apple Silicon 桌面版
-          - `Shiji-macOS-x64.zip` — macOS Intel 桌面版
+          - `Shiji-iOS-unsigned.ipa` — iOS 未签名 IPA（真机安装前需用 AltStore / Sideloadly / TrollStore 等重签）
+          - `Shiji-macOS-arm64.dmg` — macOS Apple Silicon 磁盘映像
+          - `Shiji-macOS-x64.dmg` — macOS Intel 磁盘映像
 
           ### 说明
-          - Android APK 为 debug 签名；iOS 包仅用于模拟器（未签名）；macOS 包未签名，首次打开需在「隐私与安全性」中放行。
+          - Android APK 为 debug 签名；iOS IPA 未签名（可能无法直接在官方签名设备上安装）；macOS DMG 内为 `Shiji.app`，未签名，首次打开请右键「打开」或在终端执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。
           - 不登录时数据只保存在本机；账号同步需自行运行同步服务器，用法见 README「启用账号与多端同步」。
           NOTES
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -301,6 +308,14 @@ jobs:
             gh release create "$tag" release-assets/* --title "时迹 ${tag#v}" --notes-file release-notes.md > /tmp/release-out.txt 2>&1
           fi
           rc=$?
+          if [ "$rc" -eq 0 ]; then
+            for name in $(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null); do
+              if [ ! -f "release-assets/$name" ]; then
+                echo "prune stale asset: $name"
+                gh release delete-asset "$tag" "$name" --yes >/dev/null 2>&1 || true
+              fi
+            done
+          fi
           echo "action=$action rc=$rc"
           cat /tmp/release-out.txt
           echo "$action" > /tmp/release-action.txt
@@ -310,6 +325,8 @@ jobs:
         if: always()
         env:
           TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           mkdir -p release-status
@@ -330,10 +347,12 @@ jobs:
           )
           PY
           cat release-status/release.json
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets --jq '{url: .url, draft: .isDraft, prerelease: .isPrerelease, assets: [.assets[] | {name: .name, size: .size}]}' > release-status/release-assets.json 2>/dev/null || echo '{}' > release-status/release-assets.json
+          cat release-status/release-assets.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan release-status
           git rm -rf --cached . >/dev/null
-          git add release-status/release.json
+          git add release-status/release.json release-status/release-assets.json
           git commit -m "Record release status for ${TAG}"
           git push --force origin release-status

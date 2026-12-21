@@ -103,7 +103,7 @@ npm run sync            # 等价于 node sync-server.mjs，默认 http://0.0.0.0
 ```bash
 cd mac
 npm install
-npm run package:mac   # 生成 release/mac 下两个架构的 zip
+npm run package:mac   # 在 macOS 上生成两个架构的 .dmg（同时保留 zip）；在 Linux 上交叉打包只生成 zip
 npm run verify
 ```
 
@@ -118,12 +118,14 @@ macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口�
 | Job | 产物 | 说明 |
 | --- | --- | --- |
 | Android APK | `shiji-android-debug-apk` → `app-debug.apk` | JDK 21，`sdkmanager` 显式安装 `platforms;android-37.0`、`build-tools;37.0.0`，debug 签名 |
-| iOS 模拟器包 | `shiji-ios-simulator` → `shiji-ios-simulator.zip` | Xcode 工程走 Swift Package Manager（无 CocoaPods），`iphonesimulator` 未签名构建 |
-| macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.zip`、`Shiji-macOS-x64.zip` | 与本地 `npm run package:mac` 相同 |
+| iOS IPA | `shiji-ios-ipa` → `Shiji-iOS-unsigned.ipa` | Xcode 工程走 Swift Package Manager（无 CocoaPods），`iphoneos` Release 未签名构建后封装 `Payload/App.app`；真机安装前需自行重签 |
+| macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` | 与本地 `npm run package:mac` 相同（macOS 上由 `hdiutil` 生成 UDZO 磁盘映像，内含 `Shiji.app` 与 `Applications` 链接） |
 
 每次运行的结论和 Android 构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。注意 `android-actions/setup-android` 默认安装的 `tools` 包已不在 SDK 仓库里，工作流把它限制为 `platform-tools`，其余 SDK 组件由 `sdkmanager` 安装。
 
 三个平台都构建成功时，`publish` job 还会把产物提交到 `build-artifacts` 分支的 `upload/` 目录（`SIZES.txt` 记录原始大小）；超过 95 MB 的文件按 90 MB 切成 `<文件名>.part00`、`.part01`…，可 `git fetch origin build-artifacts` 后在本地合并。
+
+推送形如 `v1.1.0` 的标签时，`release` job 会在三个构建都成功后下载 artifact、创建 GitHub Release，把 `shiji-android-debug.apk`、`Shiji-iOS-unsigned.ipa`、`Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` 作为附件上传（已存在则用 `--clobber` 覆盖并清掉旧附件），并把结果回写到 `release-status` 分支的 `release-status/release.json`。
 
 ## 测试
 

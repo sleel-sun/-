@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 校验 mac 产物：renderer 一致性、app.asar 内容、Info.plist、图标、Mach-O 架构、zip 完整性。
+// 校验 mac 产物：renderer 一致性、app.asar 内容、Info.plist、图标、Mach-O 架构、zip 完整性与 DMG（macOS 上必需）。
 // 用法：node scripts/verify.mjs
 
 import { createRequire } from 'node:module';
@@ -46,6 +46,7 @@ for (const arch of ARCHES) {
   console.log(`\n== darwin ${arch} ==`);
   const appDir = path.join(releaseDir, arch, 'Shiji.app');
   const zipPath = path.join(releaseDir, `Shiji-macOS-${arch}.zip`);
+  const dmgPath = path.join(releaseDir, `Shiji-macOS-${arch}.dmg`);
   const asarPath = path.join(appDir, 'Contents', 'Resources', 'app.asar');
   const plistPath = path.join(appDir, 'Contents', 'Info.plist');
   const binaryPath = path.join(appDir, 'Contents', 'MacOS', 'Shiji');
@@ -113,6 +114,22 @@ for (const arch of ARCHES) {
     const info = execFileSync('zipinfo', ['-l', zipPath], { encoding: 'utf8' });
     const links = info.split('\n').filter((l) => l.startsWith('l')).length;
     check('zip 保留符号链接（Electron Framework）', links >= 10, `${links} 条符号链接`);
+  }
+
+  // 在 macOS 上（CI 的 macos runner）DMG 是必需产物；Linux 交叉打包跳过。
+  if (process.platform === 'darwin' || existsSync(dmgPath)) {
+    check('dmg 存在', existsSync(dmgPath), existsSync(dmgPath) ? `${(await stat(dmgPath)).size} 字节` : '');
+    if (existsSync(dmgPath)) {
+      let dmgOut = '';
+      let dmgOk = true;
+      try {
+        dmgOut = execFileSync('hdiutil', ['verify', dmgPath], { encoding: 'utf8' }).trim();
+      } catch (err) {
+        dmgOk = false;
+        dmgOut = String(err.message || err);
+      }
+      check('dmg 完整性 hdiutil verify', dmgOk && /VALID/i.test(dmgOut), dmgOut.split('\n').pop());
+    }
   }
 }
 
