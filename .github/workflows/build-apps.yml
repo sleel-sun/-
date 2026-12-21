@@ -30,17 +30,30 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install Android SDK platform
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          set -o pipefail
+          (yes | sdkmanager --licenses >/dev/null || true) 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
       - name: Install dependencies
-        run: npm ci
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
       - name: Add Android platform
-        run: npm run add:android
+        run: |
+          set -o pipefail
+          npm run add:android 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
       - name: Build debug APK
         run: |
+          set -o pipefail
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
+      - name: Upload Android build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiji-android-build-log
+          path: ${{ runner.temp }}/android-build.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: shiji-android-debug-apk
@@ -150,6 +163,16 @@ jobs:
               },
               "artifacts": files,
           }
+          logs = []
+          for log_path in sorted(root.rglob("*.log")) if root.exists() else []:
+              try:
+                  logs.append({
+                      "path": str(log_path),
+                      "tail": log_path.read_text(encoding="utf-8", errors="replace")[-12000:],
+                  })
+              except Exception as error:
+                  logs.append({"path": str(log_path), "error": str(error)})
+          status["logs"] = logs
           pathlib.Path("build-status").mkdir(exist_ok=True)
           pathlib.Path("build-status/status.json").write_text(
               json.dumps(status, ensure_ascii=False, indent=2) + "\n",
