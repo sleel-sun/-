@@ -11,6 +11,10 @@ const ICONS = {
     '<path d="M19 7V5.5A2.5 2.5 0 0 0 16.5 3H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8.5a2.5 2.5 0 0 1-2.5 2.5h-14A2.5 2.5 0 0 1 2 17.5V5"/><path d="M16 11.5h5v4h-5a2 2 0 0 1 0-4z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>',
+  bell:
+    '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  play: '<path d="M7 4l12 8-12 8z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   sun:
     '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/>',
   moon: '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.7 6.7 0 0 0 9.8 9.8z"/>',
@@ -62,6 +66,36 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
   'bar-chart': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  cloud: '<path d="M17.5 19H7a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17.1 9.6 4.7 4.7 0 0 1 17.5 19z"/>',
+  'cloud-sun':
+    '<circle cx="9" cy="8" r="3"/><path d="M9 2.5V3M3.5 8H4M4.4 3.4l.5.5M13.6 3.4l-.5.5"/><path d="M8 20h9a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8 14.3 3.2 3.2 0 0 0 8 20z"/>',
+  'cloud-moon':
+    '<path d="M19 14A6.5 6.5 0 0 1 11.5 6a5.5 5.5 0 0 0 7.5 8z"/><path d="M8 20h8.5a3.2 3.2 0 0 0 .4-6.35A4.5 4.5 0 0 0 8.8 15 2.75 2.75 0 0 0 8 20z"/>',
+  'cloud-rain':
+    '<path d="M17.5 16H7a4 4 0 0 1-.6-7.9A5.5 5.5 0 0 1 17 6.6 4.7 4.7 0 0 1 17.5 16z"/><path d="M8 19v2M12 19v2M16 19v2"/>',
+  'cloud-snow':
+    '<path d="M17.5 16H7a4 4 0 0 1-.6-7.9A5.5 5.5 0 0 1 17 6.6 4.7 4.7 0 0 1 17.5 16z"/><path d="M8 20h.01M12 20h.01M16 20h.01"/>',
+  'cloud-lightning':
+    '<path d="M17.5 15H7a4 4 0 0 1-.6-7.9A5.5 5.5 0 0 1 17 5.6 4.7 4.7 0 0 1 17.5 15z"/><path d="m12 14.5-2 3.3h3.2L11.5 22"/>',
+  fog: '<path d="M4 8h16M3 12h18M5 16h14M7 20h10"/>',
+  'map-pin':
+    '<path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/>',
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+  eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3M8.5 21h7"/>',
+  paperclip:
+    '<path d="M20.5 11.5 12 20a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l7.8-7.8"/>',
+  image:
+    '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>',
+  send: '<path d="M21 3 3 10.5l7.5 3L14 21z"/><path d="M21 3 10.5 13.5"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  sparkles:
+    '<path d="M12 3.5 13.8 8 18.5 10 13.8 12 12 16.5 10.2 12 5.5 10l4.7-2z"/><path d="M19 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/><path d="M5 16.5l.6 1.4 1.4.6-1.4.6L5 20.5l-.6-1.4-1.4-.6 1.4-.6z"/>',
+  bot:
+    '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13.5" r="1"/><circle cx="15" cy="13.5" r="1"/><path d="M9 16.5h6"/>',
+  copy:
+    '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
 };
 
 export function icon(name, size = 18, className = '') {

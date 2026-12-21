@@ -1,3 +1,7 @@
+import { normalizeAiSettings } from './ai.js';
+import { NOTE_ATTACHMENT_MAX } from './attachments.js';
+import { normalizePlace } from './weather.js';
+
 export const STORE_KEY = 'shiji.app.v1';
 
 export const PROJECT_COLORS = [
@@ -17,6 +21,17 @@ export const PROJECT_STATUS = {
 
 export const EXPENSE_CATEGORIES = ['餐饮', '交通', '居住', '购物', '娱乐', '医疗', '学习', '其他'];
 export const INCOME_CATEGORIES = ['工资', '奖金', '理财', '兼职', '其他收入'];
+
+export const NOTE_COLLECTION_FALLBACK = '未分类';
+export const NOTE_MAX_TITLE = 120;
+export const NOTE_MAX_CONTENT = 20000;
+export const NOTE_TAG_MAX = 8;
+export const NOTE_COLLECTION_SUGGESTIONS = ['工作方法', '设计笔记', '读书摘录', '生活灵感'];
+export const NOTE_SORT_OPTIONS = [
+  { key: 'updated', label: '最近更新' },
+  { key: 'created', label: '最近创建' },
+  { key: 'title', label: '标题排序' },
+];
 
 export const CATEGORY_META = {
   餐饮: { icon: 'utensils', color: '#C4772B' },
@@ -266,6 +281,7 @@ function normalizeEvent(raw, validProjectIds) {
     start,
     end,
     allDay,
+    reminder: normalizeReminder(raw.reminder),
     projectId,
     note: String(raw.note ?? '').trim().slice(0, 600),
     done: Boolean(raw.done),
@@ -280,6 +296,144 @@ export function addMinutesToTime(time, minutes) {
   const [hour, minute] = time.split(':').map(Number);
   const total = Math.min(23 * 60 + 59, hour * 60 + minute + minutes);
   return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+}
+
+export const REMINDER_OPTIONS = [
+  { value: null, label: '不提醒' },
+  { value: 0, label: '准时提醒' },
+  { value: 5, label: '提前 5 分钟' },
+  { value: 15, label: '提前 15 分钟' },
+  { value: 30, label: '提前 30 分钟' },
+  { value: 60, label: '提前 1 小时' },
+  { value: 180, label: '提前 3 小时' },
+  { value: 1440, label: '提前 1 天' },
+];
+
+export const REMINDER_LOG_KEY = 'shiji.app.reminders.v1';
+export const SNOOZE_MINUTES = 10;
+export const ALL_DAY_REMINDER_HOUR = 9;
+const REMINDER_MAX_MINUTES = 60 * 24 * 7;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function normalizeReminder(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return null;
+  return Math.min(REMINDER_MAX_MINUTES, Math.round(number));
+}
+
+export function reminderText(reminder) {
+  const minutes = normalizeReminder(reminder);
+  if (minutes === null) return '不提醒';
+  if (minutes === 0) return '准时提醒';
+  if (minutes % 1440 === 0) return `提前 ${minutes / 1440} 天`;
+  if (minutes % 60 === 0) return `提前 ${minutes / 60} 小时`;
+  return `提前 ${minutes} 分钟`;
+}
+
+function localMs(dateStr, time) {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+}
+
+export function eventEndAt(event) {
+  if (!event || !isDateStr(event.date)) return null;
+  if (event.allDay) return localMs(event.date, '23:59') + 59_999;
+  return localMs(event.date, TIME_PATTERN.test(event.end) ? event.end : '23:59');
+}
+
+export function reminderAt(event) {
+  if (!event || !isDateStr(event.date)) return null;
+  const minutes = normalizeReminder(event.reminder);
+  if (minutes === null) return null;
+  const base = event.allDay
+    ? localMs(event.date, `${pad2(ALL_DAY_REMINDER_HOUR)}:00`)
+    : localMs(event.date, TIME_PATTERN.test(event.start) ? event.start : '09:00');
+  return base - minutes * 60_000;
+}
+
+export function reminderKey(event) {
+  const at = reminderAt(event);
+  return at === null ? null : `${event.id}|${at}`;
+}
+
+export function emptyReminderLog() {
+  return { version: 1, fired: {}, snooze: {} };
+}
+
+export function normalizeReminderLog(raw, now = Date.now()) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const keep = (map) => {
+    const out = {};
+    if (!map || typeof map !== 'object') return out;
+    for (const [key, value] of Object.entries(map)) {
+      const stamp = Number(value);
+      if (Number.isFinite(stamp) && stamp > now - 30 * DAY) out[key] = stamp;
+    }
+    return out;
+  };
+  return { version: 1, fired: keep(source.fired), snooze: keep(source.snooze) };
+}
+
+export function loadReminderLog(storage = globalThis.localStorage, now = Date.now()) {
+  try {
+    const raw = storage?.getItem(REMINDER_LOG_KEY);
+    if (raw) return normalizeReminderLog(JSON.parse(raw), now);
+  } catch {
+    // Ignore unreadable reminder log and start fresh.
+  }
+  return emptyReminderLog();
+}
+
+export function saveReminderLog(log, storage = globalThis.localStorage, now = Date.now()) {
+  try {
+    storage?.setItem(REMINDER_LOG_KEY, JSON.stringify(normalizeReminderLog(log, now)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function effectiveReminderAt(event, log, now) {
+  const key = reminderKey(event);
+  if (key === null) return null;
+  const snoozeUntil = Number(log?.snooze?.[key]);
+  if (Number.isFinite(snoozeUntil) && snoozeUntil > now) return snoozeUntil;
+  const at = reminderAt(event);
+  if (Number.isFinite(snoozeUntil) && snoozeUntil > 0 && snoozeUntil > at) return snoozeUntil;
+  return at;
+}
+
+export function dueReminders(state, now = Date.now(), log = emptyReminderLog()) {
+  return (Array.isArray(state?.events) ? state.events : [])
+    .filter((event) => {
+      if (event.done) return false;
+      const key = reminderKey(event);
+      if (key === null || log?.fired?.[key]) return false;
+      const end = eventEndAt(event);
+      if (end === null || now > end) return false;
+      const dueAt = effectiveReminderAt(event, log, now);
+      return dueAt !== null && now >= dueAt;
+    })
+    .sort((a, b) => reminderAt(a) - reminderAt(b));
+}
+
+export function reminderSchedule(state, now = Date.now(), { withinDays = 7, log = emptyReminderLog() } = {}) {
+  const horizon = now + withinDays * DAY;
+  return (Array.isArray(state?.events) ? state.events : [])
+    .map((event) => {
+      if (event.done) return null;
+      const key = reminderKey(event);
+      if (key === null || log?.fired?.[key]) return null;
+      const end = eventEndAt(event);
+      if (end === null || now > end) return null;
+      const at = effectiveReminderAt(event, log, now);
+      if (at === null || at > horizon) return null;
+      return { event, at, key };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.at - b.at);
 }
 
 function normalizeTransaction(raw, validProjectIds) {
@@ -305,6 +459,150 @@ function normalizeTransaction(raw, validProjectIds) {
   };
 }
 
+/* ---------- Knowledge base ---------- */
+export function normalizeNoteTags(value) {
+  const raw = Array.isArray(value) ? value : String(value ?? '').split(/[\s,，;；]+/);
+  const tags = [];
+  for (const item of raw) {
+    const tag = String(item ?? '').trim().replace(/^#+/, '').trim().slice(0, 24);
+    if (!tag) continue;
+    if (tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) continue;
+    tags.push(tag);
+    if (tags.length >= NOTE_TAG_MAX) break;
+  }
+  return tags;
+}
+
+export function normalizeNote(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title ?? '').trim().slice(0, NOTE_MAX_TITLE);
+  const content = String(raw.content ?? '')
+    .replace(/\r\n?/g, '\n')
+    .slice(0, NOTE_MAX_CONTENT);
+  if (!title && !content.trim()) return null;
+  const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now();
+  const updatedAt = Number.isFinite(Number(raw.updatedAt))
+    ? Number(raw.updatedAt)
+    : createdAt;
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 80) : uid('n'),
+    title: title || '未命名笔记',
+    content,
+    collection: String(raw.collection ?? '').trim().slice(0, 40),
+    projectId: typeof raw.projectId === 'string' ? raw.projectId.trim().slice(0, 80) : '',
+    tags: normalizeNoteTags(raw.tags),
+    attachments: (Array.isArray(raw.attachments) ? raw.attachments : [])
+      .map(normalizeAttachment)
+      .filter(Boolean)
+      .slice(0, NOTE_ATTACHMENT_MAX),
+    pinned: Boolean(raw.pinned),
+    createdAt,
+    updatedAt: Math.max(updatedAt, createdAt),
+  };
+}
+
+export function normalizeAttachment(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim().slice(0, 80) : '';
+  if (!id) return null;
+  const type = String(raw.type ?? '').trim().slice(0, 100) || 'application/octet-stream';
+  const size = Number(raw.size);
+  return {
+    id,
+    name: String(raw.name ?? '').trim().slice(0, 120) || '未命名文件',
+    type,
+    size: Number.isFinite(size) && size > 0 ? Math.round(size) : 0,
+    kind: /^image\//i.test(type) ? 'image' : 'file',
+    createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
+  };
+}
+
+export function noteCollection(note) {
+  return note?.collection || NOTE_COLLECTION_FALLBACK;
+}
+
+export function noteWordCount(note) {
+  return String(note?.content ?? '').replace(/\s+/g, '').length;
+}
+
+export function noteExcerpt(note, max = 140) {
+  const text = String(note?.content ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/[*_~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+function countBy(items, keyOf) {
+  const counts = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh'));
+}
+
+export function noteCollectionList(notes) {
+  return countBy(Array.isArray(notes) ? notes : [], noteCollection);
+}
+
+export function noteTagList(notes) {
+  const all = [];
+  for (const note of Array.isArray(notes) ? notes : []) {
+    for (const tag of note.tags || []) all.push({ tag });
+  }
+  return countBy(all, (item) => item.tag);
+}
+
+export function filterNotes(
+  notes,
+  { query = '', collection = 'all', tag = '', sort = 'updated', project = 'all' } = {},
+) {
+  const q = String(query ?? '').trim().toLowerCase();
+  const comparators = {
+    updated: (a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt,
+    created: (a, b) => b.createdAt - a.createdAt || b.updatedAt - a.updatedAt,
+    title: (a, b) => a.title.localeCompare(b.title, 'zh'),
+  };
+  const compare = comparators[sort] || comparators.updated;
+  return (Array.isArray(notes) ? notes : [])
+    .filter((note) => collection === 'all' || noteCollection(note) === collection)
+    .filter((note) => project === 'all' || (project === 'none' ? !note.projectId : note.projectId === project))
+    .filter((note) => !tag || (note.tags || []).includes(tag))
+    .filter((note) => {
+      if (!q) return true;
+      const haystack = `${note.title}\n${note.content}\n${noteCollection(note)}\n${(
+        note.tags || []
+      )
+        .map((tag) => `#${tag}`)
+        .join(' ')}`;
+      return haystack.toLowerCase().includes(q);
+    })
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || compare(a, b));
+}
+
+export function noteStats(notes, now = Date.now()) {
+  const list = Array.isArray(notes) ? notes : [];
+  const weekAgo = now - 7 * DAY;
+  return {
+    total: list.length,
+    pinned: list.filter((note) => note.pinned).length,
+    collections: noteCollectionList(list).length,
+    tags: noteTagList(list).length,
+    words: list.reduce((total, note) => total + noteWordCount(note), 0),
+    recent: list.filter((note) => note.updatedAt >= weekAgo).length,
+  };
+}
+
 export function normalizeState(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const projects = (Array.isArray(source.projects) ? source.projects : [])
@@ -317,11 +615,23 @@ export function normalizeState(raw) {
   const transactions = (Array.isArray(source.transactions) ? source.transactions : [])
     .map((transaction) => normalizeTransaction(transaction, projectIds))
     .filter(Boolean);
+  const notes = (Array.isArray(source.notes) ? source.notes : [])
+    .map(normalizeNote)
+    .filter(Boolean)
+    .map((note) => (note.projectId && !projectIds.has(note.projectId) ? { ...note, projectId: '' } : note));
   const settings = {
     monthlyBudget: roundMoney(clampNumber(source.settings?.monthlyBudget, 0, 6500)),
     theme: source.settings?.theme === 'dark' ? 'dark' : 'light',
+    defaultReminder:
+      source.settings?.defaultReminder === undefined
+        ? 15
+        : normalizeReminder(source.settings.defaultReminder),
+    desktopNotify: source.settings?.desktopNotify !== false,
+    reminderSound: source.settings?.reminderSound !== false,
+    weather: normalizePlace(source.settings?.weather),
+    ai: normalizeAiSettings(source.settings?.ai),
   };
-  return { version: 1, settings, projects, events, transactions };
+  return { version: 1, settings, projects, events, transactions, notes };
 }
 
 export function parseImportedState(raw) {
@@ -337,10 +647,16 @@ export function emptyState(settings = {}) {
     settings: {
       monthlyBudget: settings.monthlyBudget ?? 0,
       theme: settings.theme === 'dark' ? 'dark' : 'light',
+      defaultReminder: settings.defaultReminder === undefined ? 15 : settings.defaultReminder,
+      desktopNotify: settings.desktopNotify !== false,
+      reminderSound: settings.reminderSound !== false,
+      weather: normalizePlace(settings.weather),
+      ai: normalizeAiSettings(settings.ai),
     },
     projects: [],
     events: [],
     transactions: [],
+    notes: [],
   });
 }
 
@@ -584,6 +900,7 @@ export function seedState(now = new Date()) {
     projectId,
     note,
     done,
+    reminder: 15,
     createdAt: base - index * 60_000,
   }));
 
@@ -618,11 +935,110 @@ export function seedState(now = new Date()) {
     }),
   );
 
+  const noteSeeds = [
+    {
+      title: '每周复盘模板',
+      collection: '工作方法',
+      tags: ['复盘', '模板'],
+      pinned: true,
+      content: `## 这周做成了什么
+
+- 完成了 3 件原计划里的事
+- 记下每件事的产出，而不是忙碌感
+
+## 卡在哪里
+
+> 把「没做完」写清楚：是没时间、没想清楚，还是等别人回复？
+
+## 下周只做三件事
+
+1. 最重要的一件
+2. 推进一件长期事项
+3. 留一件给自己`,
+    },
+    {
+      title: '界面排版检查清单',
+      collection: '设计笔记',
+      tags: ['设计', '清单'],
+      pinned: false,
+      content: `## 发布前逐条过一遍
+
+- 一屏里只有一个主操作
+- 数字用等宽字体，表格列不跳动
+- 空状态要有下一步动作，而不只是「暂无数据」
+- 标题层级用字号和字重区分，不靠装饰
+- 深色模式重新看一遍对比度
+
+## 间距
+
+- 页面外边距 24px 起，卡片内边距 20px
+- 同一组控件内间距一致，组与组之间留出明显空档`,
+    },
+    {
+      title: '《设计中的设计》摘录',
+      collection: '读书摘录',
+      tags: ['读书', '设计'],
+      pinned: false,
+      content: `> 设计不是一种技能，而是捕捉事物本质的感觉能力和洞察能力。
+
+几个印象深的点：
+
+1. 把已知的事物陌生化，再重新设计
+2. 留白不是空，是让对方参与
+3. 技术到位之后，判断力才是分水岭
+
+**下一步**：把书中「日常用品再设计」的思路用到当前的首页改版。`,
+    },
+    {
+      title: '京都四天路线草稿',
+      collection: '生活灵感',
+      tags: ['旅行', '京都'],
+      pinned: false,
+      content: `## 第一天 · 东山
+
+- 上午：清水寺，早去避开人流
+- 下午：二年坂、三年坂慢慢走
+- 晚上：先斗町附近找一家小店
+
+## 第二天 · 岚山
+
+1. 竹林小径
+2. 天龙寺
+3. 保津川边坐一会儿
+
+\`\`\`
+出发前检查：护照、转换插头、IC 卡、雨伞
+\`\`\``,
+    },
+  ];
+
+  const notes = noteSeeds.map((seed, index) => ({
+    id: uid('n'),
+    title: seed.title,
+    content: seed.content,
+    collection: seed.collection,
+    tags: seed.tags,
+    projectId: '',
+    attachments: [],
+    pinned: seed.pinned,
+    createdAt: base - (index + 2) * DAY - index * 3_600_000,
+    updatedAt: base - index * 21_600_000,
+  }));
+
   return {
     version: 1,
-    settings: { monthlyBudget: 6500, theme: 'light' },
+    settings: {
+      monthlyBudget: 6500,
+      theme: 'light',
+      defaultReminder: 15,
+      desktopNotify: true,
+      reminderSound: true,
+      weather: null,
+      ai: normalizeAiSettings(null),
+    },
     projects,
     events,
     transactions,
+    notes,
   };
 }

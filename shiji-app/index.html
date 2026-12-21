@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#146356" />
+    <meta name="theme-color" content="#f7f4ee" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -11,17 +11,17 @@
     <meta name="format-detection" content="telephone=no" />
     <meta
       name="description"
-      content="时迹是一款把日程、项目和费用放在一起的本地日程管理应用。"
+      content="时迹是一款把日程、项目、费用、提醒和知识库笔记放在一起的本地日程管理应用。"
     />
     <title>时迹 · 日程、项目与账本</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <style id="boot-critical">
       :root {
-        --boot-ink: #17231f;
-        --boot-bg: #edf2ee;
-        --boot-primary: #146356;
-        --boot-glass: rgba(255, 255, 255, 0.5);
+        --boot-ink: #1f1b16;
+        --boot-bg: #f7f4ee;
+        --boot-primary: #1d5648;
+        --boot-glass: #fdfbf7;
       }
       html,
       body {
@@ -45,34 +45,77 @@
         position: fixed;
         inset: 0;
         z-index: -1;
+        display: block;
+        pointer-events: none;
         background:
-          radial-gradient(58% 46% at 12% 8%, rgba(116, 185, 255, 0.42), transparent 68%),
-          radial-gradient(48% 42% at 88% 12%, rgba(255, 170, 118, 0.36), transparent 70%),
-          radial-gradient(52% 48% at 72% 82%, rgba(64, 210, 183, 0.27), transparent 72%),
-          radial-gradient(50% 44% at 18% 88%, rgba(178, 158, 255, 0.24), transparent 72%);
-        backdrop-filter: blur(20px) saturate(160%);
-        -webkit-backdrop-filter: blur(20px) saturate(160%);
+          radial-gradient(58% 62% at 14% 16%, rgba(232, 176, 122, 0.3) 0%, transparent 62%),
+          radial-gradient(54% 58% at 86% 18%, rgba(127, 174, 154, 0.26) 0%, transparent 62%),
+          radial-gradient(60% 62% at 50% 92%, rgba(143, 177, 201, 0.24) 0%, transparent 64%),
+          radial-gradient(44% 50% at 90% 80%, rgba(180, 155, 189, 0.16) 0%, transparent 58%),
+          var(--boot-bg);
       }
       #splash {
-        border-radius: 26px;
-        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 22px 48px -22px rgba(16, 185, 129, 0.42);
+        background: transparent;
       }
       #splash.is-gone {
         opacity: 0;
         visibility: hidden;
       }
       .splash-prism {
+        width: 78px;
+        height: 78px;
         border-radius: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.82);
+        background: linear-gradient(
+          154deg,
+          rgba(255, 253, 247, 0.8) 0%,
+          rgba(248, 243, 233, 0.5) 52%,
+          rgba(255, 252, 245, 0.66) 100%
+        );
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+          inset 1px 0 0 rgba(255, 255, 255, 0.7),
+          0 24px 48px -20px rgba(16, 185, 129, 0.5),
+          0 6px 16px rgba(31, 27, 22, 0.08);
+        backdrop-filter: blur(18px) saturate(170%);
+        -webkit-backdrop-filter: blur(18px) saturate(170%);
+      }
+      .splash-mark {
+        color: var(--boot-primary);
+      }
+      .nav-droplet {
+        position: absolute;
+        border-radius: 16px;
+        pointer-events: none;
       }
       dialog.modal {
-        background: var(--boot-glass);
+        background: transparent;
         border-radius: 26px;
       }
       :root[data-theme="dark"] {
-        --boot-ink: #eef3ed;
-        --boot-bg: #0b1311;
-        --boot-primary: #6cc4b0;
-        --boot-glass: rgba(18, 32, 28, 0.72);
+        --boot-ink: #efe9de;
+        --boot-bg: #161513;
+        --boot-primary: #6fb3a0;
+        --boot-glass: #1c1a18;
+      }
+      :root[data-theme="dark"] .boot-ambient {
+        background:
+          radial-gradient(56% 62% at 16% 18%, rgba(111, 179, 160, 0.16) 0%, transparent 64%),
+          radial-gradient(52% 58% at 84% 20%, rgba(224, 104, 79, 0.12) 0%, transparent 62%),
+          radial-gradient(58% 60% at 50% 90%, rgba(143, 177, 201, 0.12) 0%, transparent 64%),
+          var(--boot-bg);
+      }
+      :root[data-theme="dark"] .splash-prism {
+        border-color: rgba(255, 255, 255, 0.16);
+        background: linear-gradient(
+          154deg,
+          rgba(255, 255, 255, 0.14) 0%,
+          rgba(28, 26, 24, 0.7) 52%,
+          rgba(255, 255, 255, 0.06) 100%
+        );
+        box-shadow:
+          inset 0 1.4px 0 rgba(255, 255, 255, 0.28),
+          0 24px 48px -20px rgba(0, 0, 0, 0.6);
       }
       button:active {
         transform: scale(0.96);
@@ -97,7 +140,7 @@
     <div id="splash" class="boot-splash" aria-hidden="true">
       <div class="splash-inner">
         <div class="splash-prism"><span class="splash-mark">时</span></div>
-        <span class="splash-word">时迹 SHIJI</span>
+        <span class="splash-word">时迹</span>
       </div>
     </div>
     <div class="boot-ambient" aria-hidden="true"></div>
@@ -113,6 +156,10 @@
             </div>
           </div>
           <div class="topbar-actions">
+            <button class="search-trigger reminder-trigger" id="reminderTrigger" type="button" data-action="open-reminders" aria-label="提醒中心">
+              <span id="reminderTriggerIcon"></span>
+              <span class="search-trigger-label">提醒</span>
+            </button>
             <button class="search-trigger" id="searchTrigger" type="button" aria-label="搜索日程、项目和账目">
               <span id="searchTriggerIcon"></span>
               <span class="search-trigger-label">搜索</span>
@@ -124,6 +171,9 @@
         <main id="viewRoot" class="view-root" tabindex="-1"></main>
       </div>
       <nav id="mobileNav" class="mobile-nav" aria-label="移动端主导航"></nav>
+      <button id="quickAddFab" class="fab-quick" type="button" data-action="open-quick-add" aria-label="快捷新建" aria-haspopup="dialog">
+        <span id="quickAddFabIcon" aria-hidden="true"></span>
+      </button>
     </div>
     <div id="modalRoot"></div>
     <div id="toastRoot" class="toast-root" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -141,17 +191,7 @@
         } else {
           launchSplash();
         }
-        window.ShijiBoot = {
-          launchSplash,
-          flight: "bezier",
-          sparkle: "完成于 HH:MM",
-          getBoundingClientRect() {
-            return document.body.getBoundingClientRect();
-          },
-          get transform() {
-            return "in-place-zoom";
-          }
-        };
+        window.ShijiBoot = { launchSplash };
       })();
     </script>
     <script type="module" src="./src/app.js"></script>

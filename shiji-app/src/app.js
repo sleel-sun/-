@@ -1,6 +1,16 @@
 import {
+  ALL_DAY_REMINDER_HOUR,
+  NOTE_COLLECTION_FALLBACK,
+  NOTE_COLLECTION_SUGGESTIONS,
+  NOTE_MAX_CONTENT,
+  NOTE_MAX_TITLE,
+  NOTE_SORT_OPTIONS,
+  NOTE_TAG_MAX,
   PROJECT_COLORS,
   PROJECT_STATUS,
+  REMINDER_OPTIONS,
+  SNOOZE_MINUTES,
+  addMinutesToTime,
   addDays,
   budgetSummary,
   categoriesFor,
@@ -9,25 +19,44 @@ import {
   dayLabel,
   diffDays,
   emptyState,
+  dueReminders,
   eventsOn,
   formatDateRange,
   fullDateLabel,
   isDateStr,
+  loadReminderLog,
   loadState,
   monthCells,
   monthKey,
   monthLabel,
   monthTransactions,
+  filterNotes,
+  noteCollection,
+  noteCollectionList,
+  noteExcerpt,
+  noteStats,
+  noteTagList,
+  noteWordCount,
+  normalizeNote,
+  normalizeNoteTags,
+  normalizeReminder,
+  pad2,
   parseImportedState,
   projectOrder,
   projectProgress,
   projectStats,
+  reminderAt,
+  reminderKey,
+  reminderSchedule,
+  reminderText,
   relativeDayLabel,
   roundMoney,
+  saveReminderLog,
   saveState,
   seedState,
   shiftMonth,
   sumTransactions,
+  toDateStr,
   todayStr,
   transactionsOn,
   uid,
@@ -38,13 +67,54 @@ import {
   weeklySpend,
 } from './model.js';
 import { icon, brandMark } from './icons.js';
+import { renderNoteMarkdown } from './markdown.js';
+import {
+  AI_DEFAULT_BASE_URL,
+  AI_DEFAULT_MODEL,
+  AI_NOTE_ACTION_LIST,
+  AI_QUICK_PROMPTS,
+  buildAssistantMessages,
+  isAiConfigured,
+  loadAiChat,
+  noteAiMessages,
+  normalizeAiSettings,
+  parseTagsFromAi,
+  saveAiChat,
+  streamChat,
+} from './ai.js';
+import {
+  ATTACHMENT_ACCEPT,
+  NOTE_ATTACHMENT_MAX,
+  blobToDataUrl,
+  clearAttachmentBlobs,
+  dataUrlToBlob,
+  deleteAttachmentBlobs,
+  fileSizeLabel,
+  getAttachmentBlob,
+  putAttachmentBlob,
+  validateAttachmentFile,
+} from './attachments.js';
+import { createSpeechController, isSpeechSupported } from './speech.js';
+import {
+  DEFAULT_PLACE,
+  fetchForecast,
+  forecastWindow,
+  geocodePlace,
+  loadWeatherCache,
+  normalizePlace,
+  samePlace,
+  saveWeatherCache,
+  weatherCacheFresh,
+} from './weather.js';
 
-const ROUTES = ['overview', 'calendar', 'projects', 'ledger'];
+const ROUTES = ['overview', 'calendar', 'projects', 'ledger', 'knowledge', 'assistant'];
 const ROUTE_TITLES = {
   overview: '总览',
   calendar: '日历',
   projects: '项目',
   ledger: '账本',
+  knowledge: '知识库',
+  assistant: 'AI 助手',
 };
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const MOD_LABEL = /Mac|iPhone|iPad/i.test(globalThis.navigator?.platform || '') ? '⌘ K' : 'Ctrl K';
@@ -61,11 +131,43 @@ let ui = {
   ledgerProject: 'all',
   ledgerQuery: '',
   paletteQuery: '',
+  kbCollection: 'all',
+  kbTag: '',
+  kbQuery: '',
+  kbSort: 'updated',
+  kbProject: 'all',
+  aiNoteIds: [],
+  aiNoteQuery: '',
+  aiIncludeWorkspace: true,
 };
 let projectDraft = null;
 let pendingConfirm = null;
 let toastTimer = null;
 let lastRenderedView = null;
+let reminderLog = loadReminderLog();
+let reminderQueue = [];
+let reminderTimer = null;
+let reminderAudio = null;
+
+const weather = {
+  status: 'idle',
+  place: null,
+  forecast: null,
+  fetchedAt: 0,
+  error: '',
+};
+let weatherRequestId = 0;
+let weatherTimer = null;
+
+let aiChat = loadAiChat();
+let aiStreaming = false;
+let aiAbort = null;
+let aiStreamingMessageId = '';
+let voiceSession = null;
+let navDropletState = null;
+let lastActionEl = null;
+let closingDialog = null;
+const odometerMemory = new Map();
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -92,19 +194,9 @@ function tint(hex, alpha = 0.14) {
 function moneySmart(value) {
   const number = roundMoney(Number(value) || 0);
   return `¥${number.toLocaleString('zh-CN', {
-    minimumFractionDigits: Number.isInteger(number) ? 0 : 2,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
-}
-
-function moneyWhole(value) {
-  return `¥${Math.round(Number(value) || 0).toLocaleString('zh-CN')}`;
-}
-
-function signedMoney(value) {
-  const number = roundMoney(Number(value) || 0);
-  const sign = number < 0 ? '-' : number > 0 ? '+' : '';
-  return `${sign}${moneySmart(Math.abs(number))}`;
 }
 
 function balanceMoney(value) {
@@ -123,6 +215,305 @@ function eventShortTime(event) {
 
 function eventTimeText(event) {
   return event.allDay ? '全天' : `${event.start} – ${event.end}`;
+}
+
+function reminderOptionsHtml(selected) {
+  const value = normalizeReminder(selected);
+  const current = value === null ? '' : String(value);
+  const options = [...REMINDER_OPTIONS];
+  if (value !== null && !options.some((option) => option.value === value)) {
+    options.splice(1, 0, { value, label: reminderText(value) });
+  }
+  return options
+    .map((option) => {
+      const optionValue = option.value === null ? '' : String(option.value);
+      return `<option value="${optionValue}" ${
+        optionValue === current ? 'selected' : ''
+      }>${esc(option.label)}</option>`;
+    })
+    .join('');
+}
+
+function eventReminderChip(event) {
+  if (event?.reminder === null || event?.reminder === undefined) return '';
+  return `<span class="reminder-chip">${icon('bell', 12)}${esc(reminderText(event.reminder))}</span>`;
+}
+
+function reminderWhen(at, now = Date.now()) {
+  const diff = at - now;
+  if (diff <= 0) return '待提醒';
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 1) return '即将提醒';
+  if (minutes < 60) return `${minutes} 分钟后`;
+  const date = new Date(at);
+  const day = relativeDayLabel(toDateStr(date), todayStr());
+  return `${day} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function notifyButtonLabel() {
+  if (typeof Notification === 'undefined') return '当前环境不支持系统通知';
+  if (Notification.permission === 'granted') return '系统通知已允许';
+  if (Notification.permission === 'denied') return '系统通知已被浏览器禁止';
+  return '允许系统通知';
+}
+
+function refreshNotifyControl() {
+  const label = document.querySelector('#notifyPermissionLabel');
+  const button = label?.closest('button');
+  const permission = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  if (label) label.textContent = notifyButtonLabel();
+  if (button) button.disabled = permission === 'granted' || permission === 'unsupported';
+  if (permission === 'granted') {
+    const checkbox = document.querySelector('#desktopNotify');
+    if (checkbox) checkbox.checked = true;
+  }
+}
+
+function unlockReminderAudio() {
+  try {
+    const AudioCtor = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AudioCtor) return;
+    reminderAudio = reminderAudio || new AudioCtor();
+    if (reminderAudio.state === 'suspended') reminderAudio.resume().catch(() => {});
+  } catch {
+    // Audio is an optional enhancement.
+  }
+}
+
+function playReminderChime() {
+  if (state.settings.reminderSound === false) return;
+  try {
+    unlockReminderAudio();
+    if (!reminderAudio) return;
+    const ctx = reminderAudio;
+    const base = ctx.currentTime + 0.02;
+    [880, 1174.66, 1318.51].forEach((frequency, index) => {
+      const start = base + index * 0.16;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.5);
+    });
+  } catch {
+    // Ignore audio failures (autoplay policy, missing output device).
+  }
+}
+
+function sendSystemNotification(event) {
+  if (state.settings.desktopNotify === false) return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    const project = event.projectId ? projectById(event.projectId) : null;
+    const note = new Notification('时迹 · 日程提醒', {
+      body: `${event.title}\n${eventTimeText(event)}${project ? ` · ${project.name}` : ''}`,
+      tag: `shiji-${event.id}`,
+      icon: './icon.svg',
+    });
+    note.onclick = () => {
+      try {
+        globalThis.ShijiDesktop?.showWindow?.();
+      } catch {
+        // 浏览器环境或不支持时忽略，仅依赖 window.focus。
+      }
+      globalThis.focus?.();
+      note.close();
+      if (document.querySelector('dialog.modal[open]')) closeAllDialogs();
+      openEventModal(event.id);
+    };
+  } catch {
+    // Some shells do not allow constructing notifications; the in-app dialog still works.
+  }
+}
+
+function presentReminder(event) {
+  playReminderChime();
+  sendSystemNotification(event);
+  const project = event.projectId ? projectById(event.projectId) : null;
+  const at = reminderAt(event);
+  openDialog(
+    `<div class="modal-card reminder-card">
+      <div class="modal-head">
+        <div>
+          ${at === null ? '' : `<p class="eyebrow">${esc(reminderWhen(at))}</p>`}
+          <h2>${icon('bell', 20)} 日程提醒</h2>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-action="reminder-dismiss" data-id="${esc(
+          event.id,
+        )}" aria-label="关闭提醒">${icon('x', 19)}</button>
+      </div>
+      <div class="modal-body">
+        <div class="reminder-event" style="${eventVars(event)}">
+          <span class="reminder-event-time">${esc(dayLabel(event.date))} · ${esc(
+            eventTimeText(event),
+          )}</span>
+          <strong class="reminder-event-title">${esc(event.title)}</strong>
+          <span class="reminder-event-meta">${
+            project
+              ? `<span class="project-inline"><i class="dot" style="background:${project.color}"></i>${esc(
+                  project.name,
+                )}</span>`
+              : '个人安排'
+          } · ${esc(reminderText(event.reminder))}</span>
+          ${event.note ? `<p class="reminder-event-note">${esc(event.note)}</p>` : ''}
+        </div>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-foot-left">
+          <button class="btn subtle small" type="button" data-action="reminder-snooze" data-id="${esc(
+            event.id,
+          )}">${icon('clock', 15)} ${SNOOZE_MINUTES} 分钟后再提醒</button>
+        </div>
+        <div class="modal-foot-right">
+          <button class="btn ghost small" type="button" data-action="reminder-complete" data-id="${esc(
+            event.id,
+          )}">${icon('check', 15)} 标记完成</button>
+          <button class="btn primary" type="button" data-action="reminder-dismiss" data-id="${esc(
+            event.id,
+          )}">知道了</button>
+        </div>
+      </div>
+    </div>`,
+    'sm',
+  );
+}
+
+function showNextReminder() {
+  if (document.querySelector('dialog.modal[open]')) return;
+  while (reminderQueue.length) {
+    const id = reminderQueue.shift();
+    const event = state.events.find((item) => item.id === id && !item.done);
+    if (!event) continue;
+    presentReminder(event);
+    return;
+  }
+}
+
+function checkReminders() {
+  if (!state) return;
+  const now = Date.now();
+  const due = dueReminders(state, now, reminderLog);
+  if (due.length) {
+    for (const event of due) {
+      const key = reminderKey(event);
+      if (!key) continue;
+      reminderLog.fired[key] = now;
+      delete reminderLog.snooze[key];
+      if (!reminderQueue.includes(event.id)) reminderQueue.push(event.id);
+    }
+    saveReminderLog(reminderLog, undefined, now);
+    renderChrome();
+  }
+  showNextReminder();
+}
+
+function openReminderCenter() {
+  const now = Date.now();
+  const items = reminderSchedule(state, now, { withinDays: 7, log: reminderLog });
+  const rows = items
+    .map(({ event, at }) => {
+      const project = event.projectId ? projectById(event.projectId) : null;
+      return `<button class="reminder-row" type="button" data-action="reminder-edit" data-id="${esc(
+        event.id,
+      )}">
+        <span class="reminder-row-icon">${icon('bell', 16)}</span>
+        <span class="reminder-row-body">
+          <span class="reminder-row-title">${esc(event.title)}</span>
+          <span class="reminder-row-meta">${esc(dayLabel(event.date))} · ${esc(
+            eventTimeText(event),
+          )}${project ? ` · ${esc(project.name)}` : ''} · ${esc(reminderText(event.reminder))}</span>
+        </span>
+        <span class="reminder-row-when">${esc(reminderWhen(at, now))}</span>
+      </button>`;
+    })
+    .join('');
+  const enabled = state.settings.desktopNotify !== false;
+  const permission = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  const hint =
+    enabled && permission === 'granted'
+      ? '到点时会弹出应用内提醒，并发送系统通知。'
+      : '到点时会弹出应用内提醒。在「设置与数据 → 日程提醒」中可开启系统通知与提示音。';
+  openDialog(
+    `<div class="modal-card reminder-center">
+      <div class="modal-head">
+        <div>
+          <h2>提醒中心</h2>
+          <p class="modal-sub">接下来 7 天会触发的日程提醒。</p>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+          'x',
+          19,
+        )}</button>
+      </div>
+      <div class="modal-body">
+        ${
+          items.length
+            ? `<div class="reminder-list">${rows}</div>`
+            : `<div class="empty-state compact">
+                <span class="empty-icon">${icon('bell', 22)}</span>
+                <h4>接下来 7 天没有提醒</h4>
+                <p>在日程里选择「提醒」时间，到点后会在这里和系统通知里提示你。</p>
+              </div>`
+        }
+        <p class="field-hint reminder-hint">${icon('info', 14)}<span>${esc(hint)}</span></p>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-foot-left"><span class="field-hint">提醒在应用运行时生效</span></div>
+        <div class="modal-foot-right">
+          <button class="btn subtle" type="button" data-action="reminder-settings">${icon(
+            'sliders',
+            16,
+          )} 提醒设置</button>
+          <button class="btn primary" type="button" data-action="close-modal">关闭</button>
+        </div>
+      </div>
+    </div>`,
+    'md',
+  );
+}
+
+async function requestNotifyPermission() {
+  if (typeof Notification === 'undefined') {
+    toast('当前环境不支持系统通知', 'danger');
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    state.settings.desktopNotify = permission === 'granted';
+    saveState(state);
+    refreshNotifyControl();
+    if (permission === 'granted') {
+      toast('系统通知已开启');
+    } else if (permission === 'denied') {
+      toast('浏览器已禁止系统通知，可在站点设置中重新允许。', 'danger');
+    }
+  } catch {
+    toast('无法请求系统通知权限', 'danger');
+  }
+}
+
+function sendTestReminder() {
+  const now = new Date();
+  const start = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  presentReminder({
+    id: `test-${now.getTime()}`,
+    title: '测试提醒：时迹提醒功能运行正常',
+    date: todayStr(),
+    start,
+    end: addMinutesToTime(start, 30),
+    allDay: false,
+    reminder: 0,
+    projectId: null,
+    note: '看到这条提醒，说明应用内提醒已经可用；开启系统通知后还会收到桌面通知。',
+    done: false,
+    completedAt: null,
+    createdAt: Date.now(),
+  });
 }
 
 function projectOptions(selectedId = '', noneLabel = '不关联项目') {
@@ -175,46 +566,32 @@ function categoryBreakdown(transactions, type = 'expense', max = 5) {
   return top;
 }
 
-function renderDonut(items, total, centerLabel) {
-  let running = 0;
-  const stops = items.map((item) => {
-    const start = running;
-    running = Math.min(100, running + (total > 0 ? (item.total / total) * 100 : 0));
-    return `${item.color} ${start.toFixed(2)}% ${running.toFixed(2)}%`;
-  });
-  const legend = items
-    .map(
-      (item) => `<div class="legend-item" style="--cat-color:${item.color}">
-        <span class="legend-dot"></span>
-        <span class="legend-name">${esc(item.name)}</span>
-        <span class="legend-value">${moneySmart(item.total)}</span>
-        <span class="legend-pct">${total > 0 ? Math.round((item.total / total) * 100) : 0}%</span>
-      </div>`,
-    )
+function renderCategoryRank(items, total) {
+  const max = Math.max(1, ...items.map((item) => item.total));
+  const rows = items
+    .map((item) => {
+      const share = total > 0 ? Math.round((item.total / total) * 100) : 0;
+      const width = Math.max(4, (item.total / max) * 100);
+      return `<div class="rank-row" style="--cat-color:${item.color}">
+        <span class="rank-name">${esc(item.name)}</span>
+        <span class="rank-track" aria-hidden="true"><span class="rank-fill" style="width:${width.toFixed(
+          1,
+        )}%"></span></span>
+        <span class="rank-amount">${moneySmart(item.total)}<span class="rank-pct">${share}%</span></span>
+      </div>`;
+    })
     .join('');
-  return `<div class="donut-layout">
-    <div class="donut" role="img" aria-label="${esc(centerLabel)}合计 ${moneySmart(
-      total,
-    )}" style="background: conic-gradient(${stops.join(', ')})">
-      <div class="donut-center"><span>${esc(centerLabel)}</span><strong>${moneySmart(total)}</strong></div>
-    </div>
-    <div class="legend">${legend}</div>
-  </div>`;
+  return `<div class="rank-list">${rows}</div>`;
 }
 
-function statCard({ tone, label, iconName, value, unit = '', sub, bar = 0, fx = '' }) {
-  const width = Math.max(0, Math.min(100, Number(bar) || 0));
-  return `<article class="stat-card tone-${tone}"${fx ? ` data-fx="${esc(fx)}"` : ''}>
-    <div class="stat-top"><span class="stat-label">${esc(label)}</span><span class="stat-icon">${icon(
-      iconName,
-      17,
-    )}</span></div>
-    <div class="stat-value-row"><strong class="stat-value">${value}</strong>${
-      unit ? `<span class="stat-unit">${esc(unit)}</span>` : ''
-    }</div>
-    <p class="stat-sub">${sub}</p>
-    <div class="stat-bar" aria-hidden="true"><span style="width:${width.toFixed(1)}%"></span></div>
-  </article>`;
+function figureCard({ label, value, unit = '', sub = '', alert = false }) {
+  return `<div class="figure${alert ? ' is-alert' : ''}">
+    <span class="figure-label">${esc(label)}</span>
+    <span class="figure-value kpi-odometer" data-odo="${esc(label)}">${value}${
+      unit ? `<small>${esc(unit)}</small>` : ''
+    }</span>
+    <span class="figure-sub">${sub}</span>
+  </div>`;
 }
 
 /* ---------- Rendering: chrome ---------- */
@@ -223,7 +600,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = resolved;
   document.documentElement.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#101815' : '#f3f0e7');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#161513' : '#f7f4ee');
 }
 
 function renderChrome() {
@@ -236,6 +613,8 @@ function renderChrome() {
     { view: 'calendar', label: '日历', iconName: 'calendar', badge: 0 },
     { view: 'projects', label: '项目', iconName: 'folder', badge: activeProjects },
     { view: 'ledger', label: '账本', iconName: 'wallet', badge: 0 },
+    { view: 'knowledge', label: '知识', iconName: 'book-open', badge: state.notes.length },
+    { view: 'assistant', label: 'AI 助手', shortLabel: '助手', iconName: 'sparkles', badge: 0 },
   ];
   const sidebar = document.querySelector('#sidebar');
   if (sidebar) {
@@ -281,22 +660,40 @@ function renderChrome() {
         (item) => `<a class="mobile-link ${item.view === ui.view ? 'active' : ''}" href="#${
           item.view
         }" ${item.view === ui.view ? 'aria-current="page"' : ''}>
-          ${icon(item.iconName, 20)}<span>${item.label}</span>
+          ${icon(item.iconName, 20)}<span>${item.shortLabel || item.label}</span>
         </a>`,
       )
       .join('')}
       <button class="mobile-link" type="button" data-action="open-settings">
         ${icon('sliders', 20)}<span>设置</span>
       </button>`;
+    syncNavDroplet(true);
   }
 
   const mark = document.querySelector('#topbarMark');
   if (mark) mark.innerHTML = brandMark(32);
 
+  const fabIcon = document.querySelector('#quickAddFabIcon');
+  if (fabIcon && !fabIcon.firstChild) fabIcon.innerHTML = icon('plus', 26);
+
   const searchTrigger = document.querySelector('#searchTrigger');
   if (searchTrigger) {
     searchTrigger.innerHTML = `${icon('search', 18)}<span class="search-trigger-label">搜索</span><kbd>${MOD_LABEL}</kbd>`;
-    searchTrigger.setAttribute('aria-label', `搜索日程、项目和账目（${MOD_LABEL}）`);
+    searchTrigger.setAttribute('aria-label', `搜索日程、项目、账目和笔记（${MOD_LABEL}）`);
+  }
+
+  const reminderTrigger = document.querySelector('#reminderTrigger');
+  if (reminderTrigger) {
+    const upcoming = reminderSchedule(state, Date.now(), { withinDays: 7, log: reminderLog });
+    reminderTrigger.innerHTML = `${icon('bell', 18)}<span class="search-trigger-label">提醒</span>${
+      upcoming.length
+        ? `<span class="reminder-count" aria-hidden="true">${upcoming.length}</span>`
+        : ''
+    }`;
+    reminderTrigger.setAttribute(
+      'aria-label',
+      upcoming.length ? `提醒中心，接下来 7 天有 ${upcoming.length} 条提醒` : '提醒中心',
+    );
   }
 
   const current = routeFromHash();
@@ -315,6 +712,20 @@ function renderChrome() {
         : '把计划拆成可追踪的任务',
     },
     ledger: { title: '账本', subtitle: `${monthLabel(ui.ledgerMonth)} · 记录每一笔` },
+    knowledge: {
+      title: '知识库',
+      subtitle: state.notes.length
+        ? `${state.notes.length} 篇笔记 · 最近更新 ${noteTimeLabel(
+            Math.max(...state.notes.map((note) => note.updatedAt)),
+          )}`
+        : '把读到的、想到的，收进自己的栏目',
+    },
+    assistant: {
+      title: 'AI 助手',
+      subtitle: isAiConfigured(state.settings.ai)
+        ? `${state.settings.ai.model} · 对话与笔记整理`
+        : '配置好接口后，在对话和笔记里使用 AI',
+    },
   }[current];
   const pageTitle = document.querySelector('#pageTitle');
   const pageSubtitle = document.querySelector('#pageSubtitle');
@@ -328,12 +739,79 @@ function renderChrome() {
       calendar: { action: 'new-event', label: '新建日程' },
       projects: { action: 'new-project', label: '新建项目' },
       ledger: { action: 'new-transaction', label: '记一笔' },
+      knowledge: { action: 'new-note', label: '新建笔记' },
+      assistant: { action: 'ai-new-chat', label: '新对话' },
     }[current];
     primaryAction.dataset.action = primary.action;
     primaryAction.dataset.date = '';
     primaryAction.innerHTML = `${icon('plus', 18)}<span>${primary.label}</span>`;
   }
   document.title = `${ROUTE_TITLES[current]} · 时迹`;
+}
+
+function animateOdometer() {
+  const reduce = prefersReducedMotion();
+  document.querySelectorAll('.kpi-odometer[data-odo]').forEach((node) => {
+    const key = node.dataset.odo;
+    const now = (node.textContent || '').trim();
+    const prev = odometerMemory.get(key);
+    odometerMemory.set(key, now);
+    if (reduce || prev === undefined || prev === now) return;
+    node.classList.remove('is-rolling');
+    void node.offsetWidth;
+    node.classList.add('is-rolling');
+    globalThis.setTimeout(() => node.classList.remove('is-rolling'), 480);
+  });
+}
+
+function syncNavDroplet(animate = true) {
+  const nav = document.querySelector('#mobileNav');
+  if (!nav) return;
+  let thumb = nav.querySelector('.nav-droplet');
+  const active = nav.querySelector('.mobile-link.active');
+  if (!active) {
+    if (thumb) thumb.remove();
+    navDropletState = null;
+    return;
+  }
+  if (!thumb) {
+    thumb = document.createElement('span');
+    thumb.className = 'nav-droplet';
+    thumb.setAttribute('aria-hidden', 'true');
+    nav.prepend(thumb);
+  }
+  const navRect = nav.getBoundingClientRect();
+  const rect = active.getBoundingClientRect();
+  if (!navRect.width || !rect.width) return;
+  const x = rect.left - navRect.left;
+  const y = rect.top - navRect.top;
+  const prev = navDropletState;
+  thumb.style.width = `${rect.width}px`;
+  thumb.style.height = `${rect.height}px`;
+  thumb.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1, 1)`;
+  navDropletState = { x, y, w: rect.width, h: rect.height };
+  if (!prev || !animate || prefersReducedMotion() || Math.abs(prev.x - x) < 1) return;
+  const dx = x - prev.x;
+  const stretch = Math.min(0.34, (Math.abs(dx) / Math.max(1, rect.width)) * 0.22);
+  const squash = 1 / Math.sqrt(1 + stretch);
+  thumb.animate(
+    [
+      { transform: `translate3d(${prev.x}px, ${prev.y}px, 0) scale(0.94, 1.12)` },
+      {
+        transform: `translate3d(${x}px, ${y}px, 0) scale(${(1 + stretch).toFixed(3)}, ${squash.toFixed(3)})`,
+        offset: 0.58,
+      },
+      {
+        transform: `translate3d(${x}px, ${y}px, 0) scale(${(1 - stretch * 0.25).toFixed(3)}, ${(
+          1 +
+          stretch * 0.12
+        ).toFixed(3)})`,
+        offset: 0.82,
+      },
+      { transform: `translate3d(${x}px, ${y}px, 0) scale(1, 1)` },
+    ],
+    { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  );
 }
 
 function renderApp() {
@@ -348,9 +826,190 @@ function renderApp() {
   if (ui.view === 'overview') body = renderOverview();
   else if (ui.view === 'calendar') body = renderCalendar();
   else if (ui.view === 'projects') body = renderProjects();
-  else body = renderLedger();
+  else if (ui.view === 'ledger') body = renderLedger();
+  else if (ui.view === 'knowledge') body = renderKnowledge();
+  else body = renderAssistant();
   root.innerHTML = `<div class="${animate ? 'view-enter' : ''}">${body}</div>`;
+  animateOdometer();
   root.setAttribute('aria-label', `${ROUTE_TITLES[ui.view]}视图`);
+  if (ui.view === 'assistant') {
+    const box = document.querySelector('#aiMessages');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+}
+
+/* ---------- Weather ---------- */
+function weatherPlace() {
+  return normalizePlace(state?.settings?.weather) || DEFAULT_PLACE;
+}
+
+function weatherStale() {
+  return !weatherCacheFresh({ forecast: weather.forecast, fetchedAt: weather.fetchedAt }, Date.now());
+}
+
+function temperatureText(value) {
+  if (value === null || value === undefined) return '—';
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? `${Math.round(numeric)}°` : '—';
+}
+
+function weatherCityInputValue() {
+  const saved = normalizePlace(state.settings.weather);
+  return saved && saved.name !== '当前位置' ? saved.name : '';
+}
+
+async function refreshWeather() {
+  const place = weatherPlace();
+  const requestId = ++weatherRequestId;
+  weather.place = place;
+  weather.error = '';
+  const showLoading = !weather.forecast || weather.status === 'error' || weather.status === 'idle';
+  if (showLoading) {
+    weather.status = weather.forecast ? weather.status : 'loading';
+    if (ui.view === 'overview') renderApp();
+  }
+  try {
+    const forecast = await fetchForecast(place);
+    if (requestId !== weatherRequestId) return;
+    weather.forecast = forecast;
+    weather.fetchedAt = Date.now();
+    weather.status = 'ready';
+    saveWeatherCache({ place, forecast, fetchedAt: weather.fetchedAt });
+  } catch (error) {
+    if (requestId !== weatherRequestId) return;
+    weather.error = error?.message || '网络错误';
+    weather.status = weather.forecast ? 'stale' : 'error';
+  }
+  if (ui.view === 'overview') renderApp();
+}
+
+function applyWeatherPlace() {
+  weatherRequestId += 1;
+  weather.place = weatherPlace();
+  weather.forecast = null;
+  weather.fetchedAt = 0;
+  weather.status = 'idle';
+  weather.error = '';
+  refreshWeather();
+}
+
+function initWeather() {
+  const cached = loadWeatherCache();
+  const place = weatherPlace();
+  weather.place = place;
+  if (cached && samePlace(cached.place, place)) {
+    weather.forecast = cached.forecast;
+    weather.fetchedAt = cached.fetchedAt;
+    weather.status = 'ready';
+  }
+  if (weatherStale()) refreshWeather();
+  weatherTimer = globalThis.setInterval(() => {
+    if (weatherStale()) refreshWeather();
+  }, 10 * 60 * 1000);
+}
+
+function locateWeather() {
+  const geolocation = globalThis.navigator?.geolocation;
+  if (!geolocation?.getCurrentPosition) {
+    toast('当前环境无法定位，请在设置里填写城市', 'danger');
+    return;
+  }
+  getCurrentPosition(geolocation);
+}
+
+function getCurrentPosition(geolocation) {
+  geolocation.getCurrentPosition(
+    (position) => {
+      const place = normalizePlace({
+        name: '当前位置',
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+      if (!place) {
+        toast('定位失败，请稍后再试', 'danger');
+        return;
+      }
+      state.settings.weather = place;
+      saveState(state);
+      applyWeatherPlace();
+      renderApp();
+      toast('已切换到当前位置');
+    },
+    () => {
+      toast('定位不可用，请在设置里填写城市', 'danger');
+    },
+    { enableHighAccuracy: false, timeout: 9000, maximumAge: 10 * 60 * 1000 },
+  );
+}
+
+function renderWeather() {
+  const place = weather.place || weatherPlace();
+  const head = `<div class="weather-head">
+    <span class="weather-place">${icon('map-pin', 13)}${esc(place.name)}</span>
+    <span class="weather-updated">${
+      weather.forecast && weather.fetchedAt
+        ? `${completedClock(weather.fetchedAt)} 更新${weather.status === 'stale' ? ' · 本次更新失败' : ''}`
+        : ''
+    }</span>
+    <span class="weather-actions">
+      <button class="text-link" type="button" data-action="weather-locate">我的位置</button>
+      <button class="text-link" type="button" data-action="weather-refresh">刷新</button>
+    </span>
+  </div>`;
+  const forecast = weather.forecast;
+  if (!forecast) {
+    const text = weather.status === 'error'
+      ? '天气暂时取不到，检查网络后再试。'
+      : '正在获取天气…';
+    return `<section class="weather" aria-label="天气">
+      ${head}
+      <p class="weather-empty">${text}</p>
+    </section>`;
+  }
+
+  const today = todayStr();
+  const days = forecastWindow(forecast, today, 5);
+  const todayInfo = days.find((day) => day.date === today) || null;
+  const now = forecast.current || {};
+  const subParts = [
+    todayInfo ? `最高 ${temperatureText(todayInfo.max)} · 最低 ${temperatureText(todayInfo.min)}` : '',
+    now.apparent !== null && now.apparent !== undefined ? `体感 ${temperatureText(now.apparent)}` : '',
+  ].filter(Boolean);
+  const detailParts = [
+    todayInfo && todayInfo.precip !== null ? `降水 ${Math.round(todayInfo.precip)}%` : '',
+    now.humidity !== null && now.humidity !== undefined ? `湿度 ${Math.round(now.humidity)}%` : '',
+    now.wind !== null && now.wind !== undefined ? `风 ${Math.round(now.wind)} km/h` : '',
+  ].filter(Boolean);
+  const nowHtml = `<div class="weather-now">
+    <span class="weather-now-icon" aria-hidden="true">${icon(now.icon || 'cloud', 34)}</span>
+    <span class="weather-now-temp">${temperatureText(now.temp)}</span>
+    <span class="weather-now-copy">
+      <span class="weather-now-cond">${esc(now.label || '天气')}</span>
+      ${subParts.length ? `<span class="weather-now-sub">${subParts.join(' · ')}</span>` : ''}
+      ${detailParts.length ? `<span class="weather-now-detail">${detailParts.join(' · ')}</span>` : ''}
+    </span>
+  </div>`;
+  const dayHtml = days
+    .map((day) => {
+      const name = day.date === today ? '今天' : day.date === addDays(today, 1) ? '明天' : weekdayShort(day.date);
+      const precipText = day.precip !== null && day.precip !== undefined ? `${Math.round(day.precip)}%` : '—';
+      return `<div class="weather-day ${day.date === today ? 'is-today' : ''}" role="listitem" aria-label="${esc(
+        name,
+      )} ${esc(day.label)}，最高 ${temperatureText(day.max)}，最低 ${temperatureText(day.min)}，降水概率 ${precipText}">
+        <span class="weather-day-name">${name}</span>
+        <span class="weather-day-icon" aria-hidden="true">${icon(day.icon || 'cloud', 18)}</span>
+        <span class="weather-day-temp"><strong>${temperatureText(day.max)}</strong><span>${temperatureText(day.min)}</span></span>
+        <span class="weather-day-rain">${precipText}</span>
+      </div>`;
+    })
+    .join('');
+  return `<section class="weather" aria-label="天气">
+    ${head}
+    <div class="weather-body">
+      ${nowHtml}
+      ${days.length > 1 ? `<div class="weather-days" role="list" aria-label="今天起未来几天天气">${dayHtml}</div>` : ''}
+    </div>
+  </section>`;
 }
 
 /* ---------- Overview ---------- */
@@ -372,24 +1031,23 @@ function renderOverview() {
   const activeCount = state.projects.filter((project) => project.status === 'active').length;
   const pausedCount = state.projects.filter((project) => project.status === 'paused').length;
   const projectsDone = state.projects.filter((project) => project.status === 'done').length;
-  const eventDoneRatio = todayEvents.length ? (eventDone / todayEvents.length) * 100 : 0;
-  const budgetPct = budget.budget > 0 ? Math.min(100, budget.percent) : 0;
-  const balanceRatio =
-    incomeTotal + expenseTotal > 0 ? (incomeTotal / (incomeTotal + expenseTotal)) * 100 : 0;
-  const heroTitle = todayEvents.length
-    ? `今天有 ${todayEvents.length} 件安排，一件一件来。`
-    : '今天没有安排，慢慢来。';
-  const heroLine = nextEvent
-    ? `下一项 · ${nextEvent.allDay ? '全天' : nextEvent.start} ${esc(nextEvent.title)}`
-    : todayEvents.length
-      ? '今天的安排都完成了，给自己留一点空白。'
-      : '今天还没有安排，可以安排一件想做的事。';
+  const overBudget = budget.budget > 0 && budget.expense > budget.budget;
 
-  const agendaRows = todayEvents
+  const todayDate = new Date(`${today}T00:00:00`);
+  const heroTitle = todayEvents.length ? `今天有 ${todayEvents.length} 件安排` : '今天没有安排';
+  const heroLine = nextEvent
+    ? `下一项 ${nextEvent.allDay ? '全天' : nextEvent.start} · ${esc(nextEvent.title)}`
+    : todayEvents.length
+      ? '今天的安排都完成了。'
+      : '留一点空白，或者安排一件想做的事。';
+
+  const shownEvents = todayEvents.slice(0, 3);
+  const moreCount = todayEvents.length - shownEvents.length;
+  const agendaRows = shownEvents
     .map((event) => {
       const project = event.projectId ? projectById(event.projectId) : null;
       const time = event.allDay
-        ? '<strong>全天</strong><span>All day</span>'
+        ? '<strong>全天</strong>'
         : `<strong>${esc(event.start)}</strong><span>${esc(event.end)}</span>`;
       const metaParts = [
         project
@@ -397,6 +1055,7 @@ function renderOverview() {
               project.name,
             )}</span>`
           : '个人安排',
+        eventReminderChip(event) || null,
         event.note ? esc(event.note) : null,
       ].filter(Boolean);
       return `<div class="agenda-row ${event.done ? 'is-done' : ''}">
@@ -417,19 +1076,19 @@ function renderOverview() {
     })
     .join('');
 
-  const agendaEmpty = `<div class="empty-state compact">
-    <span class="empty-icon">${icon('calendar-plus', 22)}</span>
-    <h4>今天还没有安排</h4>
-    <p>留一点空白也很好，或者安排一件期待的事。</p>
-    <div class="empty-actions"><button class="btn subtle small" type="button" data-action="new-event">${icon(
-      'plus',
-      15,
-    )} 新建日程</button></div>
-  </div>`;
+  const todayBody = todayEvents.length
+    ? `<div class="today-list">${agendaRows}</div>`
+    : `<div class="today-empty"><span>今天没有安排</span><button class="text-link" type="button" data-action="new-event">新建一件</button></div>`;
+  const moreLine = moreCount
+    ? `<div class="today-more"><span>还有 ${moreCount} 件安排</span><a class="text-link" href="#calendar">查看日历 ${icon(
+        'arrow-right',
+        14,
+      )}</a></div>`
+    : '';
 
   const bars = week
     .map((day) => {
-      const height = day.total > 0 ? Math.max(10, (day.total / maxWeek) * 100) : 4;
+      const height = day.total > 0 ? Math.max(8, (day.total / maxWeek) * 100) : 2;
       const isToday = day.date === today;
       return `<div class="bar-col ${isToday ? 'is-today' : ''}" title="${dayLabel(day.date)} · ${moneySmart(
         day.total,
@@ -471,16 +1130,14 @@ function renderOverview() {
   const catItems = categoryBreakdown(budget.transactions, 'expense', 5);
   const catHtml =
     expenseTotal > 0
-      ? renderDonut(catItems, expenseTotal, '本月支出')
+      ? renderCategoryRank(catItems, expenseTotal)
       : `<div class="empty-state compact">
-          <span class="empty-icon">${icon('wallet', 22)}</span>
           <h4>本月还没有支出</h4>
-          <p>记下第一笔，支出构成会出现在这里。</p>
+          <p>记下第一笔，支出分类会排在这里。</p>
           <div class="empty-actions"><button class="btn subtle small" type="button" data-action="new-transaction">记一笔</button></div>
         </div>`;
 
   const projectsPanelEmpty = `<div class="empty-state compact">
-    <span class="empty-icon">${icon('folder', 22)}</span>
     <h4>还没有项目</h4>
     <p>把正在做的事建成项目，关联日程和费用。</p>
     <div class="empty-actions"><button class="btn subtle small" type="button" data-action="new-project">${icon(
@@ -489,120 +1146,90 @@ function renderOverview() {
     )} 新建项目</button></div>
   </div>`;
 
-  const todayDate = new Date(`${today}T00:00:00`);
   return `<div class="overview">
-    <section class="hero-grid" aria-label="今日概览">
-      <article class="hero-card">
-        <div class="hero-copy">
-          <p class="hero-eyebrow">${fullDateLabel(today)}</p>
-          <h2>${heroTitle}</h2>
-          <p class="hero-next">${heroLine}</p>
-          <div class="hero-cta">
-            <button class="hero-btn solid" type="button" data-action="new-event">${icon('plus', 16)} 新建日程</button>
-            <button class="hero-btn ghost" type="button" data-action="new-transaction">${icon('wallet', 16)} 记一笔</button>
+    <section class="today-sheet" aria-label="今日概览">
+      <div class="today-head">
+        <div class="today-date">
+          <span class="today-seal" aria-hidden="true">
+            <span class="seal-month">${todayDate.getMonth() + 1}月</span>
+            <span class="seal-day">${todayDate.getDate()}</span>
+          </span>
+          <div class="today-copy">
+            <p class="today-meta">${fullDateLabel(today, { withYear: false })}</p>
+            <h2>${heroTitle}</h2>
+            <p class="today-next">${heroLine}</p>
           </div>
         </div>
-        <div class="hero-date-art" aria-hidden="true">
-          <span class="hero-ring"></span>
-          <span class="hero-month">${todayDate.getMonth() + 1}月</span>
-          <span class="hero-day">${todayDate.getDate()}</span>
-          <span class="hero-week">${weekdayLong(today)}</span>
+        <div class="today-actions">
+          <button class="hero-btn solid" type="button" data-action="new-event">${icon('plus', 16)} 新建日程</button>
+          <button class="hero-btn ghost" type="button" data-action="new-transaction">${icon('wallet', 16)} 记一笔</button>
         </div>
-      </article>
-      <div class="stat-grid">
-        ${statCard({
-          tone: 'teal',
-          label: '今日安排',
-          iconName: 'calendar',
-          value: String(todayEvents.length),
-          unit: '件',
-          sub: todayEvents.length
-            ? `已完成 ${eventDone} 件 · 待办 ${todayEvents.length - eventDone} 件${
-                allDay ? ` · 全天 ${allDay} 件` : ''
-              }`
-            : '今天还没有安排',
-          bar: eventDoneRatio,
-          fx: 'event',
-        })}
-        ${statCard({
-          tone: 'blue',
-          label: '进行中项目',
-          iconName: 'folder',
-          value: String(activeCount),
-          unit: '个',
-          sub: state.projects.length
-            ? `${pausedCount} 个已暂停 · ${projectsDone} 个已完成`
-            : '还没有项目，从一个小计划开始',
-          bar: state.projects.length ? (activeCount / state.projects.length) * 100 : 0,
-        })}
-        ${statCard({
-          tone: budget.budget > 0 && budget.expense > budget.budget ? 'red' : 'amber',
-          label: '本月支出',
-          iconName: 'wallet',
-          value: moneyWhole(budget.expense),
-          sub: budget.budget > 0
-            ? `预算 ${moneyWhole(budget.budget)} · 已用 ${Math.round(budget.percent)}%${
-                budget.expense > budget.budget ? '，已超支' : ''
-              }`
-            : '尚未设置月预算',
-          bar: budgetPct,
-          fx: 'expense',
-        })}
-        ${statCard({
-          tone: budget.balance >= 0 ? 'green' : 'red',
-          label: '本月结余',
-          iconName: budget.balance >= 0 ? 'trending-up' : 'trending-down',
-          value: signedMoney(budget.balance),
-          sub: `收入 ${moneyWhole(incomeTotal)} · 支出 ${moneyWhole(expenseTotal)}`,
-          bar: balanceRatio,
-        })}
       </div>
+      ${renderWeather()}
+      ${todayBody}
+      ${moreLine}
+    </section>
+
+    <section class="figures" aria-label="本月数字">
+      ${figureCard({
+        label: '今日安排',
+        value: String(todayEvents.length),
+        unit: '件',
+        sub: todayEvents.length
+          ? `已完成 ${eventDone} 件 · 待办 ${todayEvents.length - eventDone} 件${
+              allDay ? ` · 全天 ${allDay} 件` : ''
+            }`
+          : '今天还没有安排',
+      })}
+      ${figureCard({
+        label: '进行中项目',
+        value: String(activeCount),
+        unit: '个',
+        sub: state.projects.length
+          ? `${pausedCount} 个已暂停 · ${projectsDone} 个已完成`
+          : '还没有项目',
+      })}
+      ${figureCard({
+        label: '本月支出',
+        value: moneySmart(budget.expense),
+        sub: budget.budget > 0
+          ? `预算 ${moneySmart(budget.budget)} · 已用 ${Math.round(budget.percent)}%${
+              overBudget ? '，已超支' : ''
+            }`
+          : '尚未设置月预算',
+        alert: overBudget,
+      })}
+      ${figureCard({
+        label: '本月结余',
+        value: balanceMoney(budget.balance),
+        sub: `收入 ${moneySmart(incomeTotal)} · 支出 ${moneySmart(expenseTotal)}`,
+      })}
     </section>
 
     <div class="overview-grid">
-      <section class="panel" aria-labelledby="overviewAgendaTitle">
-        <div class="panel-head">
-          <div>
-            <p class="panel-kicker">TODAY</p>
-            <h3 id="overviewAgendaTitle">今日安排 <span class="count-badge">${todayEvents.length}</span></h3>
-          </div>
-          <a class="text-link" href="#calendar">查看日历 ${icon('arrow-right', 14)}</a>
-        </div>
-        ${todayEvents.length ? `<div class="agenda-list">${agendaRows}</div>` : agendaEmpty}
-      </section>
-
       <section class="panel" aria-labelledby="overviewWeekTitle">
         <div class="panel-head">
-          <div>
-            <p class="panel-kicker">LAST 7 DAYS</p>
-            <h3 id="overviewWeekTitle">近 7 天支出</h3>
-          </div>
+          <h3 id="overviewWeekTitle">近 7 天支出</h3>
           <a class="text-link" href="#ledger">明细 ${icon('arrow-right', 14)}</a>
         </div>
         <div class="week-spend-total"><strong>${moneySmart(weekTotal)}</strong><span>近 7 天累计支出</span></div>
         <div class="mini-bars" role="img" aria-label="近 7 天每日支出柱状图">${bars}</div>
       </section>
 
-      <section class="panel overview-projects" aria-labelledby="overviewProjectsTitle">
+      <section class="panel" aria-labelledby="overviewCategoriesTitle">
         <div class="panel-head">
-          <div>
-            <p class="panel-kicker">PROJECTS</p>
-            <h3 id="overviewProjectsTitle">项目进度</h3>
-          </div>
-          <a class="text-link" href="#projects">全部项目 ${icon('arrow-right', 14)}</a>
-        </div>
-        ${projects.length ? `<div class="project-list">${projectRows}</div>` : projectsPanelEmpty}
-      </section>
-
-      <section class="panel overview-categories" aria-labelledby="overviewCategoriesTitle">
-        <div class="panel-head">
-          <div>
-            <p class="panel-kicker">CATEGORIES</p>
-            <h3 id="overviewCategoriesTitle">本月支出构成</h3>
-          </div>
+          <h3 id="overviewCategoriesTitle">本月支出构成</h3>
           <span class="panel-note">${monthLabel(monthKey(today))}</span>
         </div>
         ${catHtml}
+      </section>
+
+      <section class="panel overview-projects" aria-labelledby="overviewProjectsTitle">
+        <div class="panel-head">
+          <h3 id="overviewProjectsTitle">项目进度</h3>
+          <a class="text-link" href="#projects">全部项目 ${icon('arrow-right', 14)}</a>
+        </div>
+        ${projects.length ? `<div class="project-list">${projectRows}</div>` : projectsPanelEmpty}
       </section>
     </div>
   </div>`;
@@ -655,6 +1282,10 @@ function renderCalendar() {
                   project
                     ? `<i class="dot" style="background:${project.color}"></i>${esc(project.name)}`
                     : '个人安排'
+                }${
+                  event.reminder !== null && event.reminder !== undefined
+                    ? ` · ${icon('bell', 11)}${esc(reminderText(event.reminder))}`
+                    : ''
                 }</span>
               </span>
             </button>`;
@@ -683,7 +1314,6 @@ function renderCalendar() {
     return `<div class="view-stack">
       <div class="view-head">
         <div>
-          <p class="eyebrow">CALENDAR</p>
           <h2>${esc(title)}</h2>
           <p class="view-sub">一周安排一览，点日期定位当天，点日程可编辑。</p>
         </div>
@@ -704,7 +1334,11 @@ function renderCalendar() {
           (event) => `<button class="event-pill ${event.done ? 'is-done' : ''}" type="button" style="${eventVars(
             event,
           )}" data-action="edit-event" data-id="${esc(event.id)}" title="${esc(
-            `${eventShortTime(event)} ${event.title}`,
+            `${eventShortTime(event)} ${event.title}${
+              event.reminder !== null && event.reminder !== undefined
+                ? ` · ${reminderText(event.reminder)}`
+                : ''
+            }`,
           )}">
             <span class="ev-time">${esc(eventShortTime(event))}</span>
             <span class="ev-title">${esc(event.title)}</span>
@@ -758,7 +1392,7 @@ function renderCalendar() {
                   project.name,
                 )}</span>`
               : ' · 个人安排'
-          }</span>
+          }${eventReminderChip(event) ? ` · ${eventReminderChip(event)}` : ''}</span>
           ${event.note ? `<span class="day-event-note">${esc(event.note)}</span>` : ''}
           ${event.done ? doneStamp(event.completedAt) : ''}
         </button>
@@ -781,7 +1415,6 @@ function renderCalendar() {
   return `<div class="view-stack">
     <div class="view-head">
       <div>
-        <p class="eyebrow">CALENDAR</p>
         <h2>${esc(title)}</h2>
         <p class="view-sub">点日期查看当天安排，点日程可编辑。</p>
       </div>
@@ -799,8 +1432,14 @@ function renderCalendar() {
       <aside class="day-panel" aria-label="${dayLabel(selected)} 的当天安排">
         <div class="day-panel-head">
           <div>
-            <p class="eyebrow">${relativeDayLabel(selected, today)}</p>
-            <h3>${dayLabel(selected)}</h3>
+            <p class="day-relative">${relativeDayLabel(selected, today)}</p>
+            <h3>${
+              selected === today
+                ? `<span class="today-seal seal-sm" aria-hidden="true"><span class="seal-day">${Number(
+                    selected.slice(8, 10),
+                  )}</span></span> `
+                : ''
+            }${dayLabel(selected)}</h3>
             <p class="day-week">${weekdayLong(selected)}</p>
           </div>
           <button class="icon-btn" type="button" data-action="new-event-date" data-date="${selected}" aria-label="在 ${dayLabel(
@@ -937,7 +1576,6 @@ function renderProjects() {
   return `<div class="view-stack">
     <div class="view-head">
       <div>
-        <p class="eyebrow">PROJECTS</p>
         <h2>项目清单</h2>
         <p class="view-sub">用任务进度和预算，追踪每一个正在推进的计划。</p>
       </div>
@@ -1092,7 +1730,7 @@ function renderLedger() {
   const catItems = categoryBreakdown(monthList, 'expense', 5);
   const categoryHtml =
     expenseTotal > 0
-      ? renderDonut(catItems, expenseTotal, '筛选支出')
+      ? renderCategoryRank(catItems, expenseTotal)
       : `<div class="empty-state compact">
           <span class="empty-icon">${icon('wallet', 22)}</span>
           <h4>还没有支出</h4>
@@ -1136,7 +1774,6 @@ function renderLedger() {
   return `<div class="view-stack">
     <div class="view-head">
       <div>
-        <p class="eyebrow">LEDGER</p>
         <h2>${monthLabel(ui.ledgerMonth)}</h2>
         <p class="view-sub">收入、支出和预算，都记在同一个地方。</p>
       </div>
@@ -1158,7 +1795,6 @@ function renderLedger() {
       <section class="panel tx-panel" aria-labelledby="ledgerListTitle">
         <div class="panel-head">
           <div>
-            <p class="panel-kicker">TRANSACTIONS</p>
             <h3 id="ledgerListTitle">收支明细 <span class="count-badge" id="txCount">${list.length}</span></h3>
           </div>
         </div>
@@ -1181,7 +1817,6 @@ function renderLedger() {
         <section class="panel budget-panel" data-fx="expense" aria-labelledby="budgetTitle">
           <div class="panel-head">
             <div>
-              <p class="panel-kicker">BUDGET</p>
               <h3 id="budgetTitle">本月预算</h3>
             </div>
             <button class="icon-btn small" type="button" data-action="open-settings" aria-label="设置月预算">${icon(
@@ -1210,7 +1845,6 @@ function renderLedger() {
         <section class="panel category-panel" aria-labelledby="ledgerCategoryTitle">
           <div class="panel-head">
             <div>
-              <p class="panel-kicker">CATEGORIES</p>
               <h3 id="ledgerCategoryTitle">支出构成</h3>
             </div>
             <span class="panel-note">${
@@ -1224,19 +1858,284 @@ function renderLedger() {
   </div>`;
 }
 
+/* ---------- Rendering: knowledge base ---------- */
+function noteTimeLabel(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!Number.isFinite(date.getTime())) return '';
+  const today = todayStr();
+  const day = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  const clock = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  if (day === today) return `今天 ${clock}`;
+  if (day === addDays(today, -1)) return `昨天 ${clock}`;
+  const month = Number(day.slice(5, 7));
+  const dateNumber = Number(day.slice(8, 10));
+  if (day.slice(0, 4) === today.slice(0, 4)) return `${month}月${dateNumber}日`;
+  return `${day.slice(0, 4)}年${month}月${dateNumber}日`;
+}
+
+function kbHasNarrowing() {
+  return (
+    ui.kbCollection !== 'all' ||
+    ui.kbTag !== '' ||
+    ui.kbQuery.trim() !== '' ||
+    ui.kbProject !== 'all'
+  );
+}
+
+function kbFiltered() {
+  return filterNotes(state.notes, {
+    query: ui.kbQuery,
+    collection: ui.kbCollection,
+    tag: ui.kbTag,
+    sort: ui.kbSort,
+    project: ui.kbProject,
+  });
+}
+
+function noteCardHtml(note) {
+  const project = note.projectId ? projectById(note.projectId) : null;
+  const attachmentCount = (note.attachments || []).length;
+  const tags = (note.tags || [])
+    .map(
+      (tag) =>
+        `<button class="chip kb-tag-chip" type="button" data-action="select-kb-tag" data-tag="${esc(
+          tag,
+        )}" aria-label="查看标签 ${esc(tag)} 下的笔记">#${esc(tag)}</button>`,
+    )
+    .join('');
+  const excerpt = noteExcerpt(note, 120);
+  return `<article class="kb-card${note.pinned ? ' is-pinned' : ''}">
+    <button class="kb-card-main" type="button" data-action="open-note" data-id="${esc(
+      note.id,
+    )}" aria-label="阅读笔记：${esc(note.title)}">
+      <span class="kb-card-top">
+        <span class="kb-card-labels">
+          <span class="kb-collection-name">${esc(noteCollection(note))}</span>
+          ${
+            project
+              ? `<span class="kb-card-project" style="--project-tint:${tint(project.color)}"><span class="kb-project-dot" style="--project-color:${esc(
+                  project.color,
+                )}"></span>${esc(project.name)}</span>`
+              : ''
+          }
+        </span>
+        ${note.pinned ? `<span class="kb-pin-mark">${icon('pin', 12)} 置顶</span>` : ''}
+      </span>
+      <span class="kb-card-title">${esc(note.title)}</span>
+      <span class="kb-card-excerpt">${excerpt ? esc(excerpt) : '还没有正文'}</span>
+      <span class="kb-card-meta">${noteWordCount(note)} 字${
+        attachmentCount ? ` · ${icon('paperclip', 12)} ${attachmentCount} 个附件` : ''
+      } · 更新于 ${noteTimeLabel(note.updatedAt)}</span>
+    </button>
+    ${tags ? `<div class="kb-card-tags">${tags}</div>` : ''}
+    <div class="kb-card-actions">
+      <button class="icon-btn small${note.pinned ? ' is-on' : ''}" type="button" data-action="toggle-note-pin" data-id="${esc(
+        note.id,
+      )}" aria-label="${note.pinned ? '取消置顶' : '置顶'}：${esc(note.title)}" aria-pressed="${
+        note.pinned
+      }">${icon('pin', 15)}</button>
+      <button class="icon-btn small" type="button" data-action="edit-note" data-id="${esc(
+        note.id,
+      )}" aria-label="编辑笔记：${esc(note.title)}">${icon('pencil', 15)}</button>
+      <button class="icon-btn small danger-ghost" type="button" data-action="delete-note" data-id="${esc(
+        note.id,
+      )}" aria-label="删除笔记：${esc(note.title)}">${icon('trash', 15)}</button>
+    </div>
+  </article>`;
+}
+
+function emptyKbHtml() {
+  if (!state.notes.length) {
+    return `<div class="empty-state">
+      <span class="empty-icon">${icon('book-open', 22)}</span>
+      <h4>知识库还是空的</h4>
+      <p>先写一篇笔记：可以是一个想法、一段摘录，或者一份清单。</p>
+      <div class="empty-actions"><button class="btn primary small" type="button" data-action="new-note">${icon(
+        'plus',
+        16,
+      )} 新建笔记</button></div>
+    </div>`;
+  }
+  if (ui.kbQuery.trim()) {
+    return `<div class="empty-state compact">
+      <span class="empty-icon">${icon('search', 22)}</span>
+      <h4>没有匹配的笔记</h4>
+      <p>换个关键词，或清除栏目、标签、项目筛选后再看看。</p>
+      <div class="empty-actions"><button class="btn subtle small" type="button" data-action="clear-kb-filters">清除筛选</button></div>
+    </div>`;
+  }
+  if (kbHasNarrowing()) {
+    return `<div class="empty-state compact">
+      <span class="empty-icon">${icon('book-open', 22)}</span>
+      <h4>这里还没有笔记</h4>
+      <p>换一个栏目、标签或项目，也可以为这个视角新建一篇。</p>
+      <div class="empty-actions">
+        <button class="btn subtle small" type="button" data-action="clear-kb-filters">清除筛选</button>
+        <button class="btn primary small" type="button" data-action="new-note">${icon('plus', 16)} 新建笔记</button>
+      </div>
+    </div>`;
+  }
+  return '';
+}
+
+function kbListHtml(list) {
+  if (!list.length) return emptyKbHtml();
+  return `<div class="kb-grid">${list.map(noteCardHtml).join('')}</div>`;
+}
+
+function refreshKbList() {
+  const listEl = document.querySelector('#kbList');
+  if (!listEl) return;
+  const list = kbFiltered();
+  listEl.innerHTML = kbListHtml(list);
+  const count = document.querySelector('#kbCount');
+  if (count) count.textContent = String(list.length);
+  const clearButton = document.querySelector('#kbSearchClear');
+  if (clearButton) clearButton.hidden = !ui.kbQuery;
+  const filtersButton = document.querySelector('#kbClearFilters');
+  if (filtersButton) filtersButton.hidden = !kbHasNarrowing();
+  const projectSelect = document.querySelector('#kbProject');
+  if (projectSelect && projectSelect.value !== ui.kbProject) projectSelect.value = ui.kbProject;
+}
+
+function renderKnowledge() {
+  const collections = noteCollectionList(state.notes);
+  const tags = noteTagList(state.notes);
+  if (ui.kbCollection !== 'all' && !collections.some((item) => item.name === ui.kbCollection)) {
+    ui.kbCollection = 'all';
+  }
+  if (ui.kbTag && !tags.some((item) => item.name === ui.kbTag)) {
+    ui.kbTag = '';
+  }
+  if (
+    ui.kbProject !== 'all' &&
+    ui.kbProject !== 'none' &&
+    !state.projects.some((project) => project.id === ui.kbProject)
+  ) {
+    ui.kbProject = 'all';
+  }
+  if (!NOTE_SORT_OPTIONS.some((option) => option.key === ui.kbSort)) {
+    ui.kbSort = 'updated';
+  }
+  const list = kbFiltered();
+  const stats = noteStats(state.notes);
+  const collectionButtons = [
+    `<button class="chip${ui.kbCollection === 'all' ? ' active' : ''}" type="button" data-action="select-kb-collection" data-collection="all" aria-pressed="${
+      ui.kbCollection === 'all'
+    }">全部 <span>${state.notes.length}</span></button>`,
+    ...collections.map(
+      (item) =>
+        `<button class="chip${ui.kbCollection === item.name ? ' active' : ''}" type="button" data-action="select-kb-collection" data-collection="${esc(
+          item.name,
+        )}" aria-pressed="${ui.kbCollection === item.name}">${esc(item.name)} <span>${
+          item.count
+        }</span></button>`,
+    ),
+  ].join('');
+  const tagButtons = tags.length
+    ? tags
+        .map(
+          (item) =>
+            `<button class="chip kb-tag-chip${
+              ui.kbTag === item.name ? ' active' : ''
+            }" type="button" data-action="select-kb-tag" data-tag="${esc(
+              item.name,
+            )}" aria-pressed="${ui.kbTag === item.name}">#${esc(item.name)} <span>${
+              item.count
+            }</span></button>`,
+        )
+        .join('')
+    : `<p class="field-hint">还没有标签。编辑笔记时在「标签」里添加，用空格或逗号分隔。</p>`;
+  const sortOptions = NOTE_SORT_OPTIONS.map(
+    (option) =>
+      `<option value="${option.key}" ${option.key === ui.kbSort ? 'selected' : ''}>${
+        option.label
+      }</option>`,
+  ).join('');
+
+  return `<div class="view-stack">
+    <div class="view-head">
+      <div>
+        <h2>全部笔记</h2>
+        <p class="view-sub">${stats.total} 篇笔记 · ${stats.collections} 个栏目 · ${stats.tags} 个标签 · ${stats.words} 字${
+          stats.recent ? ` · 近 7 天更新 ${stats.recent} 篇` : ''
+        }</p>
+      </div>
+      <div class="view-actions">
+        <div class="search-field kb-search">
+          ${icon('search', 16)}
+          <input id="kbSearch" type="search" placeholder="搜索标题、正文、标签" aria-label="搜索笔记" autocomplete="off" value="${esc(
+            ui.kbQuery,
+          )}">
+          <button class="icon-btn small search-clear" id="kbSearchClear" type="button" data-action="clear-kb-search" aria-label="清除搜索" ${
+            ui.kbQuery ? '' : 'hidden'
+          }>${icon('x', 15)}</button>
+        </div>
+      </div>
+    </div>
+    <div class="kb-layout">
+      <aside class="kb-aside" aria-label="栏目与标签">
+        <section class="panel kb-nav" aria-labelledby="kbCollectionsTitle">
+          <div class="panel-head">
+            <div><h3 id="kbCollectionsTitle">栏目</h3></div>
+            <span class="panel-note">${collections.length} 个</span>
+          </div>
+          <div class="filter-chips">${collectionButtons}</div>
+        </section>
+        <section class="panel kb-nav" aria-labelledby="kbTagsTitle">
+          <div class="panel-head">
+            <div><h3 id="kbTagsTitle">标签</h3></div>
+            <span class="panel-note">${tags.length} 个</span>
+          </div>
+          <div class="filter-chips">${tagButtons}</div>
+        </section>
+      </aside>
+      <section class="panel kb-main" aria-labelledby="kbListTitle">
+        <div class="panel-head">
+          <div>
+            <h3 id="kbListTitle">笔记 <span class="count-badge" id="kbCount">${list.length}</span></h3>
+          </div>
+          <div class="kb-tools">
+            <button class="btn ghost small" id="kbClearFilters" type="button" data-action="clear-kb-filters" ${
+              kbHasNarrowing() ? '' : 'hidden'
+            }>清除筛选</button>
+            <select id="kbProject" class="select-sm" aria-label="按项目筛选笔记">
+              <option value="all" ${ui.kbProject === 'all' ? 'selected' : ''}>全部项目</option>
+              ${state.projects
+                .map(
+                  (project) =>
+                    `<option value="${esc(project.id)}" ${ui.kbProject === project.id ? 'selected' : ''}>${esc(
+                      project.name,
+                    )}</option>`,
+                )
+                .join('')}
+              <option value="none" ${ui.kbProject === 'none' ? 'selected' : ''}>未关联项目</option>
+            </select>
+            <select id="kbSort" class="select-sm" aria-label="笔记排序">${sortOptions}</select>
+          </div>
+        </div>
+        <div id="kbList">${kbListHtml(list)}</div>
+      </section>
+    </div>
+  </div>`;
+}
+
 /* ---------- Dialogs ---------- */
 function syncModalOpenClass() {
   const open = document.querySelector('dialog.modal[open]');
   document.documentElement.classList.toggle('modal-open', Boolean(open));
 }
 
-function openDialog(html, size = 'md') {
+function openDialog(html, size = 'md', extraClass = '') {
   const root = document.querySelector('#modalRoot');
   if (!root) return null;
+  flushClosingDialogs();
   const dialog = document.createElement('dialog');
-  dialog.className = 'modal';
+  dialog.className = extraClass ? `modal ${extraClass}` : 'modal';
   dialog.dataset.size = size;
-  const originEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const originEl =
+    (lastActionEl instanceof HTMLElement ? lastActionEl : null) ||
+    (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   if (originEl && originEl !== document.body) {
     const originRect = originEl.getBoundingClientRect();
     const originX = ((originRect.left + originRect.width / 2) / Math.max(1, globalThis.innerWidth)) * 100;
@@ -1248,8 +2147,10 @@ function openDialog(html, size = 'md') {
     if (event.target === dialog) closeDialog(dialog);
   });
   dialog.addEventListener('close', () => {
+    cleanupDialogSession(dialog);
     dialog.remove();
     syncModalOpenClass();
+    globalThis.setTimeout(() => checkReminders(), 40);
   });
   root.appendChild(dialog);
   dialog.showModal();
@@ -1258,12 +2159,30 @@ function openDialog(html, size = 'md') {
 }
 
 function closeDialog(dialog) {
-  if (dialog && dialog.open) dialog.close();
+  if (!dialog || !dialog.open) return;
+  if (prefersReducedMotion() || dialog.classList.contains('is-closing')) {
+    if (!dialog.classList.contains('is-closing')) dialog.close();
+    return;
+  }
+  dialog.classList.add('is-closing');
+  closingDialog = dialog;
+  globalThis.setTimeout(() => {
+    if (closingDialog === dialog) closingDialog = null;
+    if (dialog.open) dialog.close();
+  }, 170);
+}
+
+function flushClosingDialogs() {
+  document.querySelectorAll('dialog.modal.is-closing').forEach((item) => {
+    if (item.open) item.close();
+  });
+  closingDialog = null;
 }
 
 function closeAllDialogs() {
   pendingConfirm = null;
   document.querySelectorAll('dialog.modal[open]').forEach((dialog) => dialog.close());
+  closingDialog = null;
 }
 
 function openConfirm({ title, message, confirmLabel = '确定', danger = false, onConfirm }) {
@@ -1271,7 +2190,7 @@ function openConfirm({ title, message, confirmLabel = '确定', danger = false, 
   const dialog = openDialog(
     `<div class="modal-card">
       <div class="modal-head">
-        <div><p class="eyebrow">CONFIRM</p><h2>${esc(title)}</h2></div>
+        <div><h2>${esc(title)}</h2></div>
         <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
           'x',
           19,
@@ -1329,6 +2248,177 @@ function focusInvalidField(field) {
   input?.focus();
 }
 
+/* ---------- Dialog sessions: blob URLs, voice, note AI ---------- */
+const dialogBlobUrls = new WeakMap();
+
+function blobUrlFor(dialog, key, blob) {
+  if (!dialog) return URL.createObjectURL(blob);
+  let map = dialogBlobUrls.get(dialog);
+  if (!map) {
+    map = new Map();
+    dialogBlobUrls.set(dialog, map);
+  }
+  if (map.has(key)) return map.get(key);
+  const url = URL.createObjectURL(blob);
+  map.set(key, url);
+  return url;
+}
+
+function revokeDialogBlobUrls(dialog) {
+  const map = dialogBlobUrls.get(dialog);
+  if (!map) return;
+  for (const url of map.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore
+    }
+  }
+  dialogBlobUrls.delete(dialog);
+}
+
+function cleanupDialogSession(dialog) {
+  if (voiceSession && (voiceSession.dialog === dialog || dialog.contains(voiceSession.target))) {
+    stopVoice();
+  }
+  const noteForm = dialog.querySelector('form[data-form="note"]');
+  if (noteForm) abortNoteAi(noteForm);
+  revokeDialogBlobUrls(dialog);
+}
+
+/* ---------- Voice input ---------- */
+function findVoiceTarget(button) {
+  const id = button.dataset.target || '';
+  if (!id) return null;
+  const scope = button.closest('form') || document;
+  return scope.querySelector(`#${id}`) || document.getElementById(id);
+}
+
+function insertTextAtCursor(input, text) {
+  if (!input || !text) return;
+  const value = String(input.value || '');
+  const start = typeof input.selectionStart === 'number' ? input.selectionStart : value.length;
+  const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : value.length;
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  input.value = `${before}${text}${after}`;
+  const caret = before.length + text.length;
+  try {
+    input.setSelectionRange(caret, caret);
+  } catch {
+    // ignore
+  }
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function setVoiceButtonState(button, active) {
+  if (!button) return;
+  if (!button.dataset.voiceIdleHtml) button.dataset.voiceIdleHtml = button.innerHTML;
+  button.classList.toggle('is-recording', active);
+  button.setAttribute('aria-pressed', String(active));
+  button.innerHTML = active
+    ? `${icon('stop', 14)}<span>停止</span>`
+    : button.dataset.voiceIdleHtml;
+}
+
+function updateVoiceHint(hint, text) {
+  if (!hint) return;
+  hint.hidden = !text;
+  hint.textContent = text || '';
+}
+
+function stopVoice() {
+  const session = voiceSession;
+  if (!session) return;
+  voiceSession = null;
+  try {
+    session.controller?.abort();
+  } catch {
+    // ignore
+  }
+  setVoiceButtonState(session.button, false);
+  updateVoiceHint(session.hint, '');
+}
+
+function toggleVoice(button) {
+  const target = findVoiceTarget(button);
+  if (!target) return;
+  if (voiceSession && voiceSession.target === target) {
+    stopVoice();
+    return;
+  }
+  stopVoice();
+  if (!isSpeechSupported()) {
+    toast('当前浏览器不支持语音输入，可以换用 Chrome 或 Edge 试试。', 'danger');
+    return;
+  }
+  const form = button.closest('form');
+  const hint =
+    form?.querySelector(`[data-voice-target="${target.id}"][data-voice-hint]`) || null;
+  const dialog = button.closest('dialog');
+  const controller = createSpeechController({
+    onFinal: (text) => {
+      if (text) insertTextAtCursor(target, text);
+      updateVoiceHint(hint, '');
+    },
+    onInterim: (text) => updateVoiceHint(hint, text ? `正在听：${text}` : '正在听…'),
+    onState: (active) => {
+      if (!active && voiceSession && voiceSession.controller === controller) {
+        voiceSession = null;
+        setVoiceButtonState(button, false);
+        updateVoiceHint(hint, '');
+      }
+    },
+    onError: ({ message }) => {
+      toast(message, 'danger');
+      const session = voiceSession;
+      if (session && session.controller === controller) {
+        voiceSession = null;
+        setVoiceButtonState(button, false);
+        updateVoiceHint(hint, message);
+      }
+    },
+  });
+  voiceSession = { controller, target, button, hint, dialog };
+  const started = controller.start();
+  if (started) {
+    setVoiceButtonState(button, true);
+    updateVoiceHint(hint, '正在听…');
+  } else {
+    voiceSession = null;
+  }
+}
+
+async function copyText(text, okMessage = '已复制') {
+  const value = String(text ?? '');
+  if (!value) {
+    toast('没有可复制的内容', 'danger');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(okMessage);
+    return;
+  } catch {
+    // Fall back to a temporary textarea below.
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  textarea.remove();
+  toast(ok ? okMessage : '复制失败，请手动选择文本', ok ? '' : 'danger');
+}
+
 /* ---------- Event dialog ---------- */
 function openEventModal(id, options = {}) {
   const event = id ? state.events.find((item) => item.id === id) : null;
@@ -1345,7 +2435,6 @@ function openEventModal(id, options = {}) {
       <div class="modal-card">
         <div class="modal-head">
           <div>
-            <p class="eyebrow">SCHEDULE</p>
             <h2>${event ? '编辑日程' : '新建日程'}</h2>
           </div>
           <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
@@ -1391,6 +2480,13 @@ function openEventModal(id, options = {}) {
               <p class="field-error" data-error-for="end" hidden></p>
             </div>
           </div>
+          <div class="field" data-field="reminder">
+            <label for="eventReminder">提醒</label>
+            <select class="select" id="eventReminder" name="reminder">${reminderOptionsHtml(
+              event ? event.reminder : state.settings.defaultReminder,
+            )}</select>
+            <p class="field-hint">到点会弹出应用内提醒；全天日程以当天 ${ALL_DAY_REMINDER_HOUR}:00 为基准时间。</p>
+          </div>
           <div class="field" data-field="note">
             <label for="eventNote">备注</label>
             <textarea class="textarea" id="eventNote" name="note" rows="3" maxlength="600" placeholder="补充地点、准备事项或想法…">${esc(
@@ -1434,6 +2530,7 @@ function submitEventForm(form) {
   const end = allDay ? '23:59' : String(data.get('end') || '');
   const projectValue = String(data.get('projectId') || '');
   const projectId = projectValue && projectById(projectValue) ? projectValue : null;
+  const reminder = normalizeReminder(String(data.get('reminder') ?? ''));
   const note = String(data.get('note') || '').trim().slice(0, 600);
   const done = data.get('done') === 'on';
   let firstInvalid = null;
@@ -1466,6 +2563,7 @@ function submitEventForm(form) {
     start,
     end,
     allDay,
+    reminder,
     projectId,
     note,
     done,
@@ -1561,7 +2659,6 @@ function openProjectModal(id) {
       <div class="modal-card">
         <div class="modal-head">
           <div>
-            <p class="eyebrow">PROJECT</p>
             <h2>${project ? '编辑项目' : '新建项目'}</h2>
           </div>
           <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
@@ -1762,7 +2859,6 @@ function openTransactionModal(id, options = {}) {
       <div class="modal-card">
         <div class="modal-head">
           <div>
-            <p class="eyebrow">LEDGER</p>
             <h2>${transaction ? '编辑账目' : '记一笔'}</h2>
           </div>
           <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
@@ -1901,6 +2997,1094 @@ function submitTransactionForm(form) {
   launchDroplet(fromRect, '[data-fx="expense"]');
 }
 
+/* ---------- Knowledge base dialogs ---------- */
+function noteCollectionOptionsHtml(selected) {
+  const names = new Set(
+    [...NOTE_COLLECTION_SUGGESTIONS, ...noteCollectionList(state.notes).map((item) => item.name)].filter(
+      (name) => name && name !== NOTE_COLLECTION_FALLBACK,
+    ),
+  );
+  if (selected) names.add(selected);
+  return [...names].map((name) => `<option value="${esc(name)}"></option>`).join('');
+}
+
+function noteAttachmentListHtml(note) {
+  const attachments = note.attachments || [];
+  if (!attachments.length) return '';
+  const images = attachments.filter((item) => item.kind === 'image');
+  const files = attachments.filter((item) => item.kind !== 'image');
+  const imageHtml = images
+    .map(
+      (item) => `<button class="kb-att-thumb" type="button" data-action="preview-note-image" data-id="${esc(
+        item.id,
+      )}" data-note="${esc(note.id)}" aria-label="查看图片：${esc(item.name)}"><span class="kb-att-thumb-frame" data-attachment-thumb="${esc(
+        item.id,
+      )}">${icon('image', 20)}<img alt="${esc(item.name)}" hidden></span><span class="kb-att-thumb-name">${esc(
+        item.name,
+      )}</span></button>`,
+    )
+    .join('');
+  const fileHtml = files
+    .map(
+      (item) => `<div class="kb-att-file" data-attachment-file="${esc(item.id)}"><span class="kb-att-file-icon">${icon(
+        'file-text',
+        18,
+      )}</span><span class="kb-att-file-body"><span class="kb-att-file-name">${esc(
+        item.name,
+      )}</span><span class="kb-att-file-meta">${fileSizeLabel(item.size)}</span></span><button class="btn ghost small" type="button" data-action="download-note-attachment" data-id="${esc(
+        item.id,
+      )}" data-name="${esc(item.name)}" aria-label="下载附件：${esc(item.name)}">${icon('download', 15)}<span>下载</span></button></div>`,
+    )
+    .join('');
+  return `<section class="kb-reader-attachments" aria-label="附件">
+      <div class="kb-attachments-head"><span>附件</span><span class="kb-attachments-note">${
+        attachments.length
+      } 个 · 保存在本机</span></div>
+      ${imageHtml ? `<div class="kb-attachment-grid">${imageHtml}</div>` : ''}
+      ${fileHtml ? `<div class="kb-attachment-files">${fileHtml}</div>` : ''}
+    </section>`;
+}
+
+async function hydrateReaderAttachments(note, dialog) {
+  if (!dialog) return;
+  for (const item of note.attachments || []) {
+    if (item.kind === 'image') {
+      const frame = dialog.querySelector(`[data-attachment-thumb="${item.id}"]`);
+      if (!frame) continue;
+      try {
+        const record = await getAttachmentBlob(item.id);
+        if (!dialog.isConnected || !frame.isConnected) return;
+        if (!record?.blob) {
+          frame.classList.add('is-missing');
+          continue;
+        }
+        const url = blobUrlFor(dialog, `thumb:${item.id}`, record.blob);
+        const img = frame.querySelector('img');
+        if (img) {
+          img.src = url;
+          img.hidden = false;
+        }
+        frame.querySelector('svg')?.remove();
+        frame.classList.add('is-loaded');
+      } catch {
+        if (frame.isConnected) frame.classList.add('is-missing');
+      }
+    } else {
+      const row = dialog.querySelector(`[data-attachment-file="${item.id}"]`);
+      if (!row) continue;
+      getAttachmentBlob(item.id)
+        .then((record) => {
+          if (!dialog.isConnected || !row.isConnected) return;
+          if (!record?.blob) row.classList.add('is-missing');
+        })
+        .catch(() => {
+          if (row.isConnected) row.classList.add('is-missing');
+        });
+    }
+  }
+}
+
+function openNoteModal(id) {
+  const note = state.notes.find((item) => item.id === id);
+  if (!note) {
+    toast('笔记不存在，可能已经被删除。', 'danger');
+    return;
+  }
+  const project = note.projectId ? projectById(note.projectId) : null;
+  const tags = (note.tags || [])
+    .map((tag) => `<span class="kb-reader-tag">#${esc(tag)}</span>`)
+    .join('');
+  const dialog = openDialog(
+    `<div class="modal-card kb-reader-card">
+      <div class="modal-head">
+        <div>
+          <p class="modal-sub">${esc(noteCollection(note))}${project ? ` · ${esc(project.name)}` : ''}${
+            note.pinned ? ' · 置顶' : ''
+          }</p>
+          <h2>${esc(note.title)}</h2>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+          'x',
+          19,
+        )}</button>
+      </div>
+      <div class="modal-body kb-reader-body">
+        <div class="kb-reader-meta">
+          <span>${noteWordCount(note)} 字</span>
+          <span>创建于 ${noteTimeLabel(note.createdAt)}</span>
+          <span>更新于 ${noteTimeLabel(note.updatedAt)}</span>
+        </div>
+        ${tags ? `<div class="kb-reader-tags">${tags}</div>` : ''}
+        ${noteAttachmentListHtml(note)}
+        ${
+          note.content.trim()
+            ? `<article class="md-body">${renderNoteMarkdown(note.content)}</article>`
+            : `<p class="kb-reader-empty">这篇笔记还没有正文。</p>`
+        }
+      </div>
+      <div class="modal-foot">
+        <div class="modal-foot-left">
+          <button class="btn ghost small" type="button" data-action="delete-note" data-id="${esc(
+            note.id,
+          )}">${icon('trash', 15)} 删除笔记</button>
+        </div>
+        <div class="modal-foot-right">
+          <button class="btn subtle" type="button" data-action="close-modal">关闭</button>
+          <button class="btn primary" type="button" data-action="edit-note" data-id="${esc(
+            note.id,
+          )}">${icon('pencil', 15)} 编辑笔记</button>
+        </div>
+      </div>
+    </div>`,
+    'lg',
+  );
+  if (dialog) {
+    dialog.addEventListener('close', () => syncModalOpenClass());
+    hydrateReaderAttachments(note, dialog);
+  }
+}
+
+const NOTE_AI_BUTTON_META = {
+  summary: { icon: 'list', label: '生成摘要' },
+  polish: { icon: 'sparkles', label: '润色正文' },
+  title: { icon: 'pencil', label: '起标题' },
+  tags: { icon: 'tag', label: '生成标签' },
+  continue: { icon: 'arrow-right', label: '续写' },
+};
+
+function openNoteEditor(id, options = {}) {
+  const note = id ? state.notes.find((item) => item.id === id) : null;
+  if (id && !note) {
+    toast('笔记不存在，可能已经被删除。', 'danger');
+    return;
+  }
+  const presetCollection =
+    note !== null
+      ? note.collection || ''
+      : ui.kbCollection !== 'all'
+        ? ui.kbCollection
+        : options.collection || '';
+  const presetTag = note ? (note.tags || []).join(' ') : ui.kbTag || '';
+  const presetProject =
+    note !== null
+      ? note.projectId || ''
+      : options.projectId ||
+        (ui.kbProject !== 'all' && ui.kbProject !== 'none' ? ui.kbProject : '');
+  const aiConfigured = isAiConfigured(state.settings.ai);
+  const aiButtons = AI_NOTE_ACTION_LIST.map((item) => {
+    const meta = NOTE_AI_BUTTON_META[item.key] || { icon: 'sparkles', label: item.label };
+    return `<button class="btn ghost small" type="button" data-action="note-ai-action" data-kind="${esc(
+      item.key,
+    )}">${icon(meta.icon, 14)}<span>${esc(item.label)}</span></button>`;
+  }).join('');
+  const dialog = openDialog(
+    `<form data-form="note" data-id="${note ? esc(note.id) : ''}" novalidate>
+      <div class="modal-card kb-editor-card">
+        <div class="modal-head">
+          <div><h2>${note ? '编辑笔记' : '新建笔记'}</h2></div>
+          <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+            'x',
+            19,
+          )}</button>
+        </div>
+        <div class="modal-body">
+          <div class="field" data-field="title">
+            <div class="kb-field-head">
+              <label for="noteTitle">标题 <span class="req">*</span></label>
+              <button class="btn ghost small kb-voice-btn" type="button" data-action="voice-toggle" data-target="noteTitle" aria-pressed="false" aria-label="语音输入标题">${icon(
+                'mic',
+                14,
+              )}<span>语音</span></button>
+            </div>
+            <input class="input" id="noteTitle" name="title" type="text" maxlength="${NOTE_MAX_TITLE}" autocomplete="off" placeholder="给这篇笔记起个名字" value="${esc(
+              note?.title || '',
+            )}" autofocus>
+            <p class="field-error" data-error-for="title" hidden></p>
+          </div>
+          <div class="field-row">
+            <div class="field" data-field="collection">
+              <label for="noteCollection">栏目</label>
+              <input class="input" id="noteCollection" name="collection" type="text" maxlength="40" list="kbCollectionList" autocomplete="off" placeholder="未分类" value="${esc(
+                presetCollection,
+              )}">
+              <datalist id="kbCollectionList">${noteCollectionOptionsHtml(presetCollection)}</datalist>
+              <p class="field-hint">沿用已有栏目，或直接输入一个新栏目。</p>
+            </div>
+            <div class="field" data-field="tags">
+              <label for="noteTags">标签</label>
+              <input class="input" id="noteTags" name="tags" type="text" maxlength="160" autocomplete="off" placeholder="例如：设计 读书" value="${esc(
+                presetTag,
+              )}">
+              <p class="field-hint">用空格或逗号分隔，最多 ${NOTE_TAG_MAX} 个。</p>
+            </div>
+          </div>
+          <div class="field" data-field="project">
+            <label for="noteProject">关联项目</label>
+            <select class="select" id="noteProject" name="projectId">${projectOptions(presetProject)}</select>
+            <p class="field-hint">可以把这篇笔记挂到一个项目下，知识库支持按项目筛选。</p>
+          </div>
+          <div class="field kb-editor-field" data-field="content">
+            <div class="kb-editor-bar">
+              <label for="noteContent">正文</label>
+              <div class="kb-editor-tools">
+                <button class="btn ghost small kb-voice-btn" type="button" data-action="voice-toggle" data-target="noteContent" aria-pressed="false" aria-label="语音输入正文">${icon(
+                  'mic',
+                  14,
+                )}<span>语音输入</span></button>
+                <div class="segmented" role="group" aria-label="正文视图">
+                  <button type="button" class="active" data-action="toggle-note-preview" data-mode="edit" aria-pressed="true">编辑</button>
+                  <button type="button" data-action="toggle-note-preview" data-mode="preview" aria-pressed="false">预览</button>
+                </div>
+              </div>
+            </div>
+            <p class="kb-voice-hint" data-voice-hint data-voice-target="noteContent" hidden></p>
+            <textarea class="textarea kb-editor-textarea" id="noteContent" name="content" rows="12" placeholder="# 小标题&#10;- 一条要点&#10;> 一段引用&#10;&#10;支持标题、列表、引用、代码块、加粗、斜体、行内代码和链接。">${esc(
+              note?.content || '',
+            )}</textarea>
+            <div class="md-body kb-editor-preview" id="notePreview" hidden></div>
+            <p class="field-hint">正文上限 ${NOTE_MAX_CONTENT} 字；切到「预览」可以看排版效果。</p>
+            <p class="field-error" data-error-for="content" hidden></p>
+          </div>
+          <div class="field" data-field="attachments">
+            <div class="kb-editor-bar">
+              <span class="kb-field-label">附件</span>
+              <button class="btn ghost small" type="button" data-action="pick-note-attachments">${icon(
+                'paperclip',
+                14,
+              )}<span>添加照片或文档</span></button>
+            </div>
+            <input id="noteAttachmentInput" type="file" multiple accept="${ATTACHMENT_ACCEPT}" hidden>
+            <div class="kb-attach-editor" id="noteAttachmentList"></div>
+            <p class="field-hint">照片可在阅读时放大查看，文档可下载；也可以直接把截图粘贴到正文里。单个文件不超过 10 MB，最多 ${NOTE_ATTACHMENT_MAX} 个，只保存在本机。</p>
+            <p class="field-error" data-error-for="attachments" hidden></p>
+          </div>
+          <div class="kb-ai-panel" data-ai-panel>
+            <div class="kb-ai-panel-head">
+              <span class="kb-ai-panel-title">${icon('sparkles', 16)}<span>AI 助手</span></span>
+              <span class="panel-note">${
+                aiConfigured
+                  ? `使用 ${esc(state.settings.ai.model)}`
+                  : '尚未配置 AI 接口'
+              }</span>
+            </div>
+            <div class="kb-ai-actions">${aiButtons}</div>
+            <p class="kb-ai-hint">${
+              aiConfigured
+                ? 'AI 结果会显示在这里，可一键应用到标题、标签或正文。当前笔记内容会发送到你在设置里填写的接口。'
+                : '还没有配置 AI 接口，请先到「设置与数据 → AI 助手」填写接口地址与模型。'
+            }</p>
+            <div class="kb-ai-result" id="noteAiResult" hidden></div>
+          </div>
+          <label class="kb-pin-toggle">
+            <input type="checkbox" name="pinned" ${note?.pinned ? 'checked' : ''}>
+            <span>置顶这篇笔记</span>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <div class="modal-foot-left">${
+            note
+              ? `<button class="btn ghost small" type="button" data-action="delete-note" data-id="${esc(
+                  note.id,
+                )}">${icon('trash', 15)} 删除笔记</button>`
+              : ''
+          }</div>
+          <div class="modal-foot-right">
+            <button class="btn subtle" type="button" data-action="close-modal">取消</button>
+            <button class="btn primary" type="submit">${note ? '保存修改' : '保存笔记'}</button>
+          </div>
+        </div>
+      </div>
+    </form>`,
+    'lg',
+  );
+  if (dialog) {
+    dialog.addEventListener('close', () => syncModalOpenClass());
+    initNoteEditorExtras(dialog, note);
+  }
+}
+
+function noteDraftFromForm(form) {
+  const data = new FormData(form);
+  const projectId = String(data.get('projectId') || '');
+  return {
+    title: String(data.get('title') || '').trim(),
+    content: String(data.get('content') || '').replace(/\r\n?/g, '\n'),
+    collection: String(data.get('collection') || '').trim(),
+    tags: normalizeNoteTags(data.get('tags') || ''),
+    project: projectId && projectById(projectId) ? projectById(projectId).name : '',
+  };
+}
+
+async function submitNoteForm(form) {
+  clearFormErrors(form);
+  const data = new FormData(form);
+  const editingId = form.dataset.id || '';
+  const title = String(data.get('title') || '').trim();
+  const content = String(data.get('content') || '').replace(/\r\n?/g, '\n');
+  const collection = String(data.get('collection') || '').trim().slice(0, 40);
+  const tags = normalizeNoteTags(data.get('tags') || '');
+  const pinned = data.get('pinned') === 'on';
+  const projectRaw = String(data.get('projectId') || '');
+  const projectId = projectRaw && projectById(projectRaw) ? projectRaw : '';
+  const kb = form._kb || { existing: [], pending: [], removed: new Set() };
+  const keptAttachments = (kb.existing || []).filter((item) => !kb.removed.has(item.id));
+  const pendingAttachments = kb.pending || [];
+  const attachments = [...keptAttachments, ...pendingAttachments.map((item) => item.meta)];
+  let firstInvalid = null;
+  const addError = (nameKey, message) => {
+    const field = showFieldError(form, nameKey, message);
+    if (field && !firstInvalid) firstInvalid = field;
+  };
+  if (!title) addError('title', '请填写笔记标题。');
+  else if (title.length > NOTE_MAX_TITLE) {
+    addError('title', `标题最多 ${NOTE_MAX_TITLE} 个字。`);
+  }
+  if (content.length > NOTE_MAX_CONTENT) {
+    addError('content', `正文最多 ${NOTE_MAX_CONTENT} 个字，当前 ${content.length} 字。`);
+  }
+  if (attachments.length > NOTE_ATTACHMENT_MAX) {
+    addError('attachments', `每篇笔记最多 ${NOTE_ATTACHMENT_MAX} 个附件。`);
+  }
+  if (firstInvalid) {
+    focusInvalidField(firstInvalid);
+    return;
+  }
+  const dropRemoved = () => {
+    if (kb.removed.size) deleteAttachmentBlobs([...kb.removed]).catch(() => {});
+  };
+  for (const item of pendingAttachments) {
+    try {
+      await putAttachmentBlob({
+        id: item.meta.id,
+        name: item.meta.name,
+        type: item.meta.type,
+        size: item.meta.size,
+        blob: item.file,
+        createdAt: item.meta.createdAt,
+      });
+    } catch (error) {
+      addError(
+        'attachments',
+        `附件写入本机失败：${error?.message || '存储不可用'}。请重试，或移除附件后再保存。`,
+      );
+      if (firstInvalid) focusInvalidField(firstInvalid);
+      return;
+    }
+  }
+  if (editingId) {
+    const index = state.notes.findIndex((item) => item.id === editingId);
+    if (index < 0) {
+      dropRemoved();
+      closeDialog(form.closest('dialog'));
+      toast('笔记不存在，可能已经被删除。', 'danger');
+      return;
+    }
+    const existing = state.notes[index];
+    const changed =
+      existing.title !== title ||
+      existing.content !== content ||
+      (existing.collection || '') !== collection ||
+      (existing.projectId || '') !== projectId ||
+      (existing.tags || []).join('\u0000') !== tags.join('\u0000') ||
+      (existing.attachments || []).map((item) => item.id).join('\u0000') !==
+        attachments.map((item) => item.id).join('\u0000') ||
+      Boolean(existing.pinned) !== pinned;
+    const record = normalizeNote({
+      ...existing,
+      title,
+      content,
+      collection,
+      projectId,
+      tags,
+      attachments,
+      pinned,
+      updatedAt: changed ? Date.now() : existing.updatedAt,
+    });
+    if (!record) {
+      addError('title', '请填写笔记标题。');
+      if (firstInvalid) focusInvalidField(firstInvalid);
+      return;
+    }
+    state.notes[index] = record;
+    dropRemoved();
+    closeDialog(form.closest('dialog'));
+    commit(changed ? '笔记已更新' : '没有改动');
+    return;
+  }
+  const now = Date.now();
+  const record = normalizeNote({
+    id: uid('n'),
+    title,
+    content,
+    collection,
+    projectId,
+    tags,
+    attachments,
+    pinned,
+    createdAt: now,
+    updatedAt: now,
+  });
+  if (!record) {
+    addError('title', '请填写笔记标题。');
+    if (firstInvalid) focusInvalidField(firstInvalid);
+    return;
+  }
+  state.notes.push(record);
+  ui.kbQuery = '';
+  if (ui.kbCollection !== 'all' && ui.kbCollection !== noteCollection(record)) {
+    ui.kbCollection = 'all';
+  }
+  if (ui.kbTag && !record.tags.includes(ui.kbTag)) ui.kbTag = '';
+  if (ui.kbProject !== 'all' && ui.kbProject !== 'none' && ui.kbProject !== projectId) {
+    ui.kbProject = 'all';
+  }
+  closeDialog(form.closest('dialog'));
+  commit('笔记已保存');
+}
+
+/* ---------- Note attachments in the editor ---------- */
+function initNoteEditorExtras(dialog, note) {
+  const form = dialog?.querySelector('form[data-form="note"]');
+  if (!form) return;
+  form._kb = {
+    existing: (note?.attachments || []).map((item) => ({ ...item })),
+    pending: [],
+    removed: new Set(),
+  };
+  renderNoteAttachments(form);
+}
+
+function attachmentEditorRow(meta, dialog, pending) {
+  const thumb =
+    meta.kind === 'image'
+      ? `<span class="kb-att-item-thumb" data-thumb-for="${esc(meta.id)}">${icon('image', 16)}<img alt="" hidden></span>`
+      : `<span class="kb-att-item-icon">${icon('file-text', 18)}</span>`;
+  return `<div class="kb-att-item${pending ? ' is-pending' : ''}" data-att-item="${esc(meta.id)}">
+    ${thumb}
+    <span class="kb-att-item-body"><span class="kb-att-item-name">${esc(
+      meta.name,
+    )}</span><span class="kb-att-item-meta">${fileSizeLabel(meta.size)}${pending ? ' · 保存笔记后写入' : ''}</span></span>
+    <button class="icon-btn small danger-ghost" type="button" data-action="remove-note-attachment" data-id="${esc(
+      meta.id,
+    )}" aria-label="移除附件：${esc(meta.name)}">${icon('x', 15)}</button>
+  </div>`;
+}
+
+function renderNoteAttachments(form) {
+  const listEl = form.querySelector('#noteAttachmentList');
+  const kb = form._kb;
+  if (!listEl || !kb) return;
+  const dialog = form.closest('dialog');
+  const existing = kb.existing.filter((item) => !kb.removed.has(item.id));
+  if (!existing.length && !kb.pending.length) {
+    listEl.innerHTML = `<p class="kb-attach-empty">还没有附件。</p>`;
+    return;
+  }
+  listEl.innerHTML = [
+    ...existing.map((item) => attachmentEditorRow(item, dialog, false)),
+    ...kb.pending.map((item) => attachmentEditorRow(item.meta, dialog, true)),
+  ].join('');
+  requestAnimationFrame(() => hydrateEditorThumbs(form));
+}
+
+async function hydrateEditorThumbs(form) {
+  const kb = form._kb;
+  const dialog = form.closest('dialog');
+  if (!kb || !dialog) return;
+  for (const item of kb.pending) {
+    if (item.meta.kind !== 'image') continue;
+    const frame = form.querySelector(`[data-thumb-for="${item.meta.id}"]`);
+    if (!frame || frame.dataset.loaded) continue;
+    const url = blobUrlFor(dialog, `pending:${item.meta.id}`, item.file);
+    const img = frame.querySelector('img');
+    if (img) {
+      img.src = url;
+      img.hidden = false;
+    }
+    frame.querySelector('svg')?.remove();
+    frame.dataset.loaded = '1';
+  }
+  for (const meta of kb.existing) {
+    if (kb.removed.has(meta.id) || meta.kind !== 'image') continue;
+    const frame = form.querySelector(`[data-thumb-for="${meta.id}"]`);
+    if (!frame || frame.dataset.loaded === '1') continue;
+    try {
+      const record = await getAttachmentBlob(meta.id);
+      if (!frame.isConnected) return;
+      if (!record?.blob) {
+        frame.classList.add('is-missing');
+        frame.dataset.loaded = '1';
+        continue;
+      }
+      const url = blobUrlFor(dialog, `thumb:${meta.id}`, record.blob);
+      const img = frame.querySelector('img');
+      if (img) {
+        img.src = url;
+        img.hidden = false;
+      }
+      frame.querySelector('svg')?.remove();
+      frame.dataset.loaded = '1';
+    } catch {
+      frame.classList.add('is-missing');
+      frame.dataset.loaded = '1';
+    }
+  }
+}
+
+function addAttachmentsToForm(form, files) {
+  const kb = form._kb;
+  if (!kb || !files.length) return;
+  const kept = kb.existing.filter((item) => !kb.removed.has(item.id)).length;
+  let firstError = '';
+  for (const file of files) {
+    const result = validateAttachmentFile(file, {
+      existingCount: kept + kb.pending.length,
+      maxCount: NOTE_ATTACHMENT_MAX,
+    });
+    if (!result.ok) {
+      if (!firstError) firstError = result.error;
+      continue;
+    }
+    kb.pending.push({ meta: result.attachment, file });
+  }
+  if (firstError) {
+    const field = showFieldError(form, 'attachments', firstError);
+    if (field) focusInvalidField(field);
+    toast(firstError, 'danger');
+  } else {
+    const field = form.querySelector('[data-field="attachments"]');
+    if (field) {
+      field.classList.remove('has-error');
+      const err = field.querySelector('[data-error-for="attachments"]');
+      if (err) {
+        err.hidden = true;
+        err.innerHTML = '';
+      }
+    }
+  }
+  renderNoteAttachments(form);
+}
+
+function handlePaste(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.id !== 'noteContent') return;
+  const files = Array.from(event.clipboardData?.files || []).filter((file) => file && file.type);
+  if (!files.length) return;
+  const form = target.closest('form[data-form="note"]');
+  if (!form?._kb) return;
+  event.preventDefault();
+  addAttachmentsToForm(form, files);
+  const field = form.querySelector('[data-field="attachments"]');
+  if (field && !field.classList.contains('has-error')) {
+    toast(`已添加 ${files.length} 个附件，保存笔记后写入本机`);
+  }
+}
+
+/* ---------- Note AI actions ---------- */
+function abortNoteAi(form) {
+  const controller = form?._aiAbort;
+  if (controller) {
+    try {
+      controller.abort();
+    } catch {
+      // ignore
+    }
+  }
+  form._aiAbort = null;
+  form._aiAction = '';
+  form._aiResult = '';
+}
+
+function renderNoteAiResult(form, { label = '', status = '', text = '', showApply = false, ifText = false } = {}) {
+  const box = form.querySelector('#noteAiResult');
+  if (!box) return;
+  const action = form._aiAction || '';
+  const applyLabel =
+    {
+      summary: '插入到正文',
+      polish: '替换正文',
+      title: '用作标题',
+      tags: '应用标签',
+      continue: '追加到正文',
+    }[action] || '';
+  box.hidden = false;
+  box.innerHTML = `<div class="kb-ai-result-head">
+      <strong>${esc(label || 'AI 结果')}</strong>
+      <span class="kb-ai-status" id="noteAiStatus">${esc(status)}</span>
+      <div class="kb-ai-result-actions">
+        ${
+          showApply && applyLabel
+            ? `<button class="btn primary small" type="button" data-action="note-ai-apply">${esc(applyLabel)}</button>`
+            : ''
+        }
+        ${
+          showApply
+            ? `<button class="btn ghost small" type="button" data-action="note-ai-copy">${icon('copy', 14)}<span>复制</span></button>`
+            : ''
+        }
+        <button class="btn ghost small" type="button" data-action="note-ai-close">关闭</button>
+      </div>
+    </div>
+    <div class="kb-ai-output${ifText ? ' is-plain' : ' md-body'}" id="noteAiOutput">${
+      ifText ? esc(text) : renderNoteMarkdown(text)
+    }</div>`;
+}
+
+async function runNoteAiAction(form, kind) {
+  const action = AI_NOTE_ACTION_LIST.find((item) => item.key === kind);
+  if (!action) return;
+  clearFormErrors(form);
+  const draft = noteDraftFromForm(form);
+  if (!draft.title && !draft.content.trim()) {
+    const field = showFieldError(form, 'title', '先写一点标题或正文，再让 AI 帮忙。');
+    if (field) focusInvalidField(field);
+    return;
+  }
+  if (!isAiConfigured(state.settings.ai)) {
+    showFieldError(form, 'title', '还没有配置 AI 接口，请到「设置与数据 → AI 助手」填写。');
+    toast('请先在「设置与数据」里配置 AI 接口和模型', 'danger');
+    return;
+  }
+  const ifText = kind === 'title' || kind === 'tags';
+  const inputText = {
+    summary: draft.content,
+    polish: draft.content,
+    title: draft.title,
+    tags: draft.content,
+    continue: draft.content,
+  }[kind] || draft.content;
+  if (!inputText.trim()) {
+    const field = showFieldError(form, 'content', '这篇笔记还没有正文，先写几句再试。');
+    if (field) focusInvalidField(field);
+    return;
+  }
+  abortNoteAi(form);
+  form._aiAction = kind;
+  const controller = new AbortController();
+  form._aiAbort = controller;
+  renderNoteAiResult(form, {
+    label: `AI · ${action.label}`,
+    status: '生成中…',
+    text: '',
+    ifText,
+  });
+  let text = '';
+  let lastPaint = 0;
+  let paintTimer = 0;
+  const paint = () => {
+    const output = form.querySelector('#noteAiOutput');
+    if (!output) return;
+    if (ifText) output.textContent = text;
+    else output.innerHTML = renderNoteMarkdown(text);
+  };
+  const schedulePaint = () => {
+    const nowMs = Date.now();
+    if (nowMs - lastPaint > 70) {
+      lastPaint = nowMs;
+      paint();
+    } else if (!paintTimer) {
+      paintTimer = globalThis.setTimeout(() => {
+        paintTimer = 0;
+        lastPaint = Date.now();
+        paint();
+      }, 90);
+    }
+  };
+  try {
+    const reply = await streamChat({
+      ...state.settings.ai,
+      messages: noteAiMessages(kind, draft, draft.project),
+      signal: controller.signal,
+      onToken: (token) => {
+        if (form._aiAbort !== controller) return;
+        text += token;
+        schedulePaint();
+      },
+    });
+    if (paintTimer) {
+      globalThis.clearTimeout(paintTimer);
+      paintTimer = 0;
+    }
+    if (form._aiAbort !== controller) return;
+    const normalized =
+      kind === 'title'
+        ? reply
+            .split('\n')
+            .map((line) => line.replace(/^#+\s*/, '').replace(/^["'“”\s]+|["'“”\s]+$/g, '').trim())
+            .find(Boolean)
+            ?.slice(0, NOTE_MAX_TITLE) || ''
+        : kind === 'tags'
+          ? parseTagsFromAi(reply).join(' ')
+          : reply.trim();
+    form._aiResult = normalized;
+    form._aiAbort = null;
+    if (!normalized) {
+      form._aiResult = '';
+      renderNoteAiResult(form, {
+        label: `AI · ${action.label}`,
+        status: '返回为空',
+        text: 'AI 没有返回可用的内容，可以再试一次。',
+        ifText: true,
+      });
+      return;
+    }
+    renderNoteAiResult(form, {
+      label: `AI · ${action.label}`,
+      status: '已完成，可应用到笔记',
+      text: normalized,
+      showApply: true,
+      ifText,
+    });
+    toast(`AI 已完成${action.label}`);
+  } catch (error) {
+    if (paintTimer) {
+      globalThis.clearTimeout(paintTimer);
+      paintTimer = 0;
+    }
+    if (form._aiAbort !== controller) return;
+    form._aiAbort = null;
+    if (error?.name === 'AbortError') {
+      form._aiResult = '';
+      renderNoteAiResult(form, {
+        label: `AI · ${action.label}`,
+        status: '已取消',
+        text: text || '生成已取消。',
+        ifText,
+      });
+    } else {
+      form._aiResult = '';
+      const box = form.querySelector('#noteAiResult');
+      if (box) {
+        box.hidden = false;
+        box.innerHTML = `<div class="kb-ai-result-head"><strong>AI · ${esc(
+          action.label,
+        )}</strong><span class="kb-ai-status is-error">生成失败</span><div class="kb-ai-result-actions"><button class="btn ghost small" type="button" data-action="note-ai-close">关闭</button></div></div><p class="kb-ai-error">${esc(
+          error?.message || '请求失败',
+        )}</p>`;
+      }
+      toast(error?.message || 'AI 请求失败', 'danger');
+    }
+  }
+}
+
+/* ---------- AI assistant view ---------- */
+function resetAiRuntime() {
+  if (aiAbort) {
+    try {
+      aiAbort.abort();
+    } catch {
+      // ignore
+    }
+  }
+  aiAbort = null;
+  aiStreaming = false;
+  aiStreamingMessageId = '';
+}
+
+function aiMessageTime(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!Number.isFinite(date.getTime())) return '';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function aiMessagesHtml() {
+  if (!aiChat.length) {
+    const configured = isAiConfigured(state.settings.ai);
+    return `<div class="ai-empty">
+      <span class="empty-icon">${icon('sparkles', 22)}</span>
+      <h4>开始一次对话</h4>
+      <p>${
+        configured
+          ? '可以直接提问，或在左侧勾选几篇笔记作为参考。'
+          : '先在「设置与数据」里配置 AI 接口（接口地址、模型和 API Key），再回来提问。'
+      }</p>
+      ${
+        configured
+          ? ''
+          : `<div class="empty-actions"><button class="btn primary small" type="button" data-action="open-settings">${icon(
+              'sliders',
+              15,
+            )}<span>去配置</span></button></div>`
+      }
+    </div>`;
+  }
+  return aiChat
+    .map((message) => {
+      const own = message.role === 'user';
+      const streaming = message.status === 'streaming';
+      const error = message.status === 'error';
+      const body = own
+        ? `<div class="ai-msg-text">${esc(message.content)}</div>`
+        : streaming
+          ? `<div class="ai-msg-body md-body" data-ai-stream="${esc(message.id)}">${
+              message.content
+                ? renderNoteMarkdown(message.content)
+                : `<span class="ai-typing" aria-label="正在生成">…</span>`
+            }</div>`
+          : error
+            ? `<div class="ai-msg-error">${icon('alert-triangle', 15)}<span>${esc(
+                message.error || '请求失败',
+              )}</span></div>${
+                message.content
+                  ? `<div class="ai-msg-body md-body">${renderNoteMarkdown(message.content)}</div>`
+                  : ''
+              }`
+            : `<div class="ai-msg-body md-body">${renderNoteMarkdown(message.content)}</div>`;
+      const actions =
+        !own && !streaming && !error && message.content
+          ? `<div class="ai-msg-actions"><button class="btn ghost small" type="button" data-action="ai-save-note" data-id="${esc(
+              message.id,
+            )}">${icon('plus', 14)}<span>存为笔记</span></button><button class="btn ghost small" type="button" data-action="ai-copy" data-id="${esc(
+              message.id,
+            )}">${icon('copy', 14)}<span>复制</span></button></div>`
+          : '';
+      const isStreamingThis = streaming && message.id === aiStreamingMessageId;
+      return `<article class="ai-msg ${own ? 'is-user' : 'is-assistant'}${error ? ' is-error' : ''}${
+        isStreamingThis ? ' is-live' : ''
+      }" data-msg="${esc(message.id)}">
+      <div class="ai-msg-head"><span class="ai-msg-role">${
+        own ? '你' : `${icon('sparkles', 13)}<span>AI 助手</span>`
+      }</span><span class="ai-msg-time">${aiMessageTime(message.createdAt)}</span></div>
+      ${body}
+      ${actions}
+    </article>`;
+    })
+    .join('');
+}
+
+function aiNoteListHtml() {
+  const query = ui.aiNoteQuery.trim().toLowerCase();
+  const list = [...state.notes]
+    .filter(
+      (note) =>
+        !query ||
+        `${note.title}\n${note.content}\n${note.collection}\n${(note.tags || []).join(' ')}`
+          .toLowerCase()
+          .includes(query),
+    )
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 30);
+  if (!list.length) {
+    return `<p class="field-hint">${state.notes.length ? '没有匹配的笔记。' : '知识库还没有笔记。'}</p>`;
+  }
+  return list
+    .map((note) => {
+      const checked = ui.aiNoteIds.includes(note.id);
+      return `<label class="ai-note-option"><input type="checkbox" data-ai-note value="${esc(
+        note.id,
+      )}" ${checked ? 'checked' : ''}><span class="ai-note-option-body"><span class="ai-note-option-title">${esc(
+        note.title,
+      )}</span><span class="ai-note-option-meta">${esc(noteCollection(note))} · ${noteWordCount(
+        note,
+      )} 字</span></span></label>`;
+    })
+    .join('');
+}
+
+function refreshAiNoteList() {
+  const listEl = document.querySelector('#aiNoteList');
+  if (listEl) listEl.innerHTML = aiNoteListHtml();
+  const count = document.querySelector('#aiContextCount');
+  if (count) count.textContent = `${ui.aiNoteIds.length} 篇`;
+}
+
+function updateAiComposer() {
+  const send = document.querySelector('#aiSend');
+  const stop = document.querySelector('#aiStop');
+  if (send) {
+    send.disabled = aiStreaming;
+    send.hidden = aiStreaming;
+  }
+  if (stop) stop.hidden = !aiStreaming;
+}
+
+function refreshAiMessages() {
+  const box = document.querySelector('#aiMessages');
+  if (!box) return;
+  box.innerHTML = aiMessagesHtml();
+  updateAiComposer();
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderAssistant() {
+  ui.aiNoteIds = ui.aiNoteIds.filter((id) => state.notes.some((note) => note.id === id));
+  const configured = isAiConfigured(state.settings.ai);
+  const prompts = AI_QUICK_PROMPTS.map(
+    (prompt) =>
+      `<button class="chip" type="button" data-action="ai-quick-prompt" data-prompt="${esc(
+        prompt,
+      )}">${esc(prompt)}</button>`,
+  ).join('');
+  return `<div class="view-stack assistant-view">
+    <div class="view-head">
+      <div>
+        <h2>对话与整理</h2>
+        <p class="view-sub">${
+          configured ? `${esc(state.settings.ai.model)} · 已连接接口` : '尚未配置 AI 接口'
+        }${ui.aiNoteIds.length ? ` · 引用 ${ui.aiNoteIds.length} 篇笔记` : ''}</p>
+      </div>
+      <div class="view-actions">
+        <button class="btn ghost small" type="button" data-action="ai-new-chat">${icon(
+          'rotate',
+          15,
+        )}<span>新对话</span></button>
+      </div>
+    </div>
+    ${
+      configured
+        ? ''
+        : `<div class="panel ai-notice">${icon('info', 17)}<div><strong>还没有配置 AI 接口</strong><p>到「设置与数据 → AI 助手」填写兼容 OpenAI 的接口地址、模型和 API Key 后即可对话。接口地址和 Key 只保存在本机。</p></div><button class="btn primary small" type="button" data-action="open-settings">去配置</button></div>`
+    }
+    <div class="assistant-layout">
+      <aside class="panel assistant-context" aria-label="参考内容">
+        <div class="panel-head"><div><h3>参考内容</h3></div><span class="panel-note" id="aiContextCount">${
+          ui.aiNoteIds.length
+        } 篇</span></div>
+        <label class="checkbox-line ai-context-check"><input type="checkbox" id="aiIncludeWorkspace" ${
+          ui.aiIncludeWorkspace ? 'checked' : ''
+        }> 带上日程与项目概览</label>
+        <div class="search-field ai-note-search">${icon(
+          'search',
+          15,
+        )}<input id="aiNoteSearch" type="search" placeholder="筛选可引用的笔记" aria-label="筛选笔记" autocomplete="off" value="${esc(
+          ui.aiNoteQuery,
+        )}"></div>
+        <div class="ai-note-list" id="aiNoteList">${aiNoteListHtml()}</div>
+        <div class="ai-prompts"><h4>试试这样问</h4><div class="filter-chips">${prompts}</div></div>
+      </aside>
+      <section class="panel assistant-chat" aria-label="对话">
+        <div class="ai-messages" id="aiMessages" aria-live="polite">${aiMessagesHtml()}</div>
+        <form class="ai-composer" data-form="assistant" novalidate>
+          <label class="sr-only" for="aiInput">输入消息</label>
+          <textarea class="textarea ai-input" id="aiInput" name="message" rows="2" placeholder="问点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <p class="kb-voice-hint" data-voice-hint data-voice-target="aiInput" hidden></p>
+          <div class="ai-composer-bar">
+            <button class="btn ghost small kb-voice-btn" type="button" data-action="voice-toggle" data-target="aiInput" aria-pressed="false" aria-label="语音输入消息">${icon(
+              'mic',
+              15,
+            )}<span>语音</span></button>
+            <span class="ai-composer-note">内容会发送到「设置」里填写的接口</span>
+            <button class="btn primary" type="submit" id="aiSend">${icon(
+              'send',
+              16,
+            )}<span>发送</span></button>
+            <button class="btn subtle" type="button" id="aiStop" data-action="ai-stop" hidden>${icon(
+              'stop',
+              16,
+            )}<span>停止</span></button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>`;
+}
+
+function submitAssistantForm(form) {
+  const input = form.querySelector('#aiInput');
+  const text = String(input?.value || '').trim();
+  if (!text) {
+    input?.focus();
+    return;
+  }
+  input.value = '';
+  sendAiMessage(text);
+}
+
+async function sendAiMessage(text) {
+  const content = String(text || '').trim();
+  if (!content || aiStreaming) return;
+  if (!isAiConfigured(state.settings.ai)) {
+    toast('请先在「设置与数据」里配置 AI 接口和模型', 'danger');
+    return;
+  }
+  const now = Date.now();
+  const userMessage = { id: uid('c'), role: 'user', content, status: 'done', error: '', createdAt: now };
+  const assistantMessage = {
+    id: uid('c'),
+    role: 'assistant',
+    content: '',
+    status: 'streaming',
+    error: '',
+    createdAt: now,
+  };
+  const history = [...aiChat, userMessage];
+  aiChat.push(userMessage, assistantMessage);
+  saveAiChat(aiChat);
+  aiStreaming = true;
+  aiStreamingMessageId = assistantMessage.id;
+  const controller = new AbortController();
+  aiAbort = controller;
+  refreshAiMessages();
+  const messages = buildAssistantMessages({
+    state,
+    history,
+    noteIds: ui.aiNoteIds,
+    includeWorkspace: ui.aiIncludeWorkspace,
+    today: todayStr(),
+  });
+  let lastPaint = 0;
+  let paintTimer = 0;
+  const paint = () => {
+    const node = document.querySelector(`[data-ai-stream="${assistantMessage.id}"]`);
+    if (!node) return;
+    if (assistantMessage.content) node.innerHTML = renderNoteMarkdown(assistantMessage.content);
+    const box = document.querySelector('#aiMessages');
+    if (box) box.scrollTop = box.scrollHeight;
+  };
+  const schedulePaint = () => {
+    const nowMs = Date.now();
+    if (nowMs - lastPaint > 70) {
+      lastPaint = nowMs;
+      paint();
+    } else if (!paintTimer) {
+      paintTimer = globalThis.setTimeout(() => {
+        paintTimer = 0;
+        lastPaint = Date.now();
+        paint();
+      }, 90);
+    }
+  };
+  try {
+    const reply = await streamChat({
+      ...state.settings.ai,
+      messages,
+      signal: controller.signal,
+      onToken: (token) => {
+        if (aiAbort !== controller) return;
+        assistantMessage.content += token;
+        schedulePaint();
+      },
+    });
+    if (paintTimer) {
+      globalThis.clearTimeout(paintTimer);
+      paintTimer = 0;
+    }
+    if (aiAbort !== controller) return;
+    assistantMessage.content = reply;
+    assistantMessage.status = 'done';
+  } catch (error) {
+    if (paintTimer) {
+      globalThis.clearTimeout(paintTimer);
+      paintTimer = 0;
+    }
+    if (aiAbort !== controller) return;
+    if (error?.name === 'AbortError') {
+      assistantMessage.status = 'done';
+      if (!assistantMessage.content.trim()) assistantMessage.content = '（已停止生成）';
+    } else {
+      assistantMessage.status = 'error';
+      assistantMessage.error = error?.message || '请求失败';
+    }
+  }
+  if (aiAbort === controller) {
+    aiAbort = null;
+    aiStreaming = false;
+    aiStreamingMessageId = '';
+  }
+  saveAiChat(aiChat);
+  refreshAiMessages();
+}
+
 /* ---------- Settings, import/export ---------- */
 function setSettingsMessage(text, isError = false) {
   const message = document.querySelector('#settingsMessage');
@@ -1925,9 +4109,8 @@ function openSettingsModal() {
     `<div class="modal-card">
       <div class="modal-head">
         <div>
-          <p class="eyebrow">SETTINGS</p>
           <h2>设置与数据</h2>
-          <p class="modal-sub">数据自动保存在当前浏览器，不会上传。</p>
+          <p class="modal-sub">数据保存在当前浏览器；天气与 AI 会按你的设置访问外部接口。</p>
         </div>
         <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
           'x',
@@ -1959,6 +4142,84 @@ function openSettingsModal() {
             }<span data-theme-toggle-label>${dark ? '切换为浅色外观' : '切换为深色外观'}</span></button>
           </section>
           <section class="settings-section">
+            <h3 class="settings-heading">${icon('cloud-sun', 17)} 天气</h3>
+            <p class="settings-desc">总览显示今天和未来几天的天气，数据来自 Open-Meteo。城市留空时默认显示北京。</p>
+            <div class="field" data-field="weatherCity">
+              <label for="weatherCity">城市</label>
+              <input class="input" id="weatherCity" name="weatherCity" type="text" maxlength="40" autocomplete="off" placeholder="例如：杭州" value="${esc(
+                weatherCityInputValue(),
+              )}">
+              <p class="field-hint">保存后会按城市名查询位置并刷新天气；也可以在总览的天气栏点「我的位置」使用当前定位。</p>
+              <p class="field-error" data-error-for="weatherCity" hidden></p>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h3 class="settings-heading">${icon('sparkles', 17)} AI 助手</h3>
+            <p class="settings-desc">填写兼容 OpenAI Chat Completions 的接口地址、模型和 API Key 后，可以在笔记里用 AI 生成摘要、润色、起标题、生成标签、续写，也可以在「AI 助手」里对话。接口地址、模型和 Key 只保存在本机；API Key 不会随备份导出，对话时笔记内容会发送到你填写的接口。</p>
+            <div class="field-row">
+              <div class="field" data-field="aiBaseUrl">
+                <label for="aiBaseUrl">接口地址</label>
+                <input class="input" id="aiBaseUrl" name="aiBaseUrl" type="url" inputmode="url" autocomplete="off" placeholder="${AI_DEFAULT_BASE_URL}" value="${esc(
+                  state.settings.ai.baseUrl,
+                )}">
+                <p class="field-hint">例如 OpenAI 的 ${AI_DEFAULT_BASE_URL}，或 DeepSeek 的 https://api.deepseek.com/v1。</p>
+                <p class="field-error" data-error-for="aiBaseUrl" hidden></p>
+              </div>
+              <div class="field" data-field="aiModel">
+                <label for="aiModel">模型</label>
+                <input class="input" id="aiModel" name="aiModel" type="text" maxlength="80" autocomplete="off" placeholder="${AI_DEFAULT_MODEL}" value="${esc(
+                  state.settings.ai.model,
+                )}">
+                <p class="field-hint">常见如 ${AI_DEFAULT_MODEL}、deepseek-chat。</p>
+                <p class="field-error" data-error-for="aiModel" hidden></p>
+              </div>
+            </div>
+            <div class="field" data-field="aiApiKey">
+              <label for="aiApiKey">API Key</label>
+              <input class="input" id="aiApiKey" name="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." value="${esc(
+                state.settings.ai.apiKey,
+              )}">
+              <p class="field-hint">只保存在当前浏览器，不会随备份导出；不填 Key 也可以用于无需鉴权的本地接口。</p>
+              <p class="field-error" data-error-for="aiApiKey" hidden></p>
+            </div>
+            <div class="data-actions">
+              <button class="btn subtle" type="button" data-action="test-ai" id="aiTestButton">${icon(
+                'sparkles',
+                16,
+              )} 测试连接</button>
+              <span class="field-hint" id="aiTestResult" role="status" aria-live="polite"></span>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h3 class="settings-heading">${icon('bell', 17)} 日程提醒</h3>
+            <p class="settings-desc">到点后弹出应用内提醒，并可按设置发送系统通知、播放提示音。提醒在应用运行时生效。</p>
+            <div class="field" data-field="defaultReminder">
+              <label for="defaultReminder">新日程默认提醒</label>
+              <select class="select" id="defaultReminder" name="defaultReminder">${reminderOptionsHtml(
+                state.settings.defaultReminder,
+              )}</select>
+              <p class="field-hint">新建日程时会自动带入，可在单个日程里单独修改。全天日程以当天 ${ALL_DAY_REMINDER_HOUR}:00 为基准。</p>
+            </div>
+            <div class="settings-checks">
+              <label class="checkbox-line"><input type="checkbox" id="desktopNotify" name="desktopNotify" ${
+                state.settings.desktopNotify !== false ? 'checked' : ''
+              }> 发送系统通知</label>
+              <label class="checkbox-line"><input type="checkbox" id="reminderSound" name="reminderSound" ${
+                state.settings.reminderSound !== false ? 'checked' : ''
+              }> 播放提醒提示音</label>
+            </div>
+            <div class="data-actions">
+              <button class="btn subtle" type="button" data-action="request-notify">${icon(
+                'bell',
+                16,
+              )}<span id="notifyPermissionLabel">${notifyButtonLabel()}</span></button>
+              <button class="btn subtle" type="button" data-action="test-reminder">${icon(
+                'play',
+                16,
+              )} 测试提醒</button>
+            </div>
+          </section>
+          <section class="settings-section">
             <h3 class="settings-heading">${icon('download', 17)} 数据备份</h3>
             <p class="settings-desc">导出为 JSON 文件保存，或从备份文件恢复。导入会替换当前所有数据。</p>
             <div class="data-actions">
@@ -1980,7 +4241,7 @@ function openSettingsModal() {
           </section>
           <section class="settings-section">
             <h3 class="settings-heading">危险操作</h3>
-            <p class="settings-desc">清空会删除全部项目、日程和账目，操作无法撤销。建议先导出备份。</p>
+            <p class="settings-desc">清空会删除全部项目、日程、账目和笔记，操作无法撤销。建议先导出备份。</p>
             <div class="danger-zone">
               <button class="btn ghost small" type="button" data-action="clear-all">${icon(
                 'trash',
@@ -1994,15 +4255,16 @@ function openSettingsModal() {
         <div class="modal-foot-left"><span class="field-hint">本地数据 · 无云端同步</span></div>
         <div class="modal-foot-right">
           <button class="btn subtle" type="button" data-action="close-modal">关闭</button>
-          <button class="btn primary" type="submit" form="settingsForm">保存预算</button>
+          <button class="btn primary" type="submit" form="settingsForm">保存设置</button>
         </div>
       </div>
     </div>`,
     'md',
   );
+  refreshNotifyControl();
 }
 
-function submitSettingsForm(form) {
+async function submitSettingsForm(form) {
   clearFormErrors(form);
   const data = new FormData(form);
   const raw = String(data.get('monthlyBudget') || '').trim();
@@ -2012,19 +4274,113 @@ function submitSettingsForm(form) {
     focusInvalidField(field);
     return;
   }
+
+  const aiRaw = {
+    baseUrl: String(data.get('aiBaseUrl') || '').trim(),
+    model: String(data.get('aiModel') || '').trim(),
+    apiKey: String(data.get('aiApiKey') || '').trim(),
+  };
+  let firstAiInvalid = null;
+  const addAiError = (nameKey, message) => {
+    const field = showFieldError(form, nameKey, message);
+    if (field && !firstAiInvalid) firstAiInvalid = field;
+  };
+  if (aiRaw.baseUrl && !/^https?:\/\//i.test(aiRaw.baseUrl)) {
+    addAiError('aiBaseUrl', '接口地址需要以 http:// 或 https:// 开头。');
+  } else if (aiRaw.baseUrl.length > 300) {
+    addAiError('aiBaseUrl', '接口地址最多 300 个字符。');
+  } else if (aiRaw.apiKey && !aiRaw.baseUrl) {
+    addAiError('aiBaseUrl', '填写 API Key 时也需要填写接口地址。');
+  }
+  if (aiRaw.model.length > 80) {
+    addAiError('aiModel', '模型名称最多 80 个字符。');
+  } else if (aiRaw.baseUrl && !aiRaw.model) {
+    addAiError('aiModel', '请填写模型名称。');
+  } else if (!aiRaw.baseUrl && aiRaw.model) {
+    addAiError('aiBaseUrl', '填写模型时也需要填写接口地址。');
+  }
+  if (firstAiInvalid) {
+    focusInvalidField(firstAiInvalid);
+    return;
+  }
+
+  const cityRaw = String(data.get('weatherCity') || '').trim();
+  const savedPlace = normalizePlace(state.settings.weather);
+  const savedCity = savedPlace && savedPlace.name !== '当前位置' ? savedPlace.name : '';
+  let nextWeather = savedPlace;
+  let weatherChanged = false;
+  if (cityRaw !== savedCity) {
+    if (!cityRaw) {
+      nextWeather = null;
+      weatherChanged = true;
+    } else if (cityRaw.length > 40) {
+      const field = showFieldError(form, 'weatherCity', '城市名称最多 40 个字。');
+      focusInvalidField(field);
+      return;
+    } else {
+      try {
+        const place = await geocodePlace(cityRaw);
+        if (!form.isConnected) return;
+        if (!place) {
+          const field = showFieldError(form, 'weatherCity', '没有找到这个城市，请换个名称试试（例如：北京）。');
+          focusInvalidField(field);
+          return;
+        }
+        nextWeather = place;
+        weatherChanged = true;
+      } catch {
+        if (!form.isConnected) return;
+        const field = showFieldError(form, 'weatherCity', '暂时无法查询城市位置，请检查网络后再试。');
+        focusInvalidField(field);
+        return;
+      }
+    }
+  }
+
   state.settings.monthlyBudget = roundMoney(value);
+  state.settings.defaultReminder = normalizeReminder(String(data.get('defaultReminder') ?? ''));
+  state.settings.desktopNotify = data.get('desktopNotify') === 'on';
+  state.settings.reminderSound = data.get('reminderSound') === 'on';
+  state.settings.weather = nextWeather;
+  state.settings.ai = normalizeAiSettings(aiRaw);
+  reminderLog = reminderLog || loadReminderLog();
   const ok = saveState(state);
+  if (weatherChanged) applyWeatherPlace();
   renderApp();
+  refreshNotifyControl();
   setSettingsMessage(
-    ok ? '月预算已保存，总览和账本会立即按新预算计算。' : '已更新，但浏览器存储不可用，刷新后可能丢失。',
+    ok ? '设置已保存，天气和 AI 助手会按新设置生效。' : '已更新，但浏览器存储不可用，刷新后可能丢失。',
     !ok,
   );
-  toast(ok ? '预算已保存' : '浏览器存储不可用，刷新后修改会丢失。', ok ? '' : 'danger');
+  toast(ok ? '设置已保存' : '浏览器存储不可用，刷新后修改会丢失。', ok ? '' : 'danger');
 }
 
-function exportData() {
-  const payload = { ...state, exportedAt: new Date().toISOString() };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+async function exportData() {
+  setSettingsMessage('正在生成备份…');
+  const files = [];
+  for (const note of state.notes) {
+    for (const attachment of note.attachments || []) {
+      try {
+        const record = await getAttachmentBlob(attachment.id);
+        if (!record?.blob) continue;
+        files.push({
+          id: attachment.id,
+          name: attachment.name,
+          type: attachment.type,
+          size: attachment.size,
+          data: await blobToDataUrl(record.blob),
+        });
+      } catch {
+        // Skip attachments whose stored blob is missing.
+      }
+    }
+  }
+  const exportState = {
+    ...state,
+    settings: { ...state.settings, ai: { ...state.settings.ai, apiKey: '' } },
+  };
+  const payload = { ...exportState, exportedAt: new Date().toISOString(), files };
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -2033,7 +4389,11 @@ function exportData() {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setSettingsMessage('备份文件已生成，请在下载列表查看。');
+  setSettingsMessage(
+    files.length
+      ? `备份文件已生成（含 ${files.length} 个附件），请在下载列表查看。`
+      : '备份文件已生成，请在下载列表查看。',
+  );
   toast('备份已导出');
 }
 
@@ -2048,28 +4408,68 @@ function resetUiForData() {
   ui.ledgerProject = 'all';
   ui.ledgerQuery = '';
   ui.paletteQuery = '';
+  ui.kbCollection = 'all';
+  ui.kbTag = '';
+  ui.kbQuery = '';
+  ui.kbSort = 'updated';
+  ui.kbProject = 'all';
+  ui.aiNoteIds = [];
+  ui.aiNoteQuery = '';
+  ui.aiIncludeWorkspace = true;
 }
 
 async function handleImportFile(input) {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) {
-    setSettingsMessage('备份文件过大，请选择小于 5 MB 的 JSON 文件。', true);
+  if (file.size > 80 * 1024 * 1024) {
+    setSettingsMessage('备份文件过大，请选择小于 80 MB 的 JSON 文件。', true);
     toast('备份文件过大', 'danger');
     return;
   }
   try {
-    const imported = parseImportedState(JSON.parse(await file.text()));
+    const raw = JSON.parse(await file.text());
+    const imported = parseImportedState(raw);
+    const files = (Array.isArray(raw?.files) ? raw.files : []).filter(
+      (item) => item && typeof item.id === 'string' && typeof item.data === 'string',
+    );
+    if (!imported.settings.ai.apiKey && state.settings.ai.apiKey) {
+      imported.settings.ai.apiKey = state.settings.ai.apiKey;
+    }
     openConfirm({
       title: '导入备份？',
-      message: `将用备份中的 <strong>${imported.projects.length} 个项目、${imported.events.length} 项日程、${imported.transactions.length} 笔账目</strong>替换当前数据。当前内容不会保留。`,
+      message: `将用备份中的 <strong>${imported.projects.length} 个项目、${imported.events.length} 项日程、${
+        imported.transactions.length
+      } 笔账目、${imported.notes.length} 篇笔记${
+        files.length ? `、${files.length} 个附件` : ''
+      }</strong>替换当前数据。当前内容不会保留。`,
       confirmLabel: '导入并替换',
       danger: true,
-      onConfirm: () => {
+      onConfirm: async () => {
         closeAllDialogs();
+        try {
+          await clearAttachmentBlobs();
+          for (const item of files) {
+            try {
+              const blob = dataUrlToBlob(item.data);
+              await putAttachmentBlob({
+                id: item.id,
+                name: String(item.name || '').slice(0, 120) || '未命名文件',
+                type: blob.type || 'application/octet-stream',
+                size: blob.size,
+                blob,
+              });
+            } catch {
+              // Skip broken attachment entries.
+            }
+          }
+        } catch {
+          // IndexedDB unavailable; notes still import without files.
+        }
         state = imported;
         resetUiForData();
+        resetAiRuntime();
+        aiChat = loadAiChat();
         const ok = saveState(state);
         applyTheme(state.settings.theme);
         renderApp();
@@ -2128,10 +4528,24 @@ function renderPaletteResults() {
         }),
         paletteItem({
           action: 'palette-action',
+          target: 'new-note',
+          iconName: 'book-open',
+          title: '新建笔记',
+          meta: '写一篇知识库笔记',
+        }),
+        paletteItem({
+          action: 'palette-action',
+          target: 'open-assistant',
+          iconName: 'sparkles',
+          title: 'AI 助手',
+          meta: '对话、整理笔记',
+        }),
+        paletteItem({
+          action: 'palette-action',
           target: 'open-settings',
           iconName: 'sliders',
           title: '设置与数据',
-          meta: '预算、外观、备份',
+          meta: '预算、外观、天气、AI、备份',
         }),
       ],
     });
@@ -2172,6 +4586,24 @@ function renderPaletteResults() {
             side: `${transaction.type === 'income' ? '+' : '-'}${moneySmart(transaction.amount)}`,
           });
         }),
+      });
+    }
+    const recentNotes = [...state.notes]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 3);
+    if (recentNotes.length) {
+      groups.push({
+        title: '最近笔记',
+        items: recentNotes.map((note) =>
+          paletteItem({
+            action: 'palette-open',
+            kind: 'note',
+            id: note.id,
+            iconName: 'book-open',
+            title: note.title,
+            meta: `${noteCollection(note)} · 更新于 ${noteTimeLabel(note.updatedAt)}`,
+          }),
+        ),
       });
     }
   } else {
@@ -2247,6 +4679,22 @@ function renderPaletteResults() {
         }),
       });
     }
+    const notes = filterNotes(state.notes, { query, sort: 'updated' }).slice(0, 5);
+    if (notes.length) {
+      groups.push({
+        title: '笔记',
+        items: notes.map((note) =>
+          paletteItem({
+            action: 'palette-open',
+            kind: 'note',
+            id: note.id,
+            iconName: 'book-open',
+            title: note.title,
+            meta: `${noteCollection(note)} · ${noteWordCount(note)} 字`,
+          }),
+        ),
+      });
+    }
   }
   container.innerHTML = groups.length
     ? groups
@@ -2264,7 +4712,7 @@ function openPalette() {
   openDialog(
     `<div class="modal-card">
       <div class="modal-head">
-        <div><p class="eyebrow">QUICK FIND</p><h2>搜索与跳转</h2></div>
+        <div><h2>搜索与跳转</h2></div>
         <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
           'x',
           19,
@@ -2273,7 +4721,7 @@ function openPalette() {
       <div class="modal-body palette-body">
         <div class="palette-input">
           ${icon('search', 18)}
-          <input id="paletteSearch" type="search" placeholder="搜索日程、项目、账目，或输入操作…" aria-label="全局搜索" autocomplete="off" autofocus>
+          <input id="paletteSearch" type="search" placeholder="搜索日程、项目、账目、笔记，或输入操作…" aria-label="全局搜索" autocomplete="off" autofocus>
         </div>
         <div class="palette-results" id="paletteResults"></div>
         <p class="palette-tip">点击结果打开 · 按 Enter 打开第一项 · 按 Esc 关闭</p>
@@ -2281,6 +4729,46 @@ function openPalette() {
     </div>`,
   );
   renderPaletteResults();
+}
+
+const QUICK_ADD_ITEMS = [
+  { target: 'new-event', iconName: 'calendar-plus', title: '新建日程', meta: '安排一件事，可设提醒' },
+  { target: 'new-transaction', iconName: 'wallet', title: '记一笔', meta: '记录支出或收入' },
+  { target: 'new-project', iconName: 'folder', title: '新建项目', meta: '开始一个计划' },
+  { target: 'new-note', iconName: 'book-open', title: '新建笔记', meta: '写一篇知识库笔记' },
+];
+
+function openQuickAdd() {
+  if (document.querySelector('dialog.modal.quick-add-modal[open]')) return;
+  openDialog(
+    `<div class="modal-card quick-add-card">
+      <div class="quick-add-head">
+        <div>
+          <h2>快捷新建</h2>
+          <p class="quick-add-sub">想记什么，直接开始。</p>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+          'x',
+          19,
+        )}</button>
+      </div>
+      <div class="quick-add-grid" role="group" aria-label="新建类型">
+        ${QUICK_ADD_ITEMS.map(
+          (item) => `<button class="quick-add-item" type="button" data-action="quick-add-action" data-target="${
+            item.target
+          }">
+            <span class="quick-add-item-icon" aria-hidden="true">${icon(item.iconName, 19)}</span>
+            <span class="quick-add-item-body">
+              <span class="quick-add-item-title">${esc(item.title)}</span>
+              <span class="quick-add-item-meta">${esc(item.meta)}</span>
+            </span>
+          </button>`,
+        ).join('')}
+      </div>
+    </div>`,
+    'sm',
+    'quick-add-modal',
+  );
 }
 
 /* ---------- Actions ---------- */
@@ -2327,8 +4815,68 @@ const actions = {
   'open-settings'() {
     openSettingsModal();
   },
+  'open-reminders'() {
+    openReminderCenter();
+  },
+  'reminder-edit'(el) {
+    const id = el.dataset.id;
+    closeAllDialogs();
+    openEventModal(id);
+  },
+  'reminder-settings'() {
+    closeAllDialogs();
+    openSettingsModal();
+  },
+  'reminder-dismiss'(el) {
+    closeDialog(el.closest('dialog'));
+    renderChrome();
+    globalThis.setTimeout(() => checkReminders(), 40);
+  },
+  'reminder-snooze'(el) {
+    const event = state.events.find((item) => item.id === el.dataset.id);
+    if (event) {
+      const key = reminderKey(event);
+      if (key) {
+        delete reminderLog.fired[key];
+        reminderLog.snooze[key] = Date.now() + SNOOZE_MINUTES * 60_000;
+        saveReminderLog(reminderLog);
+      }
+    }
+    closeDialog(el.closest('dialog'));
+    renderChrome();
+    toast(`${SNOOZE_MINUTES} 分钟后再次提醒`);
+    globalThis.setTimeout(() => checkReminders(), 40);
+  },
+  'reminder-complete'(el) {
+    const event = state.events.find((item) => item.id === el.dataset.id);
+    const dialog = el.closest('dialog');
+    closeDialog(dialog);
+    if (event) {
+      event.done = true;
+      event.completedAt = Date.now();
+      commit('日程已完成');
+    }
+    renderChrome();
+    globalThis.setTimeout(() => checkReminders(), 40);
+  },
+  'request-notify'() {
+    requestNotifyPermission();
+  },
+  'test-reminder'() {
+    sendTestReminder();
+  },
   'open-palette'() {
     openPalette();
+  },
+  'open-quick-add'() {
+    openQuickAdd();
+  },
+  'quick-add-action'(el) {
+    const target = el?.dataset?.target;
+    if (!QUICK_ADD_ITEMS.some((item) => item.target === target)) return;
+    closeAllDialogs();
+    const handler = actions[target];
+    if (handler) handler({ dataset: {} }, null);
   },
   'new-event'(el) {
     const date = el?.dataset?.date || (ui.view === 'calendar' ? ui.selectedDate : todayStr());
@@ -2473,6 +5021,12 @@ const actions = {
     ui.calendarAnchor = today;
     renderApp();
   },
+  'weather-refresh'() {
+    refreshWeather();
+  },
+  'weather-locate'() {
+    locateWeather();
+  },
   'set-ledger-type'(el) {
     ui.ledgerType = ['all', 'expense', 'income'].includes(el.dataset.type)
       ? el.dataset.type
@@ -2507,6 +5061,88 @@ const actions = {
     ui.ledgerQuery = '';
     renderApp();
   },
+  'new-note'() {
+    openNoteEditor(null);
+  },
+  'open-note'(el) {
+    openNoteModal(el.dataset.id);
+  },
+  'edit-note'(el) {
+    const id = el.dataset.id;
+    closeAllDialogs();
+    openNoteEditor(id);
+  },
+  'delete-note'(el) {
+    const note = state.notes.find((item) => item.id === el.dataset.id);
+    if (!note) return;
+    openConfirm({
+      title: '删除笔记？',
+      message: `「<strong>${esc(note.title)}</strong>」将被永久删除，操作无法撤销。`,
+      confirmLabel: '删除笔记',
+      danger: true,
+      onConfirm: () => {
+        closeAllDialogs();
+        state.notes = state.notes.filter((item) => item.id !== note.id);
+        ui.aiNoteIds = ui.aiNoteIds.filter((id) => id !== note.id);
+        deleteAttachmentBlobs((note.attachments || []).map((item) => item.id)).catch(() => {});
+        commit('笔记已删除');
+      },
+    });
+  },
+  'toggle-note-pin'(el) {
+    const note = state.notes.find((item) => item.id === el.dataset.id);
+    if (!note) return;
+    note.pinned = !note.pinned;
+    commit(note.pinned ? `已置顶「${note.title}」` : `已取消置顶「${note.title}」`);
+  },
+  'select-kb-collection'(el) {
+    const next = el.dataset.collection || 'all';
+    ui.kbCollection = next === 'all' ? 'all' : next;
+    ui.kbTag = '';
+    renderApp();
+  },
+  'select-kb-tag'(el) {
+    const tag = el.dataset.tag || '';
+    if (tag && el.closest?.('.kb-card')) ui.kbCollection = 'all';
+    ui.kbTag = ui.kbTag === tag ? '' : tag;
+    renderApp();
+  },
+  'clear-kb-search'() {
+    ui.kbQuery = '';
+    const input = document.querySelector('#kbSearch');
+    if (input) input.value = '';
+    refreshKbList();
+    input?.focus();
+  },
+  'clear-kb-filters'() {
+    ui.kbCollection = 'all';
+    ui.kbTag = '';
+    ui.kbQuery = '';
+    ui.kbProject = 'all';
+    renderApp();
+  },
+  'toggle-note-preview'(el) {
+    const form = el.closest('form[data-form="note"]');
+    if (!form) return;
+    const mode = el.dataset.mode === 'preview' ? 'preview' : 'edit';
+    const textarea = form.querySelector('#noteContent');
+    const preview = form.querySelector('#notePreview');
+    if (!textarea || !preview) return;
+    form.querySelectorAll('[data-action="toggle-note-preview"]').forEach((button) => {
+      const on = button.dataset.mode === mode;
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
+    if (mode === 'preview') {
+      preview.innerHTML = renderNoteMarkdown(textarea.value);
+      preview.hidden = false;
+      textarea.hidden = true;
+    } else {
+      preview.hidden = true;
+      textarea.hidden = false;
+      textarea.focus();
+    }
+  },
   'palette-open'(el) {
     const dialog = el.closest('dialog');
     closeDialog(dialog);
@@ -2514,6 +5150,7 @@ const actions = {
     if (kind === 'event') openEventModal(id);
     else if (kind === 'project') openProjectModal(id);
     else if (kind === 'transaction') openTransactionModal(id);
+    else if (kind === 'note') openNoteModal(id);
   },
   'palette-action'(el) {
     const dialog = el.closest('dialog');
@@ -2521,6 +5158,280 @@ const actions = {
     const target = el.dataset.target;
     const handler = actions[target];
     if (handler) handler({ dataset: {} }, null);
+  },
+  'voice-toggle'(el) {
+    toggleVoice(el);
+  },
+  'pick-note-attachments'(el) {
+    el.closest('form[data-form="note"]')?.querySelector('#noteAttachmentInput')?.click();
+  },
+  'remove-note-attachment'(el) {
+    const form = el.closest('form[data-form="note"]');
+    const kb = form?._kb;
+    if (!form || !kb) return;
+    const id = el.dataset.id || '';
+    const pendingIndex = kb.pending.findIndex((item) => item.meta.id === id);
+    if (pendingIndex >= 0) kb.pending.splice(pendingIndex, 1);
+    else if (kb.existing.some((item) => item.id === id)) kb.removed.add(id);
+    renderNoteAttachments(form);
+  },
+  async 'preview-note-image'(el) {
+    const id = el.dataset.id || '';
+    const note = state.notes.find((item) => item.id === el.dataset.note);
+    const meta = note?.attachments?.find((item) => item.id === id);
+    let record = null;
+    try {
+      record = await getAttachmentBlob(id);
+    } catch {
+      record = null;
+    }
+    if (!record?.blob) {
+      toast('图片文件缺失，可能没有随备份导入。', 'danger');
+      return;
+    }
+    const url = URL.createObjectURL(record.blob);
+    const title = meta?.name || '附件图片';
+    const dialog = openDialog(
+      `<div class="modal-card kb-lightbox-card">
+        <div class="modal-head">
+          <div><p class="modal-sub">附件图片</p><h2>${esc(title)}</h2></div>
+          <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+            'x',
+            19,
+          )}</button>
+        </div>
+        <div class="modal-body kb-lightbox-body"><img src="${url}" alt="${esc(title)}"></div>
+      </div>`,
+      'lg',
+    );
+    if (dialog) dialog.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+  },
+  async 'download-note-attachment'(el) {
+    const id = el.dataset.id || '';
+    const name = el.dataset.name || '';
+    let record = null;
+    try {
+      record = await getAttachmentBlob(id);
+    } catch {
+      record = null;
+    }
+    if (!record?.blob) {
+      toast('附件文件缺失，可能没有随备份导入。', 'danger');
+      return;
+    }
+    const url = URL.createObjectURL(record.blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name || record.name || '附件';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+  'note-ai-action'(el) {
+    const form = el.closest('form[data-form="note"]');
+    if (!form) return;
+    runNoteAiAction(form, el.dataset.kind || '');
+  },
+  'note-ai-apply'(el) {
+    const form = el.closest('form[data-form="note"]');
+    if (!form?._aiResult) return;
+    const text = form._aiResult;
+    const kind = form._aiAction;
+    const setValue = (selector, value) => {
+      const field = form.querySelector(selector);
+      if (!field) return;
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    if (kind === 'title') {
+      setValue('#noteTitle', text);
+      toast('已应用为标题，保存笔记后生效');
+    } else if (kind === 'tags') {
+      const field = form.querySelector('#noteTags');
+      const merged = normalizeNoteTags([...(field?.value || ''), ...text]);
+      setValue('#noteTags', merged.join(' '));
+      toast('标签已应用，保存笔记后生效');
+    } else if (kind === 'summary') {
+      const field = form.querySelector('#noteContent');
+      const base = String(field?.value || '').trimEnd();
+      const next = `${base}${base ? '\n\n' : ''}> 摘要：${text.replace(/\r?\n+/g, ' ')}`;
+      if (next.length > NOTE_MAX_CONTENT) {
+        toast('应用后超过正文上限，请手动精简', 'danger');
+        return;
+      }
+      setValue('#noteContent', next);
+      toast('摘要已插入正文末尾，保存笔记后生效');
+    } else if (kind === 'polish') {
+      const field = form.querySelector('#noteContent');
+      if (text.length > NOTE_MAX_CONTENT) {
+        toast('润色结果超过正文上限，请改用复制', 'danger');
+        return;
+      }
+      setValue('#noteContent', text);
+      toast('正文已替换为润色结果，保存笔记后生效');
+    } else if (kind === 'continue') {
+      const field = form.querySelector('#noteContent');
+      const base = String(field?.value || '').trimEnd();
+      const next = `${base}${base ? '\n\n' : ''}${text}`;
+      if (next.length > NOTE_MAX_CONTENT) {
+        toast('续写后超过正文上限，请手动精简', 'danger');
+        return;
+      }
+      setValue('#noteContent', next);
+      toast('续写已追加到正文，保存笔记后生效');
+    }
+  },
+  'note-ai-copy'(el) {
+    const form = el.closest('form[data-form="note"]');
+    copyText(form?._aiResult || '', 'AI 结果已复制');
+  },
+  'note-ai-close'(el) {
+    const form = el.closest('form[data-form="note"]');
+    if (form) abortNoteAi(form);
+    const box = el.closest('#noteAiResult');
+    if (box) {
+      box.hidden = true;
+      box.innerHTML = '';
+    }
+  },
+  async 'test-ai'(el) {
+    const form = el.closest('form[data-form="settings"]') || document.querySelector('#settingsForm');
+    const result = document.querySelector('#aiTestResult');
+    if (!form) return;
+    clearFormErrors(form);
+    const data = new FormData(form);
+    const ai = {
+      baseUrl: String(data.get('aiBaseUrl') || '').trim(),
+      model: String(data.get('aiModel') || '').trim(),
+      apiKey: String(data.get('aiApiKey') || '').trim(),
+    };
+    let invalid = null;
+    if (!ai.baseUrl) invalid = showFieldError(form, 'aiBaseUrl', '请先填写接口地址。');
+    else if (!/^https?:\/\//i.test(ai.baseUrl))
+      invalid = showFieldError(form, 'aiBaseUrl', '接口地址需要以 http:// 或 https:// 开头。');
+    else if (!ai.model) invalid = showFieldError(form, 'aiModel', '请填写模型名称。');
+    if (invalid) {
+      focusInvalidField(invalid);
+      return;
+    }
+    const original = el.innerHTML;
+    el.disabled = true;
+    el.innerHTML = `${icon('sparkles', 16)}<span>正在测试…</span>`;
+    if (result) {
+      result.classList.remove('is-error');
+      result.textContent = '';
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const reply = await streamChat({
+        ...ai,
+        messages: [{ role: 'user', content: '请只回复：连接成功' }],
+        maxTokens: 16,
+        signal: controller.signal,
+      });
+      if (!document.contains(el)) return;
+      if (result) result.textContent = `连接成功：${reply.replace(/\s+/g, ' ').slice(0, 40) || '（空回复）'}`;
+      toast('AI 接口连接成功');
+    } catch (error) {
+      if (!document.contains(el)) return;
+      const message =
+        error?.name === 'AbortError'
+          ? '测试超时（25 秒），请检查接口地址或网络。'
+          : error?.message || '连接失败';
+      if (result) {
+        result.textContent = `测试失败：${message}`;
+        result.classList.add('is-error');
+      }
+      toast(message, 'danger');
+    } finally {
+      clearTimeout(timer);
+      if (document.contains(el)) {
+        el.disabled = false;
+        el.innerHTML = original;
+      }
+    }
+  },
+  'open-assistant'() {
+    closeAllDialogs();
+    if (ui.view === 'assistant') {
+      renderApp();
+      return;
+    }
+    globalThis.location.hash = '#assistant';
+  },
+  'ai-new-chat'() {
+    const reset = () => {
+      resetAiRuntime();
+      aiChat = [];
+      saveAiChat(aiChat);
+      if (ui.view === 'assistant') renderApp();
+      toast('已开始新对话');
+    };
+    if (!aiChat.length) {
+      reset();
+      return;
+    }
+    openConfirm({
+      title: '开始新对话？',
+      message: '当前对话记录会被清空，引用笔记的选择会保留。',
+      confirmLabel: '新对话',
+      danger: false,
+      onConfirm: () => {
+        closeAllDialogs();
+        reset();
+      },
+    });
+  },
+  'ai-stop'() {
+    if (aiAbort) {
+      try {
+        aiAbort.abort();
+      } catch {
+        // ignore
+      }
+    }
+  },
+  'ai-quick-prompt'(el) {
+    const input = document.querySelector('#aiInput');
+    if (!input) return;
+    input.value = el.dataset.prompt || '';
+    input.focus();
+    try {
+      input.setSelectionRange(input.value.length, input.value.length);
+    } catch {
+      // ignore
+    }
+  },
+  'ai-save-note'(el) {
+    const message = aiChat.find((item) => item.id === el.dataset.id);
+    if (!message?.content?.trim()) return;
+    const firstLine = message.content
+      .trim()
+      .split('\n')[0]
+      .replace(/^#+\s*/, '')
+      .slice(0, 40);
+    const now = Date.now();
+    const record = normalizeNote({
+      id: uid('n'),
+      title: firstLine || 'AI 回答',
+      content: message.content,
+      collection: 'AI 助手',
+      projectId: '',
+      tags: [],
+      attachments: [],
+      pinned: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (!record) return;
+    state.notes.push(record);
+    commit('已存为笔记');
+  },
+  'ai-copy'(el) {
+    const message = aiChat.find((item) => item.id === el.dataset.id);
+    copyText(message?.content || '', '已复制回答');
   },
   'export-data'() {
     exportData();
@@ -2533,11 +5444,12 @@ const actions = {
     const theme = state.settings.theme;
     openConfirm({
       title: '载入示例数据？',
-      message: `将用示例中的 <strong>${sample.projects.length} 个项目、${sample.events.length} 项日程、${sample.transactions.length} 笔账目</strong>替换当前数据。当前内容不会保留。`,
+      message: `将用示例中的 <strong>${sample.projects.length} 个项目、${sample.events.length} 项日程、${sample.transactions.length} 笔账目、${sample.notes.length} 篇笔记</strong>替换当前数据。当前内容不会保留。`,
       confirmLabel: '载入示例',
       danger: true,
       onConfirm: () => {
         closeAllDialogs();
+        clearAttachmentBlobs().catch(() => {});
         sample.settings.theme = theme;
         state = sample;
         resetUiForData();
@@ -2553,11 +5465,15 @@ const actions = {
     openConfirm({
       title: '清空所有数据？',
       message:
-        '全部项目、日程和账目，以及月度预算设置将被清除。操作无法撤销，建议先导出备份。',
+        '全部项目、日程、账目和笔记，以及月度预算设置将被清除。操作无法撤销，建议先导出备份。',
       confirmLabel: '清空全部',
       danger: true,
       onConfirm: () => {
         closeAllDialogs();
+        clearAttachmentBlobs().catch(() => {});
+        resetAiRuntime();
+        aiChat = [];
+        saveAiChat(aiChat);
         state = emptyState({ monthlyBudget: 0, theme });
         resetUiForData();
         const ok = saveState(state);
@@ -2728,6 +5644,7 @@ function commit(message = '') {
   const ok = saveState(state);
   applyTheme(state.settings.theme);
   renderApp();
+  checkReminders();
   if (message) {
     toast(
       ok ? message : '修改已生效，但浏览器存储不可用，刷新后会丢失。',
@@ -2745,7 +5662,12 @@ function handleClick(event) {
   const action = target.dataset.action;
   if (!Object.hasOwn(actions, action)) return;
   if (target.tagName === 'A') event.preventDefault();
-  actions[action](target, event);
+  lastActionEl = target instanceof HTMLElement ? target : null;
+  try {
+    actions[action](target, event);
+  } finally {
+    lastActionEl = null;
+  }
 }
 
 function handleSubmit(event) {
@@ -2754,9 +5676,11 @@ function handleSubmit(event) {
   event.preventDefault();
   const kind = form.dataset.form;
   if (kind === 'event') submitEventForm(form);
+  else if (kind === 'note') submitNoteForm(form);
   else if (kind === 'project') submitProjectForm(form);
   else if (kind === 'transaction') submitTransactionForm(form);
   else if (kind === 'settings') submitSettingsForm(form);
+  else if (kind === 'assistant') submitAssistantForm(form);
 }
 
 function handleInput(event) {
@@ -2766,6 +5690,20 @@ function handleInput(event) {
     ui.ledgerQuery = target.value;
     refreshLedgerList();
     return;
+  }
+  if (target.id === 'kbSearch') {
+    ui.kbQuery = target.value;
+    refreshKbList();
+    return;
+  }
+  if (target.id === 'aiNoteSearch') {
+    ui.aiNoteQuery = target.value;
+    refreshAiNoteList();
+    return;
+  }
+  if (target.id === 'noteContent') {
+    const preview = target.closest('form[data-form="note"]')?.querySelector('#notePreview');
+    if (preview) preview.innerHTML = renderNoteMarkdown(target.value);
   }
   if (target.id === 'paletteSearch') {
     ui.paletteQuery = target.value;
@@ -2803,6 +5741,37 @@ function handleChange(event) {
     fillCategoryOptions(form, target.value);
     return;
   }
+  if (target.id === 'kbSort') {
+    ui.kbSort = target.value;
+    refreshKbList();
+    return;
+  }
+  if (target.id === 'kbProject') {
+    ui.kbProject = target.value;
+    refreshKbList();
+    return;
+  }
+  if (target.matches('[data-ai-note]')) {
+    const id = target.value;
+    if (target.checked) {
+      if (!ui.aiNoteIds.includes(id)) ui.aiNoteIds.push(id);
+    } else {
+      ui.aiNoteIds = ui.aiNoteIds.filter((item) => item !== id);
+    }
+    const count = document.querySelector('#aiContextCount');
+    if (count) count.textContent = `${ui.aiNoteIds.length} 篇`;
+    return;
+  }
+  if (target.id === 'aiIncludeWorkspace') {
+    ui.aiIncludeWorkspace = target.checked;
+    return;
+  }
+  if (target.id === 'noteAttachmentInput') {
+    const form = target.closest('form[data-form="note"]');
+    if (form) addAttachmentsToForm(form, Array.from(target.files || []));
+    target.value = '';
+    return;
+  }
   if (target.matches('[data-task-toggle]') && projectDraft) {
     const row = target.closest('[data-task-id]');
     const task = projectDraft.tasks.find((item) => item.id === row?.dataset.taskId);
@@ -2838,6 +5807,15 @@ function handleKeydown(event) {
     }
     return;
   }
+  if (event.key === 'Escape') {
+    // A search input consumes Escape to clear its own text first, so close the
+    // top-most dialog explicitly and make Esc behave the same everywhere.
+    if (document.querySelector('dialog.modal[open]')) {
+      event.preventDefault();
+      closeAllDialogs();
+      return;
+    }
+  }
   if (event.key === 'Enter' && target instanceof HTMLElement) {
     if (target.id === 'newTaskInput') {
       event.preventDefault();
@@ -2847,6 +5825,13 @@ function handleKeydown(event) {
     if (target.matches('.task-title-input')) {
       event.preventDefault();
       target.blur();
+      return;
+    }
+    if (target.id === 'aiInput') {
+      if (!event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        target.closest('form')?.requestSubmit?.();
+      }
       return;
     }
     if (target.id === 'paletteSearch') {
@@ -2895,24 +5880,33 @@ function initDesktopShell() {
 
 function init() {
   applyTheme(state.settings.theme);
+  initWeather();
   renderApp();
+  checkReminders();
+  reminderTimer = globalThis.setInterval(checkReminders, 20_000);
+  document.addEventListener('pointerdown', unlockReminderAudio, { once: true });
+  document.addEventListener('keydown', unlockReminderAudio, { once: true });
   initDesktopShell();
   document.addEventListener('click', handleClick);
   document.addEventListener('submit', handleSubmit);
   document.addEventListener('input', handleInput);
   document.addEventListener('change', handleChange);
   document.addEventListener('keydown', handleKeydown);
+  document.addEventListener('paste', handlePaste);
+  globalThis.addEventListener('resize', () => syncNavDroplet(false));
   globalThis.addEventListener('hashchange', () => {
     ui.view = routeFromHash();
+    stopVoice();
     closeAllDialogs();
     renderApp();
     document.querySelector('#viewRoot')?.focus({ preventScroll: true });
     globalThis.scrollTo({ top: 0, behavior: 'auto' });
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !document.querySelector('dialog.modal[open]')) {
-      renderApp();
-    }
+    if (document.visibilityState !== 'visible') return;
+    checkReminders();
+    if (weatherStale()) refreshWeather();
+    if (!document.querySelector('dialog.modal[open]')) renderApp();
   });
   if ('serviceWorker' in navigator && globalThis.location?.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});

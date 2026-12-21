@@ -82,7 +82,7 @@ npm run build:android    # = prepare:www + npx cap sync android + npx cap open a
 
 - **本机（Linux，fnos）没有 Xcode / Android SDK**，所以仓库不包含、也无法现场产出 `.ipa` / `.apk` / `.aab`；本目录交付的是可直接在 macOS / Android Studio 上 `add → sync → open` 的工程配置。
 - **iPhone 上的即时方案是 PWA**：把 `shiji-app` 通过 HTTPS 部署到静态主机（带 `manifest.webmanifest` 与 `sw.js`），用 Safari 打开 → 分享 → 「添加到主屏幕」。Android Chrome 菜单里选「安装应用 / 添加到主屏幕」。原生壳是后续用于上架与原生能力的路线。
-- **Service Worker**：`src/app.js` 只在 `http(s)` 协议下注册 `sw.js`。iOS 壳用 `capacitor://localhost`，不会注册；Android 壳用 `https://localhost`，会注册，而根目录 `sw.js` 的缓存名固定为 `shiji-shell-v1`。如果原生 App 升级后仍看到旧界面，把根目录 `sw.js` 的 `CACHE_NAME` 升一版（或清除应用数据）后重新 `sync`。
+- **Service Worker**：`src/app.js` 只在 `http(s)` 协议下注册 `sw.js`。iOS 壳用 `capacitor://localhost`，不会注册；Android 壳用 `https://localhost`，会注册，而根目录 `sw.js` 的缓存名当前为 `shiji-shell-v2`。如果原生 App 升级后仍看到旧界面，把根目录 `sw.js` 的 `CACHE_NAME` 升一版（或清除应用数据）后重新 `sync`。
 - `ios/`、`android/`、`www/`、`node_modules/` 均已忽略，不随仓库提交；`npx cap add <platform>` 每个平台只需执行一次，重复执行会报平台已存在。
 - 应用数据仍是本机 `localStorage`，不涉及账号/云同步；更换壳不迁移旧域名下的数据。
 

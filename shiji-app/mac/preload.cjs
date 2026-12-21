@@ -82,4 +82,7 @@ contextBridge.exposeInMainWorld('ShijiDesktop', {
   getInfo() {
     return ipcRenderer.invoke('shiji:info');
   },
+  showWindow() {
+    return ipcRenderer.invoke('shiji:show');
+  },
 });

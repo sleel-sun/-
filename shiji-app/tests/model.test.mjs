@@ -1,23 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  REMINDER_LOG_KEY,
+  REMINDER_OPTIONS,
   STORE_KEY,
   addDays,
   budgetSummary,
   categoryTotals,
   dayLabel,
+  dueReminders,
+  emptyReminderLog,
   emptyState,
+  eventEndAt,
   eventsOn,
   formatDateRange,
   isDateStr,
+  loadReminderLog,
   loadState,
   monthCells,
   monthKey,
   monthTransactions,
+  normalizeReminder,
+  normalizeReminderLog,
   normalizeState,
   parseImportedState,
   projectStats,
   relativeDayLabel,
+  reminderAt,
+  reminderKey,
+  reminderSchedule,
+  reminderText,
+  saveReminderLog,
   saveState,
   seedState,
   shiftMonth,
@@ -208,4 +221,133 @@ test('project stats identify overdue and over-budget projects', () => {
   assert.equal(stats.overdue, true);
   assert.equal(stats.daysLeft, -10);
   assert.equal(todayStr().length, 10);
+});
+
+
+test('reminder helpers normalize values, compute reminder times and describe them', () => {
+  assert.equal(normalizeReminder(null), null);
+  assert.equal(normalizeReminder(undefined), null);
+  assert.equal(normalizeReminder(''), null);
+  assert.equal(normalizeReminder(-5), null);
+  assert.equal(normalizeReminder('abc'), null);
+  assert.equal(normalizeReminder('15'), 15);
+  assert.equal(normalizeReminder(5.4), 5);
+  assert.equal(normalizeReminder(999999), 10080);
+  assert.equal(reminderText(null), '不提醒');
+  assert.equal(reminderText(0), '准时提醒');
+  assert.equal(reminderText(15), '提前 15 分钟');
+  assert.equal(reminderText(45), '提前 45 分钟');
+  assert.equal(reminderText(60), '提前 1 小时');
+  assert.equal(reminderText(1440), '提前 1 天');
+  assert.ok(REMINDER_OPTIONS.some((option) => option.value === 15));
+  assert.ok(REMINDER_OPTIONS.some((option) => option.value === null));
+
+  const timed = { id: 'e1', content: null, title: '评审', date: '2026-12-20', start: '09:30', end: '10:15', allDay: false, reminder: 15 };
+  const allDayEvent = { id: 'e2', title: '全天', date: '2026-12-20', start: '00:00', end: '23:59', allDay: true, reminder: 0 };
+  const noReminder = { id: 'e3', title: '无提醒', date: '2026-12-20', start: '09:30', end: '10:15', allDay: false, reminder: null };
+  assert.equal(reminderAt(timed), new Date(2026, 11, 20, 9, 15, 0, 0).getTime());
+  assert.equal(reminderAt({ ...timed, reminder: 30 }), new Date(2026, 11, 20, 9, 0, 0, 0).getTime());
+  assert.equal(reminderAt({ ...timed, reminder: 1440 }), new Date(2026, 11, 19, 9, 30, 0, 0).getTime());
+  assert.equal(reminderAt(allDayEvent), new Date(2026, 11, 20, 9, 0, 0, 0).getTime());
+  assert.equal(reminderAt({ ...allDayEvent, reminder: 15 }), new Date(2026, 11, 20, 8, 45, 0, 0).getTime());
+  assert.equal(reminderAt(noReminder), null);
+  assert.equal(eventEndAt(timed), new Date(2026, 11, 20, 10, 15, 0, 0).getTime());
+  assert.equal(eventEndAt(allDayEvent), new Date(2026, 11, 20, 23, 59, 0, 0).getTime() + 59_999);
+  assert.equal(reminderKey(timed), `e1|${new Date(2026, 11, 20, 9, 15, 0, 0).getTime()}`);
+  assert.equal(reminderKey(noReminder), null);
+
+  const state = normalizeState({
+    settings: {},
+    projects: [],
+    events: [
+      { ...timed, title: '评审' },
+      { ...allDayEvent, title: '全天' },
+      { ...timed, id: 'e4', title: '已完成', reminder: 15, done: true },
+      { ...noReminder, title: '无提醒' },
+    ],
+    transactions: [],
+  });
+  assert.equal(state.events[0].reminder, 15);
+  assert.equal(state.events[3].reminder, null);
+  const now = new Date(2026, 11, 20, 9, 16, 0, 0).getTime();
+  const due = dueReminders(state, now, emptyReminderLog());
+  assert.deepEqual(due.map((event) => event.title), ['全天', '评审']);
+  const fired = emptyReminderLog();
+  fired.fired[reminderKey(state.events[0])] = now;
+  assert.deepEqual(dueReminders(state, now, fired).map((event) => event.title), ['全天']);
+  assert.deepEqual(dueReminders(state, new Date(2026, 11, 21, 0, 1, 0, 0).getTime(), emptyReminderLog()), []);
+});
+
+test('snoozed reminders fire again after the snooze window', () => {
+  const state = normalizeState({
+    settings: {},
+    projects: [],
+    events: [{ id: 'e1', title: '周会', date: '2026-12-20', start: '09:30', end: '10:15', reminder: 15 }],
+    transactions: [],
+  });
+  const event = state.events[0];
+  const key = reminderKey(event);
+  const now = new Date(2026, 11, 20, 9, 16, 0, 0).getTime();
+  const log = emptyReminderLog();
+  log.snooze[key] = now + 10 * 60_000;
+  assert.deepEqual(dueReminders(state, now, log), []);
+  assert.deepEqual(dueReminders(state, now + 10 * 60_000, log).map((item) => item.title), ['周会']);
+  const logWithoutFired = emptyReminderLog();
+  logWithoutFired.snooze[key] = now + 10 * 60_000;
+  logWithoutFired.fired[key] = now - 1000;
+  assert.deepEqual(dueReminders(state, now + 10 * 60_000, logWithoutFired), []);
+});
+
+test('reminder schedule lists upcoming reminders inside the horizon in order', () => {
+  const state = normalizeState({
+    settings: {},
+    projects: [],
+    events: [
+      { id: 'far', title: '太远', date: '2026-12-28', start: '09:00', end: '10:00', reminder: 0 },
+      { id: 'soon', title: '很快', date: '2026-12-21', start: '09:00', end: '10:00', reminder: 15 },
+      { id: 'none', title: '无提醒', date: '2026-12-20', start: '09:00', end: '10:00' },
+      { id: 'past', title: '已结束', date: '2026-12-19', start: '09:00', end: '10:00', reminder: 15 },
+      { id: 'done', title: '已完成', date: '2026-12-20', start: '09:00', end: '10:00', reminder: 15, done: true },
+    ],
+    transactions: [],
+  });
+  const now = new Date(2026, 11, 20, 9, 0, 0, 0).getTime();
+  const schedule = reminderSchedule(state, now, { withinDays: 7, log: emptyReminderLog() });
+  assert.deepEqual(schedule.map((item) => item.event.title), ['很快']);
+  assert.equal(schedule[0].at, new Date(2026, 11, 21, 8, 45, 0, 0).getTime());
+  const log = emptyReminderLog();
+  log.snooze[schedule[0].key] = now + 15 * 60_000;
+  const snoozed = reminderSchedule(state, now, { withinDays: 7, log });
+  assert.equal(snoozed[0].at, now + 15 * 60_000);
+});
+
+test('reminder settings survive normalization and the reminder log round-trips', () => {
+  const defaults = normalizeState({}).settings;
+  assert.equal(defaults.defaultReminder, 15);
+  assert.equal(defaults.desktopNotify, true);
+  assert.equal(defaults.reminderSound, true);
+  assert.equal(emptyState({}).settings.defaultReminder, 15);
+  const custom = normalizeState({ settings: { defaultReminder: null, desktopNotify: false, reminderSound: false } }).settings;
+  assert.equal(custom.defaultReminder, null);
+  assert.equal(custom.desktopNotify, false);
+  assert.equal(custom.reminderSound, false);
+  const seeded = seedState(new Date('2026-12-20T08:00:00+08:00'));
+  assert.equal(seeded.settings.defaultReminder, 15);
+  assert.ok(seeded.events.every((event) => event.reminder === 15));
+
+  const entries = new Map();
+  const storage = { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) };
+  const now = Date.now();
+  const log = emptyReminderLog();
+  log.fired.recent = now - 1000;
+  log.fired.old = now - 40 * 86_400_000;
+  log.snooze.future = now + 600_000;
+  assert.equal(saveReminderLog(log, storage, now), true);
+  assert.ok(entries.has(REMINDER_LOG_KEY));
+  const loaded = loadReminderLog(storage, now);
+  assert.equal(loaded.fired.recent, now - 1000);
+  assert.equal(loaded.fired.old, undefined);
+  assert.equal(loaded.snooze.future, now + 600_000);
+  assert.deepEqual(loadReminderLog({ getItem: () => '{broken' }, now), emptyReminderLog());
+  assert.equal(normalizeReminderLog({ fired: { recent: now - 1 } }, now).fired.recent, now - 1);
 });

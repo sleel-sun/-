@@ -31,7 +31,7 @@ jobs:
       - name: Install Android SDK platform
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
       - name: Install dependencies
         run: npm ci
       - name: Add Android platform
@@ -63,13 +63,11 @@ jobs:
           cache-dependency-path: shiji-app/mobile/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Ensure CocoaPods
-        run: command -v pod >/dev/null 2>&1 || brew install cocoapods
       - name: Add iOS platform
         run: npm run add:ios
       - name: Build iOS Simulator app
         run: |
-          xcodebuild -workspace ios/App/App.xcworkspace \
+          xcodebuild -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Debug \
             -sdk iphonesimulator \
@@ -110,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: shiji-macos-desktop
-          path: shiji-app/mac/release/mac/Shiji-macOS-*.zip
+          path: shiji-app/release/mac/Shiji-macOS-*.zip
           if-no-files-found: error
 
   report:

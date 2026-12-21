@@ -244,6 +244,8 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      // 提醒依赖渲染层计时器；隐藏到菜单栏或窗口失焦时不能被节流。
+      backgroundThrottling: false,
       devTools: !app.isPackaged || process.env.SHIJI_DEVTOOLS === '1',
     },
   };
@@ -309,6 +311,21 @@ function createWindow() {
   });
   wc.on('will-navigate', (event, url) => {
     if (!url.startsWith(`${APP_ORIGIN}/`)) event.preventDefault();
+  });
+
+  // 天气栏「我的位置」需要定位权限：只放行本应用的 geolocation，其余权限保持默认拒绝。
+  wc.session.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) => {
+    if (permission !== 'geolocation') return false;
+    const origin = details?.securityOrigin || requestingOrigin || '';
+    return !origin || origin === APP_ORIGIN || origin.startsWith(`${APP_ORIGIN}/`);
+  });
+  wc.session.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    if (permission !== 'geolocation') {
+      callback(false);
+      return;
+    }
+    const origin = String(details?.requestingUrl || '');
+    callback(!origin || origin === APP_ORIGIN || origin.startsWith(`${APP_ORIGIN}/`));
   });
 
   navigate();
@@ -684,6 +701,10 @@ async function onReady() {
     platform: process.platform,
     isPackaged: app.isPackaged,
   }));
+  ipcMain.handle('shiji:show', () => {
+    showWindowToFront();
+    return true;
+  });
   buildAppMenu();
   createWindow();
   createTray();
