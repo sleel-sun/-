@@ -105,6 +105,8 @@ macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口�
 
 每次运行的结论和 Android 构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。注意 `android-actions/setup-android` 默认安装的 `tools` 包已不在 SDK 仓库里，工作流把它限制为 `platform-tools`，其余 SDK 组件由 `sdkmanager` 安装。
 
+三个平台都构建成功时，`publish` job 还会把产物提交到 `build-artifacts` 分支的 `upload/` 目录（`SIZES.txt` 记录原始大小）；超过 95 MB 的文件按 90 MB 切成 `<文件名>.part00`、`.part01`…，可 `git fetch origin build-artifacts` 后在本地合并。
+
 ## 测试
 
 ```bash
