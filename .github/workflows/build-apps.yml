@@ -138,14 +138,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Package macOS apps
-        run: npm run package:mac
+        run: |
+          set -o pipefail
+          npm run package:mac 2>&1 | tee "$RUNNER_TEMP/macos-build.log"
       - name: Verify macOS packages
-        run: npm run verify
+        run: |
+          set -o pipefail
+          npm run verify 2>&1 | tee -a "$RUNNER_TEMP/macos-build.log"
       - uses: actions/upload-artifact@v4
         with:
           name: shiji-macos-desktop
           path: shiji-app/release/mac/Shiji-macOS-*.dmg
           if-no-files-found: error
+      - name: Upload macOS build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiji-macos-log
+          path: ${{ runner.temp }}/macos-build.log
+          if-no-files-found: warn
 
   report:
     name: Build report
