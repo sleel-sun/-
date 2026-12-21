@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shiji-shell-v8';
+const CACHE_NAME = 'shiji-shell-v9';
 const SHELL = [
   './',
   './index.html',
@@ -13,6 +13,8 @@ const SHELL = [
   './src/ai.js',
   './src/attachments.js',
   './src/speech.js',
+  './src/sync.js',
+  './src/sync-merge.js',
 ];
 
 self.addEventListener('install', (event) => {

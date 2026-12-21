@@ -7097,3 +7097,23 @@ html[data-shell="phone"] .agenda-meta .reminder-chip {
   display: inline-flex;
   vertical-align: -2px;
 }
+
+
+/* 账号与多端同步 */
+#syncAccountPanel {
+  display: grid;
+  gap: 12px;
+}
+
+.sync-account-card {
+  display: grid;
+  gap: 10px;
+}
+
+.sync-account-card .settings-desc {
+  margin: 0;
+}
+
+#syncAccountPanel .status-message {
+  margin: 0;
+}

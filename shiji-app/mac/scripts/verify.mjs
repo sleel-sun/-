@@ -18,7 +18,7 @@ const macDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const rootDir = path.resolve(macDir, '..');
 const releaseDir = path.join(rootDir, 'release', 'mac');
 const ARCHES = ['arm64', 'x64'];
-const RENDERER_FILES = ['index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'src/app.js', 'src/icons.js', 'src/model.js', 'src/weather.js', 'src/markdown.js', 'src/ai.js', 'src/attachments.js', 'src/speech.js'];
+const RENDERER_FILES = ['index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'src/app.js', 'src/icons.js', 'src/model.js', 'src/weather.js', 'src/markdown.js', 'src/ai.js', 'src/attachments.js', 'src/speech.js', 'src/sync.js', 'src/sync-merge.js'];
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const rel = (p) => path.relative(rootDir, p);

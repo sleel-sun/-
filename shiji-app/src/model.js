@@ -1,8 +1,10 @@
 import { normalizeAiSettings } from './ai.js';
 import { NOTE_ATTACHMENT_MAX } from './attachments.js';
 import { normalizePlace } from './weather.js';
+import { captureSyncSnapshot, ensureSyncState, stampStateChanges } from './sync-merge.js';
 
 export const STORE_KEY = 'shiji.app.v1';
+let lastSyncSnapshot = null;
 
 export const PROJECT_COLORS = [
   '#146356',
@@ -631,7 +633,15 @@ export function normalizeState(raw) {
     weather: normalizePlace(source.settings?.weather),
     ai: normalizeAiSettings(source.settings?.ai),
   };
-  return { version: 1, settings, projects, events, transactions, notes };
+  return ensureSyncState({
+    version: 1,
+    settings,
+    projects,
+    events,
+    transactions,
+    notes,
+    sync: source.sync,
+  });
 }
 
 export function parseImportedState(raw) {
@@ -663,20 +673,42 @@ export function emptyState(settings = {}) {
 export function loadState(storage = globalThis.localStorage) {
   try {
     const raw = storage?.getItem(STORE_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
+    if (raw) {
+      const loaded = normalizeState(JSON.parse(raw));
+      lastSyncSnapshot = captureSyncSnapshot(loaded);
+      return loaded;
+    }
   } catch {
     // Fall back to a fresh sample workspace when stored data is unreadable.
   }
-  return seedState(new Date());
+  const seeded = seedState(new Date());
+  lastSyncSnapshot = captureSyncSnapshot(seeded);
+  return seeded;
 }
 
-export function saveState(state, storage = globalThis.localStorage) {
+function writeStoredState(state, storage) {
   try {
     storage?.setItem(STORE_KEY, JSON.stringify(state));
     return true;
   } catch {
     return false;
   }
+}
+
+// 保存前对比上次快照，自动维护每条记录的修订号与删除墓碑，供多端合并使用。
+export function saveState(state, storage = globalThis.localStorage) {
+  const snapshot = stampStateChanges(state, lastSyncSnapshot, Date.now());
+  const ok = writeStoredState(state, storage);
+  if (ok) lastSyncSnapshot = snapshot;
+  return ok;
+}
+
+// 应用云端合并结果后调用：直接落盘并重置基线，不把云端变更当成本机新改动。
+export function adoptState(state, storage = globalThis.localStorage) {
+  ensureSyncState(state);
+  const ok = writeStoredState(state, storage);
+  if (ok) lastSyncSnapshot = captureSyncSnapshot(state);
+  return ok;
 }
 
 function compareEvents(a, b) {

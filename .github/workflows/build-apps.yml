@@ -3,6 +3,7 @@ name: Build Apps
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -246,3 +247,53 @@ jobs:
           git add upload
           git commit -m "Artifacts for ${GITHUB_SHA}"
           git push --force origin build-artifacts
+
+  release:
+    name: GitHub Release
+    needs: [android, ios, macos]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && needs.ios.result == 'success' && needs.macos.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+          pattern: shiji-*
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          find downloads -type f -name 'app-debug.apk' -exec cp {} release-assets/shiji-android-debug.apk \;
+          find downloads -type f -name 'shiji-ios-simulator.zip' -exec cp {} release-assets/shiji-ios-simulator.zip \;
+          find downloads -type f -name 'Shiji-macOS-*.zip' -exec cp {} release-assets/ \;
+          ls -la release-assets
+          tag="${GITHUB_REF_NAME}"
+          cat > release-notes.md <<'NOTES'
+          ## 时迹
+
+          把日程、项目、账目、笔记、知识库与 AI 助手放在一起的本地优先日程应用。
+
+          ### 本次更新
+          - 账号登录与多端同步（可选）：自带零依赖同步服务器 `sync-server.mjs`，可自托管在任意长期开机的主机上；登录同一账号后，项目、日程、账目、笔记、笔记附件与可同步设置在手机、平板、电脑之间自动合并，删除会同步传播，AI API Key 与天气位置只留在本机。
+          - 同步服务器同时托管应用页面，手机、电脑浏览器打开同一地址即可注册账号并同步。
+
+          ### 下载
+          - `shiji-android-debug.apk` — Android 调试签名安装包
+          - `shiji-ios-simulator.zip` — iOS 模拟器 App
+          - `Shiji-macOS-arm64.zip` — macOS Apple Silicon 桌面版
+          - `Shiji-macOS-x64.zip` — macOS Intel 桌面版
+
+          ### 说明
+          - Android APK 为 debug 签名；iOS 包仅用于模拟器（未签名）；macOS 包未签名，首次打开需在「隐私与安全性」中放行。
+          - 不登录时数据只保存在本机；账号同步需自行运行同步服务器，用法见 README「启用账号与多端同步」。
+          NOTES
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release-assets/* --clobber
+          else
+            gh release create "$tag" release-assets/* --title "时迹 ${tag#v}" --notes-file release-notes.md
+          fi

@@ -10,8 +10,10 @@ import {
   PROJECT_STATUS,
   REMINDER_OPTIONS,
   SNOOZE_MINUTES,
+  STORE_KEY,
   addMinutesToTime,
   addDays,
+  adoptState,
   budgetSummary,
   categoriesFor,
   categoryMeta,
@@ -40,6 +42,7 @@ import {
   normalizeNote,
   normalizeNoteTags,
   normalizeReminder,
+  normalizeState,
   pad2,
   parseImportedState,
   projectOrder,
@@ -106,6 +109,29 @@ import {
   saveWeatherCache,
   weatherCacheFresh,
 } from './weather.js';
+import {
+  applySyncedState,
+  buildSyncedState,
+  mergeSyncStates,
+  referencedAttachmentIds,
+  stableStringify,
+} from './sync-merge.js';
+import {
+  clearSyncSession,
+  defaultSyncSession,
+  describeSyncError,
+  fetchCloudState,
+  loadSyncSession,
+  loginAccount,
+  logoutAccount,
+  normalizeServerUrl,
+  normalizeSyncSession,
+  pushCloudState,
+  registerAccount,
+  resolveSyncBase,
+  saveSyncSession,
+  validateAccountInput,
+} from './sync.js';
 
 const ROUTES = ['overview', 'calendar', 'projects', 'ledger', 'knowledge', 'assistant'];
 const ROUTE_TITLES = {
@@ -158,6 +184,11 @@ const weather = {
 };
 let weatherRequestId = 0;
 let weatherTimer = null;
+
+let syncSession = loadSyncSession();
+let syncBusy = false;
+let syncTimer = null;
+let syncStatus = { state: 'idle', message: '' };
 
 let aiChat = loadAiChat();
 let aiStreaming = false;
@@ -485,7 +516,7 @@ async function requestNotifyPermission() {
   try {
     const permission = await Notification.requestPermission();
     state.settings.desktopNotify = permission === 'granted';
-    saveState(state);
+    if (saveState(state)) scheduleSyncPush();
     refreshNotifyControl();
     if (permission === 'granted') {
       toast('系统通知已开启');
@@ -639,7 +670,7 @@ function renderChrome() {
       <div class="side-spacer"></div>
       <div class="side-note">
         <span class="side-note-dot" aria-hidden="true"></span>
-        <div><strong>本地保存已开启</strong>数据只保存在这台设备上。</div>
+        <div><strong>${syncEnabled() ? '本地与云端同步已开启' : '本地保存已开启'}</strong>${syncEnabled() ? `已登录 ${esc(syncSession.username)}，数据会同步到账号。` : '数据只保存在这台设备上。'}</div>
       </div>
       <div class="side-utilities">
         <button class="side-utility" type="button" data-action="toggle-theme" aria-label="${
@@ -4103,6 +4134,359 @@ function updateThemeControls() {
   });
 }
 
+/* ---------- 账号与多端同步 ---------- */
+
+function syncEnabled() {
+  return Boolean(syncSession.token && syncSession.username);
+}
+
+function syncBase() {
+  return resolveSyncBase(syncSession.serverUrl, globalThis.location);
+}
+
+function hasPersistedLocalState() {
+  try {
+    return Boolean(globalThis.localStorage?.getItem(STORE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function syncTimeLabel(ts) {
+  const date = new Date(Number(ts));
+  if (!Number.isFinite(date.getTime())) return '';
+  const now = new Date();
+  const time = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  if (date.toDateString() === now.toDateString()) return `今天 ${time}`;
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
+}
+
+function syncStatusText() {
+  if (syncStatus.message) return syncStatus.message;
+  if (!syncEnabled()) return '登录后可在多台设备间同步数据。';
+  if (syncSession.lastSyncAt) return `上次同步：${syncTimeLabel(syncSession.lastSyncAt)}`;
+  return '已登录，尚未同步。';
+}
+
+function syncFootNoteText() {
+  if (!syncEnabled()) return '本地数据 · 未开启云同步';
+  const stateText = syncBusy
+    ? '正在同步…'
+    : syncSession.lastSyncAt
+      ? syncTimeLabel(syncSession.lastSyncAt)
+      : '等待首次同步';
+  return `已登录 ${syncSession.username} · ${stateText}`;
+}
+
+function syncAccountPanelHtml() {
+  const disabled = syncBusy ? ' disabled' : '';
+  if (syncEnabled()) {
+    return `
+      <div class="sync-account-card">
+        <p class="settings-desc">当前账号：<strong>${esc(syncSession.username)}</strong> · 服务器：${esc(
+          syncBase() || '未配置服务器地址',
+        )}</p>
+        <div class="data-actions">
+          <button class="btn subtle" type="button" data-action="sync-now"${disabled}>${icon(
+            'rotate',
+            16,
+          )} 立即同步</button>
+          <button class="btn subtle" type="button" data-action="sync-logout"${disabled}>${icon(
+            'arrow-right',
+            16,
+          )} 退出登录</button>
+        </div>
+        <p class="status-message" id="syncStatusLine" role="status" aria-live="polite">${esc(
+          syncStatusText(),
+        )}</p>
+      </div>`;
+  }
+  return `
+    <div class="field" data-field="syncServerUrl">
+      <label for="syncServerUrl">同步服务器地址</label>
+      <input class="input" id="syncServerUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="留空使用当前网址，或填 http://192.168.1.10:8787" value="${esc(
+        syncSession.serverUrl,
+      )}">
+      <p class="field-hint">运行 sync-server.mjs 后得到的地址；用同一个服务打开本页面时可留空。</p>
+      <p class="field-error" data-error-for="syncServerUrl" hidden></p>
+    </div>
+    <div class="field-row">
+      <div class="field" data-field="syncUsername">
+        <label for="syncUsername">用户名</label>
+        <input class="input" id="syncUsername" type="text" maxlength="24" autocomplete="username" spellcheck="false" placeholder="用户名">
+        <p class="field-error" data-error-for="syncUsername" hidden></p>
+      </div>
+      <div class="field" data-field="syncPassword">
+        <label for="syncPassword">密码</label>
+        <input class="input" id="syncPassword" type="password" maxlength="128" autocomplete="current-password">
+        <p class="field-error" data-error-for="syncPassword" hidden></p>
+      </div>
+    </div>
+    <div class="data-actions">
+      <button class="btn primary" type="button" data-action="sync-login"${disabled}>${icon(
+        'cloud',
+        16,
+      )} 登录并同步</button>
+      <button class="btn subtle" type="button" data-action="sync-register"${disabled}>${icon(
+        'plus',
+        16,
+      )} 注册新账号</button>
+    </div>
+    <p class="status-message" id="syncStatusLine" role="status" aria-live="polite">${esc(
+      syncStatusText(),
+    )}</p>`;
+}
+
+function refreshSyncUi() {
+  const panel = document.querySelector('#syncAccountPanel');
+  if (panel) {
+    const mode = syncEnabled() ? 'account' : 'login';
+    if (panel.dataset.mode !== mode) {
+      panel.dataset.mode = mode;
+      panel.innerHTML = syncAccountPanelHtml();
+    }
+    const status = panel.querySelector('#syncStatusLine');
+    if (status) status.textContent = syncStatusText();
+    panel.querySelectorAll('button[data-action]').forEach((button) => {
+      button.disabled = syncBusy;
+    });
+  }
+  const foot = document.querySelector('#settingsFootNote');
+  if (foot) foot.textContent = syncFootNoteText();
+}
+
+function setSyncStatus(state, message = '') {
+  syncStatus = { state, message };
+  refreshSyncUi();
+}
+
+function scheduleSyncPush(delay = 1200) {
+  if (!syncEnabled()) return;
+  if (syncTimer) globalThis.clearTimeout(syncTimer);
+  syncTimer = globalThis.setTimeout(() => {
+    syncTimer = null;
+    syncNow('auto').catch(() => {});
+  }, delay);
+}
+
+function syncFieldError(form, fieldKey, message) {
+  const field = showFieldError(form, fieldKey, message);
+  focusInvalidField(field);
+}
+
+async function syncAccountAction(kind) {
+  if (syncBusy) return;
+  const form = document.querySelector('#settingsForm');
+  if (!form) return;
+  clearFormErrors(form);
+  const serverRaw = String(form.querySelector('#syncServerUrl')?.value || '').trim();
+  const username = String(form.querySelector('#syncUsername')?.value || '').trim();
+  const passwordInput = form.querySelector('#syncPassword');
+  const password = String(passwordInput?.value || '');
+  const serverUrl = normalizeServerUrl(serverRaw);
+  if (serverUrl === null) {
+    syncFieldError(form, 'syncServerUrl', '服务器地址需以 http:// 或 https:// 开头。');
+    return;
+  }
+  const base = resolveSyncBase(serverUrl, globalThis.location);
+  if (!base) {
+    syncFieldError(form, 'syncServerUrl', '请填写同步服务器地址，例如 http://192.168.1.10:8787。');
+    return;
+  }
+  const check = validateAccountInput(username, password);
+  if (!check.ok) {
+    syncFieldError(
+      form,
+      check.field === 'username' ? 'syncUsername' : 'syncPassword',
+      check.message,
+    );
+    return;
+  }
+  syncBusy = true;
+  setSyncStatus('syncing', kind === 'register' ? '正在注册账号…' : '正在登录…');
+  try {
+    const result =
+      kind === 'register'
+        ? await registerAccount(base, check.username, check.password)
+        : await loginAccount(base, check.username, check.password);
+    syncSession = normalizeSyncSession({
+      serverUrl,
+      token: result?.token,
+      username: result?.user?.username || check.username,
+      lastSyncAt: 0,
+      version: 0,
+    });
+    if (!saveSyncSession(syncSession)) {
+      syncBusy = false;
+      setSyncStatus('error', '浏览器存储不可用，登录状态无法保存。');
+      toast('浏览器存储不可用，无法保持登录', 'danger');
+      return;
+    }
+    if (passwordInput) passwordInput.value = '';
+    syncBusy = false;
+    setSyncStatus('idle', '');
+    refreshSyncUi();
+    toast(kind === 'register' ? '账号已创建，正在同步…' : '登录成功，正在同步…');
+    await syncNow('login');
+  } catch (error) {
+    syncBusy = false;
+    const message = describeSyncError(error);
+    setSyncStatus('error', message);
+    toast(message, 'danger');
+  } finally {
+    syncBusy = false;
+    refreshSyncUi();
+  }
+}
+
+async function syncLogout() {
+  if (syncBusy) return;
+  const base = syncBase();
+  const token = syncSession.token;
+  syncBusy = true;
+  refreshSyncUi();
+  try {
+    if (base && token) await logoutAccount(base, token);
+  } catch {
+    // 服务器不可达时仍在本机退出登录。
+  }
+  const serverUrl = syncSession.serverUrl;
+  syncSession = normalizeSyncSession({ ...defaultSyncSession(), serverUrl });
+  clearSyncSession();
+  syncBusy = false;
+  setSyncStatus('idle', '');
+  toast('已退出同步账号');
+}
+
+async function pullSyncFiles(files, notes) {
+  if (!files || typeof files !== 'object') return 0;
+  const referenced = referencedAttachmentIds(notes);
+  let pulled = 0;
+  for (const id of referenced) {
+    const file = files[id];
+    if (!file || typeof file.data !== 'string' || !file.data.startsWith('data:')) continue;
+    try {
+      const existing = await getAttachmentBlob(id);
+      if (existing?.blob) continue;
+      const blob = dataUrlToBlob(file.data);
+      await putAttachmentBlob({
+        id,
+        name: String(file.name || '未命名文件').slice(0, 120),
+        type: file.type || blob.type || 'application/octet-stream',
+        size: Number(file.size) || blob.size,
+        createdAt: Date.now(),
+        blob,
+      });
+      pulled += 1;
+    } catch {
+      // 单个附件失败不影响其余数据同步。
+    }
+  }
+  return pulled;
+}
+
+async function syncNow(reason = 'manual') {
+  if (syncBusy) return { ok: false, skipped: true };
+  if (!syncEnabled()) return { ok: false, skipped: true };
+  const base = syncBase();
+  if (!base) {
+    setSyncStatus('error', '请先填写同步服务器地址。');
+    if (reason === 'manual') toast('请先填写同步服务器地址', 'danger');
+    return { ok: false };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setSyncStatus('offline', '当前离线，联网后会自动同步。');
+    return { ok: false, offline: true };
+  }
+  syncBusy = true;
+  setSyncStatus('syncing', '正在同步…');
+  try {
+    const cloud = await fetchCloudState(base, syncSession.token);
+    const cloudFiles = cloud?.files && typeof cloud.files === 'object' ? cloud.files : {};
+    const cloudState =
+      cloud?.state && typeof cloud.state === 'object' ? normalizeState(cloud.state) : null;
+    const localHasData = hasPersistedLocalState();
+    let mergedSynced = null;
+    if (cloudState) {
+      mergedSynced = localHasData
+        ? mergeSyncStates(buildSyncedState(state), cloudState)
+        : buildSyncedState(cloudState);
+    } else if (localHasData) {
+      mergedSynced = buildSyncedState(state);
+    }
+    const uploadFiles = {};
+    if (mergedSynced) {
+      for (const id of referencedAttachmentIds(mergedSynced.notes)) {
+        if (cloudFiles[id]) continue;
+        try {
+          const record = await getAttachmentBlob(id);
+          if (!record?.blob) continue;
+          uploadFiles[id] = {
+            id,
+            name: String(record.name || '未命名文件').slice(0, 120),
+            type: record.type || record.blob.type || 'application/octet-stream',
+            size: Number(record.size) || record.blob.size || 0,
+            data: await blobToDataUrl(record.blob),
+          };
+        } catch {
+          // 本地附件读不到时只同步笔记本身。
+        }
+      }
+    }
+    let saved = null;
+    if (mergedSynced) {
+      saved = await pushCloudState(base, syncSession.token, {
+        state: mergedSynced,
+        files: uploadFiles,
+      });
+    }
+    let changed = false;
+    const finalCloud =
+      saved?.state && typeof saved.state === 'object' ? normalizeState(saved.state) : cloudState;
+    if (finalCloud) {
+      const next = applySyncedState(state, finalCloud);
+      const before = stableStringify(buildSyncedState(state));
+      const after = stableStringify(buildSyncedState(next));
+      if (before !== after) {
+        state = next;
+        adoptState(state);
+        resetAiRuntime();
+        aiChat = loadAiChat();
+        applyTheme(state.settings.theme);
+        renderApp();
+        checkReminders();
+        changed = true;
+      }
+      const finalFiles = saved?.files && typeof saved.files === 'object' ? saved.files : cloudFiles;
+      await pullSyncFiles(finalFiles, state.notes);
+    }
+    syncSession = normalizeSyncSession({
+      ...syncSession,
+      lastSyncAt: Date.now(),
+      version: Number(saved?.version ?? cloud?.version) || 0,
+    });
+    saveSyncSession(syncSession);
+    syncBusy = false;
+    setSyncStatus('idle', '');
+    if (reason === 'manual') toast(changed ? '已同步，并更新了本机数据' : '已同步');
+    return { ok: true, changed };
+  } catch (error) {
+    syncBusy = false;
+    if (error?.status === 401) {
+      syncSession = normalizeSyncSession({ ...syncSession, token: '' });
+      saveSyncSession(syncSession);
+      setSyncStatus('unauthorized', '登录已失效，请重新登录。');
+    } else {
+      setSyncStatus('error', describeSyncError(error));
+    }
+    if (reason === 'manual' || reason === 'login') toast(syncStatus.message, 'danger');
+    return { ok: false, error };
+  } finally {
+    syncBusy = false;
+    refreshSyncUi();
+  }
+}
+
 function openSettingsModal() {
   const dark = state.settings.theme === 'dark';
   openDialog(
@@ -4110,7 +4494,7 @@ function openSettingsModal() {
       <div class="modal-head">
         <div>
           <h2>设置与数据</h2>
-          <p class="modal-sub">数据保存在当前浏览器；天气与 AI 会按你的设置访问外部接口。</p>
+          <p class="modal-sub">${syncEnabled() ? `数据保存在当前浏览器，并同步到账号 ${esc(syncSession.username)}` : '数据保存在当前浏览器'}；天气、AI 与云同步会按你的设置访问外部接口。</p>
         </div>
         <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
           'x',
@@ -4220,6 +4604,11 @@ function openSettingsModal() {
             </div>
           </section>
           <section class="settings-section">
+            <h3 class="settings-heading">${icon('cloud', 17)} 账号与多端同步</h3>
+            <p class="settings-desc">登录同一个账号后，项目、日程、账目、笔记和附件会在不同设备间合并同步；先修改的生效，删除也会同步。API Key 与天气位置只留在本机，不参与同步。</p>
+            <div id="syncAccountPanel" data-mode="${syncEnabled() ? 'account' : 'login'}">${syncAccountPanelHtml()}</div>
+          </section>
+          <section class="settings-section">
             <h3 class="settings-heading">${icon('download', 17)} 数据备份</h3>
             <p class="settings-desc">导出为 JSON 文件保存，或从备份文件恢复。导入会替换当前所有数据。</p>
             <div class="data-actions">
@@ -4252,7 +4641,7 @@ function openSettingsModal() {
         </form>
       </div>
       <div class="modal-foot">
-        <div class="modal-foot-left"><span class="field-hint">本地数据 · 无云端同步</span></div>
+        <div class="modal-foot-left"><span class="field-hint" id="settingsFootNote">${esc(syncFootNoteText())}</span></div>
         <div class="modal-foot-right">
           <button class="btn subtle" type="button" data-action="close-modal">关闭</button>
           <button class="btn primary" type="submit" form="settingsForm">保存设置</button>
@@ -4262,6 +4651,7 @@ function openSettingsModal() {
     'md',
   );
   refreshNotifyControl();
+  refreshSyncUi();
 }
 
 async function submitSettingsForm(form) {
@@ -4345,6 +4735,7 @@ async function submitSettingsForm(form) {
   state.settings.ai = normalizeAiSettings(aiRaw);
   reminderLog = reminderLog || loadReminderLog();
   const ok = saveState(state);
+  if (ok) scheduleSyncPush(400);
   if (weatherChanged) applyWeatherPlace();
   renderApp();
   refreshNotifyControl();
@@ -4471,6 +4862,7 @@ async function handleImportFile(input) {
         resetAiRuntime();
         aiChat = loadAiChat();
         const ok = saveState(state);
+        if (ok) scheduleSyncPush(400);
         applyTheme(state.settings.theme);
         renderApp();
         toast(ok ? '备份已导入' : '备份已导入，但浏览器存储不可用，刷新后可能丢失。', ok ? '' : 'danger');
@@ -4785,6 +5177,7 @@ function navigate(view) {
 function toggleTheme() {
   state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
   const ok = saveState(state);
+  if (ok) scheduleSyncPush();
   applyTheme(state.settings.theme);
   renderApp();
   updateThemeControls();
@@ -4814,6 +5207,18 @@ const actions = {
   },
   'open-settings'() {
     openSettingsModal();
+  },
+  'sync-login'() {
+    syncAccountAction('login');
+  },
+  'sync-register'() {
+    syncAccountAction('register');
+  },
+  'sync-now'() {
+    syncNow('manual');
+  },
+  'sync-logout'() {
+    syncLogout();
   },
   'open-reminders'() {
     openReminderCenter();
@@ -5454,6 +5859,7 @@ const actions = {
         state = sample;
         resetUiForData();
         const ok = saveState(state);
+        if (ok) scheduleSyncPush(400);
         applyTheme(state.settings.theme);
         renderApp();
         toast(ok ? '示例数据已载入' : '示例已载入，但浏览器存储不可用，刷新后可能丢失。', ok ? '' : 'danger');
@@ -5477,6 +5883,7 @@ const actions = {
         state = emptyState({ monthlyBudget: 0, theme });
         resetUiForData();
         const ok = saveState(state);
+        if (ok) scheduleSyncPush(400);
         applyTheme(state.settings.theme);
         renderApp();
         toast(ok ? '所有数据已清空' : '数据已清空，但浏览器存储不可用。', ok ? '' : 'danger');
@@ -5642,6 +6049,7 @@ function toast(message, tone = '') {
 
 function commit(message = '') {
   const ok = saveState(state);
+  if (ok) scheduleSyncPush();
   applyTheme(state.settings.theme);
   renderApp();
   checkReminders();
@@ -5817,6 +6225,15 @@ function handleKeydown(event) {
     }
   }
   if (event.key === 'Enter' && target instanceof HTMLElement) {
+    if (
+      target.id === 'syncPassword' ||
+      target.id === 'syncUsername' ||
+      target.id === 'syncServerUrl'
+    ) {
+      event.preventDefault();
+      document.querySelector('#syncAccountPanel [data-action="sync-login"]')?.click();
+      return;
+    }
     if (target.id === 'newTaskInput') {
       event.preventDefault();
       addDraftTask();
@@ -5881,6 +6298,7 @@ function initDesktopShell() {
 function init() {
   applyTheme(state.settings.theme);
   initWeather();
+  if (syncEnabled()) scheduleSyncPush(600);
   renderApp();
   checkReminders();
   reminderTimer = globalThis.setInterval(checkReminders, 20_000);
@@ -5904,9 +6322,13 @@ function init() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    if (syncEnabled()) syncNow('visible').catch(() => {});
     checkReminders();
     if (weatherStale()) refreshWeather();
     if (!document.querySelector('dialog.modal[open]')) renderApp();
+  });
+  globalThis.addEventListener('online', () => {
+    if (syncEnabled()) syncNow('online').catch(() => {});
   });
   if ('serviceWorker' in navigator && globalThis.location?.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});

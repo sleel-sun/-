@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "时迹：把日程、项目和费用放在一起的本地日程管理应用。",
+  "description": "时迹：把日程、项目和费用放在一起的日程管理应用，支持本地存储与可选的账号云同步。",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "sync": "node sync-server.mjs"
   }
 }

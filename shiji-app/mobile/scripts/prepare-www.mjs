@@ -35,6 +35,8 @@ const EXCLUDED_TOP = new Set([
   'pnpm-lock.yaml',
   'yarn.lock',
   'server.mjs',
+  'sync-server.mjs',
+  'sync-data',
 ]);
 
 // 递归复制时跳过任意层级的噪声目录/文件。
