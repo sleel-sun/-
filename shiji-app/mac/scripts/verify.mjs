@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,6 +18,7 @@ const macDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const rootDir = path.resolve(macDir, '..');
 const releaseDir = path.join(rootDir, 'release', 'mac');
 const ARCHES = ['arm64', 'x64'];
+const macVersion = JSON.parse(readFileSync(path.join(macDir, 'package.json'), 'utf8')).version;
 const RENDERER_FILES = ['index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'src/app.js', 'src/icons.js', 'src/model.js', 'src/weather.js', 'src/markdown.js', 'src/ai.js', 'src/attachments.js', 'src/speech.js', 'src/sync.js', 'src/sync-merge.js'];
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -62,7 +63,7 @@ for (const arch of ARCHES) {
     check('CFBundleName = 时迹', info.CFBundleName === '时迹', String(info.CFBundleName));
     check('CFBundleIdentifier = com.shiji.app', info.CFBundleIdentifier === 'com.shiji.app', String(info.CFBundleIdentifier));
     check('CFBundleIconFile = icon.icns', info.CFBundleIconFile === 'icon.icns', String(info.CFBundleIconFile));
-    check('CFBundleShortVersionString = 1.0.0', info.CFBundleShortVersionString === '1.0.0', String(info.CFBundleShortVersionString));
+    check(`CFBundleShortVersionString = ${macVersion}`, info.CFBundleShortVersionString === macVersion, String(info.CFBundleShortVersionString));
     check('LSMinimumSystemVersion = 11.0', info.LSMinimumSystemVersion === '11.0', String(info.LSMinimumSystemVersion));
     check('NSHighResolutionCapable = true', info.NSHighResolutionCapable === true || info.NSHighResolutionCapable === 'true', String(info.NSHighResolutionCapable));
   }
