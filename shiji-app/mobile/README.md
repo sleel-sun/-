@@ -61,6 +61,7 @@ npx cap open ios
 ```
 
 `patch:ios`（`scripts/patch-ios-entry.mjs`）把 Capacitor 9 的 SwiftUI 入口换成 UIKit + UIScene 入口：`AppDelegate.swift` 成为 `@main`，`SceneDelegate.swift` 用 `CAPBridgeViewController` 建窗口，`App.swift` / `CapacitorView.swift` 留作空文件。原因是 SwiftUI 入口在当前 iOS SDK 下会硬链接 `SwiftUICore.framework`，而它只在 iOS 18+ 存在——真机 iOS 16 / 17 会在启动瞬间被 dyld 打死（`Library not loaded: SwiftUICore`）。CI 里另有 `otool -L` 检查确认最终二进制不再引用 SwiftUI / SwiftUICore。`add:ios`、`sync`、`build:ios` 都会自动重跑补丁。
+脚本同时把 Xcode 工程的 `MARKETING_VERSION` 写成 `mobile/package.json` 的版本号，IPA 里的 `CFBundleShortVersionString` 因此与包版本一致（模板默认写死 1.0）。
 
 ## Android（需要 Android Studio + JDK）
 

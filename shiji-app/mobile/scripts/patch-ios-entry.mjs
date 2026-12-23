@@ -7,9 +7,12 @@
 // (AppDelegate as @main, SceneDelegate owning the window with CAPBridgeViewController),
 // and strips SwiftUI from the two template files (kept so project.pbxproj needs no edits).
 //
+// It also stamps the Xcode project's MARKETING_VERSION with the mobile package.json
+// version, so CFBundleShortVersionString matches the release tag.
+//
 // Usage: node scripts/patch-ios-entry.mjs [path/to/ios/App/App]
 
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -90,4 +93,21 @@ writeFileSync(resolve(appDir, 'SceneDelegate.swift'), sceneDelegate);
 writeFileSync(resolve(appDir, 'App.swift'), stub('The SwiftUI App struct'));
 writeFileSync(resolve(appDir, 'CapacitorView.swift'), stub('The SwiftUI CapacitorView wrapper'));
 
+// Version stamp: CFBundleShortVersionString comes from $(MARKETING_VERSION) in the
+// Capacitor template's Info.plist (hardcoded 1.0 in project.pbxproj otherwise).
+let stampedVersion = null;
+const pbxprojPath = resolve(appDir, '../App.xcodeproj/project.pbxproj');
+const packageJsonPath = resolve(here, '../package.json');
+if (existsSync(pbxprojPath) && existsSync(packageJsonPath)) {
+  const version = JSON.parse(readFileSync(packageJsonPath, 'utf8')).version;
+  const pbxproj = readFileSync(pbxprojPath, 'utf8');
+  if (version && /MARKETING_VERSION = [^;]+;/.test(pbxproj)) {
+    writeFileSync(pbxprojPath, pbxproj.replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`));
+    stampedVersion = version;
+  }
+}
+
 console.log(`patch-ios-entry: UIKit entry point written to ${appDir}`);
+if (stampedVersion) {
+  console.log(`patch-ios-entry: MARKETING_VERSION stamped to ${stampedVersion}`);
+}
