@@ -129,11 +129,24 @@ jobs:
         run: |
           set -o pipefail
           npm run verify 2>&1 | tee -a "$RUNNER_TEMP/macos-build.log"
-      - uses: actions/upload-artifact@v4
+      - id: upload_dmg
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: shiji-macos-desktop
           path: shiji-app/release/mac/Shiji-macOS-*.dmg
           if-no-files-found: error
+          compression-level: 0
+      - name: Retry macOS DMG upload
+        id: upload_dmg_retry
+        if: steps.upload_dmg.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiji-macos-desktop
+          path: shiji-app/release/mac/Shiji-macOS-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
       - name: Upload macOS build log
         if: always()
         uses: actions/upload-artifact@v4
