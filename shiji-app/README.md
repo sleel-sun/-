@@ -97,14 +97,14 @@ npm run sync            # 等价于 node sync-server.mjs，默认 http://0.0.0.0
 - 未登录同步账号时，清理浏览器站点数据、换浏览器或换设备会看不到原来的数据；需要迁移时请先导出备份，或登录同一同步账号。
 - 登录同步账号后再退出登录，本机数据仍保留在本机，只是不再与云端合并；云端数据需在同步服务器上删除 `SYNC_DATA_DIR` 对应文件（或换账号）才会清除。
 
-## 电脑端与手机外壳
+## 电脑端与手机端
 
-同一份渲染层已经接入两套外壳，构建产物与限制分开说明：
+电脑端继续使用同一份渲染层（Electron 外壳）；手机端是两套独立的原生客户端，不再复用 Web 代码：
 
 | 目标 | 入口 | 产物 / 状态 |
 | --- | --- | --- |
 | macOS 桌面应用 + 菜单栏插件 | `mac/`（Electron 45.8.2，`com.shiji.app`） | `release/mac/Shiji-macOS-arm64.zip`、`release/mac/Shiji-macOS-x64.zip`，解压后为 `Shiji.app` |
-| 手机壳（Capacitor） | `mobile/`（`@capacitor/*` 9.2.0） | 外壳与 `www/` 已生成；APK 与 iOS 模拟器包由 GitHub Actions 远端构建（见下） |
+| 手机端（原生） | `mobile/ios/`（SwiftUI，XcodeGen）、`mobile/android/`（Kotlin + Jetpack Compose） | APK 与 IPA 由 GitHub Actions 远端构建（见下） |
 
 打包与校验：
 
@@ -117,7 +117,7 @@ npm run verify
 
 macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口、右键打开菜单（新建日程、记一笔、手机预览、桌面工作台、退出）。详细行为、签名与 Gatekeeper 说明见 [`mac/README.md`](mac/README.md)，安装说明见 [`release/mac/README.md`](release/mac/README.md)。
 
-手机端当前可直接以 PWA 方式安装（HTTPS 部署后在浏览器“添加到主屏幕”）；要出原生安装包，在装有 Android Studio / JDK 21 / SDK 37 或 Xcode 的机器上进入 `mobile/`，先 `npm install && npm run prepare:www`，再执行 `npm run add:android` 或 `npm run add:ios`，并在对应 IDE 中构建、签名。详见 [`mobile/README.md`](mobile/README.md) 与 [`release/mobile/README.md`](release/mobile/README.md)。
+手机端原生实现与网页端功能对齐：日程、项目（含甘特图）、账本、知识库、AI 助手、天气、提醒与账号同步都用原生代码重写，通过同一套同步接口与网页端、桌面端互相同步。iOS 最低 16.0（XcodeGen 生成 `Shiji.xcodeproj`），Android 最低 8.0（minSdk 26，compileSdk 35）。本地构建方式与工程结构见 [`mobile/README.md`](mobile/README.md)。网页版仍可通过 PWA 方式安装。
 
 ### 远端构建（GitHub Actions）
 
@@ -125,11 +125,11 @@ macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口�
 
 | Job | 产物 | 说明 |
 | --- | --- | --- |
-| Android APK | `shiji-android-debug-apk` → `app-debug.apk` | JDK 21，`sdkmanager` 显式安装 `platforms;android-37.0`、`build-tools;37.0.0`，debug 签名 |
-| iOS IPA | `shiji-ios-ipa` → `Shiji-iOS-unsigned.ipa` | Xcode 工程走 Swift Package Manager（无 CocoaPods），`iphoneos` Release 未签名构建后封装 `Payload/App.app`；真机安装前需自行重签 |
+| Android APK | `shiji-android-debug-apk` → `app-debug.apk` | JDK 17 + Gradle 8.11.1，`gradle :app:assembleDebug --no-daemon`（Android SDK Platform 35、Build-Tools 35.0.0），debug 签名；构建日志在 `shiji-android-build-log` |
+| iOS IPA | `shiji-ios-unsigned-ipa` → `Shiji-iOS-unsigned.ipa` | 用 XcodeGen 从 `project.yml` 生成 `Shiji.xcodeproj`，`iphoneos` Release 未签名构建并封装成 `Payload/Shiji.app`；构建日志在 `shiji-ios-build-log`；真机安装前需自行重签 |
 | macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` | 与本地 `npm run package:mac` 相同（macOS 上由 `hdiutil` 生成 UDZO 磁盘映像，内含 `Shiji.app` 与 `Applications` 链接） |
 
-每次运行的结论和 Android 构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。注意 `android-actions/setup-android` 默认安装的 `tools` 包已不在 SDK 仓库里，工作流把它限制为 `platform-tools`，其余 SDK 组件由 `sdkmanager` 安装。
+每次运行的结论、产物大小与构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。
 
 三个平台都构建成功时，`publish` job 还会把产物提交到 `build-artifacts` 分支的 `upload/` 目录（`SIZES.txt` 记录原始大小）；超过 95 MB 的文件按 90 MB 切成 `<文件名>.part00`、`.part01`…，可 `git fetch origin build-artifacts` 后在本地合并。
 
@@ -182,7 +182,7 @@ shiji-app/
 ├─ tests/gantt-export.test.mjs 甘特图导出布局与排版单测
 ├─ tests/nav.test.mjs      底栏标签渲染与样式唯一来源回归单测
 ├─ mac/                    Electron macOS 外壳、菜单栏插件与打包脚本
-├─ mobile/                 Capacitor 手机壳（www/ 与原生工程配置）
+├─ mobile/                 手机端原生工程：ios/（SwiftUI + XcodeGen）、android/（Kotlin + Jetpack Compose）、brand/（两端图标素材）、NATIVE_SPEC.md（原生端共同契约）
 ├─ release/mac/            macOS arm64 / x64 安装 zip
 ├─ release/mobile/         移动端发布说明（未附原生二进制）
 └─ docs/screenshots/       README 截图
@@ -192,7 +192,7 @@ shiji-app/
 
 - 视觉以“宣纸暖白 + 松墨绿 + 朱砂橙”为基调：墨绿负责主操作与进度，橙色只用于提醒和超支，避免整页高饱和。
 - 标题用 Noto Serif SC，数字和控件用系统无衬线字体；金额使用等宽数字，账目对齐不跳动。
-- 桌面端是固定侧栏 + 宽工作区，移动端底部入口为总览、日历、项目、账本、知识、助手与设置，所有弹窗用原生 `<dialog>`，支持键盘 Esc 关闭、焦点回填与点击遮罩关闭。
+- 桌面端是固定侧栏 + 宽工作区，网页版移动端底部入口为总览、日历、项目、账本、知识、助手与设置，所有弹窗用原生 `<dialog>`，支持键盘 Esc 关闭、焦点回填与点击遮罩关闭；原生手机端沿用同一套配色与 5 个底栏入口（总览、日历、项目、账本、知识），助手与设置放在顶栏。
 - 支持 `prefers-reduced-motion`，对动效敏感的系统设置会自动减少过渡。
 - 品牌标识统一为 header 的时钟方印（深绿底 + 白色四向刻度钟）：网页开屏、PWA 图标、iOS/Android 图标与系统启动画面、macOS 应用/菜单栏图标都用同一几何与配色。改图标时先改 `icon.svg` 与 `icon-maskable.svg`，再重新生成资产（见下）。
 
@@ -216,4 +216,4 @@ PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:mac
 - 金额按人民币格式显示，记账币种固定为 CNY。
 - 天气依赖 Open-Meteo 公共接口，需要联网；离线时只显示缓存（30 分钟内有效，过期后仍保留旧数据并标注失败状态）。「我的位置」在浏览器端需要 https 或 localhost 且用户授权，桌面外壳已在主进程放行本应用定位权限；macOS 上首次定位可能触发系统位置服务授权。
 - macOS 产物为 ad-hoc 签名（打包改完 `Info.plist` / `app.asar` 后用 `codesign --force --deep --sign -` 重签）、未公证；首次打开若提示「无法验证开发者」或「已损坏」，右键「打开」或执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。未在真实 Mac 上启动验证，首次上机如遇问题查看 Console.app 的 `[shiji]` 日志。
-- Android / iOS 未生成 APK / IPA，因为当前机器没有对应 SDK 与签名环境；手机端现阶段使用 PWA 安装。
+- Android / iOS 原生端：iOS 最低 16.0，Android 最低 8.0（minSdk 26 / targetSdk 35）；APK 为 debug 签名，IPA 未签名（真机安装需重签）。原生端数据保存在设备本地，与网页版、桌面版不共享本地数据，需要跨端时登录同一同步账号；提醒使用系统本地通知，需要用户授权。

@@ -1,0 +1,14 @@
+<resources>
+    <!--
+      android:windowLightNavigationBar 是 API 27 才有的主题属性；
+      API 26 上由 MainActivity 里的 WindowInsetsControllerCompat 处理。
+    -->
+    <style name="Theme.Shiji" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

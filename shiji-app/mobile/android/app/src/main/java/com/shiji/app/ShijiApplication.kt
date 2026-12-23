@@ -1,0 +1,18 @@
+package com.shiji.app
+
+import android.app.Application
+
+/**
+ * 应用入口：持有全局唯一的 AppStore，并在进程启动时创建通知渠道、重排日程提醒。
+ * 通知渠道必须在任何通知发出前创建（提醒由 AlarmManager + ReminderReceiver 发送）。
+ */
+class ShijiApplication : Application() {
+    val store: AppStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { AppStore(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        Reminders.createChannels(this)
+        // 设备重启、应用被系统回收后，AlarmManager 中的闹钟可能已经失效；启动时按当前状态重排。
+        Reminders.reschedule(this, store.state.value)
+    }
+}

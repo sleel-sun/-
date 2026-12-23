@@ -1,0 +1,748 @@
+import SwiftUI
+import Foundation
+import UserNotifications
+
+struct ImportFailure: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+/// 全局状态仓库：持有 AppState、同步 / 天气 / AI / 提醒 / 聊天，并把变更落盘。
+@MainActor
+final class Store: ObservableObject {
+    @Published private(set) var state: AppState
+    @Published var toast: ToastMessage? = nil
+    @Published var forecast: WeatherForecast? = nil
+    @Published var weatherLoading: Bool = false
+    @Published var weatherError: String? = nil
+    @Published var syncSession: SyncSession
+    @Published var syncBusy: Bool = false
+    @Published var syncMessage: String? = nil
+    @Published var syncError: String? = nil
+    @Published var chatMessages: [ChatMessage] = []
+    @Published var aiBusy: Bool = false
+    @Published var aiError: String? = nil
+
+    private(set) var snapshot: SyncSnapshot
+    private let stateURL: URL
+    private let chatURL: URL
+    private let sessionKey = "shiji.sync.session.v1"
+    private let syncClient: SyncClient
+    let weatherService: WeatherService
+    private let reminders: ReminderScheduler
+    private let aiClient: AIClient
+    private var saveTask: Task<Void, Never>? = nil
+    private var toastTask: Task<Void, Never>? = nil
+
+    // MARK: - 初始化
+
+    init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let dir = support.appendingPathComponent("Shiji", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let stateURL = dir.appendingPathComponent("state.json")
+        let chatURL = dir.appendingPathComponent("chat.json")
+        self.stateURL = stateURL
+        self.chatURL = chatURL
+
+        self.syncClient = SyncClient()
+        self.weatherService = WeatherService()
+        self.reminders = ReminderScheduler()
+        self.aiClient = AIClient()
+
+        let loaded = Store.loadState(from: stateURL)
+        let hadState = loaded != nil
+        var initial = Normalizer.normalizeState(loaded ?? Seed.factoryState())
+        SyncEngine.ensureSyncState(&initial)
+        self.state = initial
+        self.snapshot = SyncEngine.captureSnapshot(initial)
+        self.syncSession = Store.loadSession(key: "shiji.sync.session.v1")
+        self.chatMessages = Store.loadChat(from: chatURL)
+
+        if !hadState {
+            saveNow()
+        }
+        if initial.settings.desktopNotify {
+            reminders.requestAuthorization { [weak self] _ in
+                Task { @MainActor in self?.refreshReminders() }
+            }
+        } else {
+            reminders.rebuild(events: initial.events, settings: initial.settings)
+        }
+    }
+
+    // MARK: - 持久化
+
+    private static func loadState(from url: URL) -> AppState? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let decoded = try? JSONDecoder().decode(AppState.self, from: data) else {
+            // 文件损坏：备份一份，避免后续保存把它覆盖得无从排查；随后用示例数据启动。
+            let backup = url.deletingLastPathComponent().appendingPathComponent("state.corrupt.json")
+            try? data.write(to: backup, options: .atomic)
+            return nil
+        }
+        return decoded
+    }
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            self?.saveNow()
+        }
+    }
+
+    func saveNow() {
+        do {
+            let data = try JSONEncoder().encode(state)
+            try data.write(to: stateURL, options: .atomic)
+        } catch {
+            showToast("保存失败：\(error.localizedDescription)", kind: .error)
+        }
+    }
+
+    private static func loadSession(key: String) -> SyncSession {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let session = try? JSONDecoder().decode(SyncSession.self, from: data) else {
+            return SyncSession()
+        }
+        return session
+    }
+
+    private func saveSession() {
+        if let data = try? JSONEncoder().encode(syncSession) {
+            UserDefaults.standard.set(data, forKey: sessionKey)
+        }
+    }
+
+    private static func loadChat(from url: URL) -> [ChatMessage] {
+        guard let data = try? Data(contentsOf: url),
+              let list = try? JSONDecoder().decode([ChatMessage].self, from: data) else {
+            return []
+        }
+        let valid = list.filter { $0.role == "user" || $0.role == "assistant" }
+        return Array(valid.suffix(60))
+    }
+
+    private func saveChat() {
+        guard let data = try? JSONEncoder().encode(chatMessages) else { return }
+        try? data.write(to: chatURL, options: .atomic)
+    }
+
+    private func trimChat() {
+        if chatMessages.count > 60 {
+            chatMessages = Array(chatMessages.suffix(60))
+        }
+    }
+
+    // MARK: - Toast
+
+    func showToast(_ text: String, kind: ToastKind = .info) {
+        toastTask?.cancel()
+        let message = ToastMessage(text: text, kind: kind)
+        toast = message
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_400_000_000)
+            guard !Task.isCancelled else { return }
+            if self?.toast?.id == message.id {
+                self?.toast = nil
+            }
+        }
+    }
+
+    // MARK: - 变更管线
+
+    /// 本地编辑：规范化 → ensure → stamp → 落盘 → 重排提醒。
+    private func commit(_ mutate: (inout AppState) -> Void) {
+        var next = state
+        mutate(&next)
+        let now = DateUtils.nowMs()
+        next = Normalizer.normalizeState(next, now: now)
+        SyncEngine.ensureSyncState(&next, now: now)
+        let newSnapshot = SyncEngine.stampStateChanges(&next, previous: snapshot, now: now)
+        state = next
+        snapshot = newSnapshot
+        scheduleSave()
+        reminders.rebuild(events: next.events, settings: next.settings)
+    }
+
+    func refreshReminders() {
+        reminders.rebuild(events: state.events, settings: state.settings)
+    }
+
+    // MARK: - 日程
+
+    func upsertEvent(_ event: EventItem) {
+        let id = event.id
+        commit { s in
+            if let index = s.events.firstIndex(where: { $0.id == id }) {
+                s.events[index] = event
+            } else {
+                s.events.append(event)
+            }
+        }
+    }
+
+    func deleteEvent(_ id: String) {
+        commit { s in s.events.removeAll { $0.id == id } }
+    }
+
+    func toggleEventDone(_ id: String) {
+        let now = DateUtils.nowMs()
+        commit { s in
+            guard let index = s.events.firstIndex(where: { $0.id == id }) else { return }
+            let done = !s.events[index].done
+            s.events[index].done = done
+            s.events[index].completedAt = done ? now : nil
+        }
+    }
+
+    // MARK: - 项目与任务
+
+    func upsertProject(_ project: Project) {
+        let id = project.id
+        commit { s in
+            if let index = s.projects.firstIndex(where: { $0.id == id }) {
+                s.projects[index] = project
+            } else {
+                s.projects.append(project)
+            }
+        }
+    }
+
+    func deleteProject(_ id: String) {
+        commit { s in s.projects.removeAll { $0.id == id } }
+    }
+
+    func upsertTask(projectId: String, task: ProjectTask) {
+        let taskId = task.id
+        commit { s in
+            guard let pi = s.projects.firstIndex(where: { $0.id == projectId }) else { return }
+            if let ti = s.projects[pi].tasks.firstIndex(where: { $0.id == taskId }) {
+                s.projects[pi].tasks[ti] = task
+            } else {
+                s.projects[pi].tasks.append(task)
+            }
+        }
+    }
+
+    func deleteTask(projectId: String, taskId: String) {
+        commit { s in
+            guard let pi = s.projects.firstIndex(where: { $0.id == projectId }) else { return }
+            s.projects[pi].tasks.removeAll { $0.id == taskId }
+        }
+    }
+
+    func toggleTask(projectId: String, taskId: String) {
+        let now = DateUtils.nowMs()
+        commit { s in
+            guard let pi = s.projects.firstIndex(where: { $0.id == projectId }),
+                  let ti = s.projects[pi].tasks.firstIndex(where: { $0.id == taskId }) else { return }
+            let done = !s.projects[pi].tasks[ti].done
+            s.projects[pi].tasks[ti].done = done
+            s.projects[pi].tasks[ti].completedAt = done ? now : nil
+        }
+    }
+
+    // MARK: - 账目
+
+    func upsertTransaction(_ transaction: TransactionItem) {
+        let id = transaction.id
+        commit { s in
+            if let index = s.transactions.firstIndex(where: { $0.id == id }) {
+                s.transactions[index] = transaction
+            } else {
+                s.transactions.append(transaction)
+            }
+        }
+    }
+
+    func deleteTransaction(_ id: String) {
+        commit { s in s.transactions.removeAll { $0.id == id } }
+    }
+
+    // MARK: - 笔记
+
+    func upsertNote(_ note: NoteItem) {
+        let now = DateUtils.nowMs()
+        commit { s in
+            var next = note
+            if let index = s.notes.firstIndex(where: { $0.id == note.id }) {
+                next.createdAt = s.notes[index].createdAt
+                next.updatedAt = now
+                next.attachments = s.notes[index].attachments // 本客户端不管理附件文件，原样保留
+                s.notes[index] = next
+            } else {
+                next.createdAt = now
+                next.updatedAt = now
+                next.attachments = []
+                s.notes.append(next)
+            }
+        }
+    }
+
+    func deleteNote(_ id: String) {
+        commit { s in s.notes.removeAll { $0.id == id } }
+    }
+
+    func toggleNotePinned(_ id: String) {
+        let now = DateUtils.nowMs()
+        commit { s in
+            guard let index = s.notes.firstIndex(where: { $0.id == id }) else { return }
+            s.notes[index].pinned.toggle()
+            s.notes[index].updatedAt = now
+        }
+    }
+
+    // MARK: - 设置
+
+    func updateSettings(_ mutate: (inout AppSettings) -> Void) {
+        commit { s in mutate(&s.settings) }
+    }
+
+    var isDark: Bool { state.settings.theme == "dark" }
+
+    func setTheme(_ theme: String) {
+        let value = theme == "dark" ? "dark" : "light"
+        guard state.settings.theme != value else { return }
+        updateSettings { $0.theme = value }
+    }
+
+    func setMonthlyBudget(_ value: Double) {
+        updateSettings { $0.monthlyBudget = value }
+    }
+
+    func setDefaultReminder(_ value: Int?) {
+        updateSettings { $0.defaultReminder = value }
+    }
+
+    func setReminderSound(_ on: Bool) {
+        updateSettings { $0.reminderSound = on }
+    }
+
+    func setAISettings(baseUrl: String, model: String, apiKey: String) {
+        updateSettings { $0.ai = AISettings(baseUrl: baseUrl, model: model, apiKey: apiKey) }
+    }
+
+    func setDesktopNotify(_ on: Bool) {
+        updateSettings { $0.desktopNotify = on }
+        if on {
+            reminders.requestAuthorization { [weak self] _ in
+                Task { @MainActor in self?.refreshReminders() }
+            }
+        }
+    }
+
+    func checkNotificationStatus(_ completion: @escaping (UNAuthorizationStatus) -> Void) {
+        reminders.authorizationStatus(completion: completion)
+    }
+
+    // MARK: - 天气
+
+    func refreshWeatherIfNeeded(force: Bool = false) async {
+        let place = state.settings.weather ?? ShijiConst.defaultWeatherPlace
+        let key = WeatherService.placeKey(place)
+        let now = DateUtils.nowMs()
+
+        if !force {
+            if let current = forecast, current.placeKey == key, now - current.fetchedAt < WeatherService.cacheTTL {
+                return
+            }
+            if forecast == nil, let cached = weatherService.loadCache(), cached.placeKey == key {
+                forecast = cached
+                if now - cached.fetchedAt < WeatherService.cacheTTL { return }
+            }
+        }
+        if weatherLoading { return }
+        weatherLoading = true
+        defer { weatherLoading = false }
+        do {
+            let fresh = try await weatherService.fetch(place: place)
+            forecast = fresh
+            weatherError = nil
+            weatherService.saveCache(fresh)
+        } catch {
+            weatherError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            if forecast == nil, let cached = weatherService.loadCache(), cached.placeKey == key {
+                forecast = cached
+            }
+        }
+    }
+
+    func setWeatherPlace(_ place: Place?) async {
+        updateSettings { $0.weather = Normalizer.normalizePlace(place) }
+        forecast = nil
+        weatherError = nil
+        await refreshWeatherIfNeeded(force: true)
+    }
+
+    // MARK: - AI 助手
+
+    func isAIConfigured(_ config: AISettings? = nil) -> Bool {
+        let c = config ?? state.settings.ai
+        return !c.baseUrl.isEmpty && !c.model.isEmpty
+    }
+
+    /// 发送一条消息。成功返回 true；失败时撤回本条用户消息并保留输入（由视图读取 aiError 展示）。
+    func sendChat(prompt: String, selectedNotes: [NoteItem], includeWorkspace: Bool) async -> Bool {
+        let text = prompt.trimmed
+        guard !text.isEmpty else { return false }
+        let config = state.settings.ai
+        guard !config.baseUrl.isEmpty else {
+            aiError = "还没有填写 AI 接口地址，请先在「设置」里配置。"
+            return false
+        }
+        guard !config.model.isEmpty else {
+            aiError = "还没有填写模型名称，请先在「设置」里配置。"
+            return false
+        }
+        aiError = nil
+        let userMessage = ChatMessage(id: IDGen.uid("m"), role: "user", content: text, createdAt: DateUtils.nowMs())
+        chatMessages.append(userMessage)
+        trimChat()
+        aiBusy = true
+        defer { aiBusy = false }
+        let system = AIClient.systemPrompt(
+            selectedNotes: selectedNotes,
+            workspaceDigest: includeWorkspace ? Metrics.workspaceDigest(state) : nil
+        )
+        do {
+            let reply = try await aiClient.chat(system: system, messages: chatMessages, config: config)
+            chatMessages.append(ChatMessage(id: IDGen.uid("m"), role: "assistant", content: reply, createdAt: DateUtils.nowMs()))
+            trimChat()
+            saveChat()
+            return true
+        } catch {
+            chatMessages.removeAll { $0.id == userMessage.id }
+            saveChat()
+            aiError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func clearChat() {
+        chatMessages = []
+        aiError = nil
+        saveChat()
+    }
+
+    /// 测试连接：用表单上的值发一条 ping（不落盘）。
+    func testAIConnection(baseUrl: String, model: String, apiKey: String) async -> (ok: Bool, message: String) {
+        let config = Normalizer.normalizeAISettings(AISettings(baseUrl: baseUrl, model: model, apiKey: apiKey))
+        if config.baseUrl.isEmpty {
+            return (false, "接口地址无效：请填写以 http:// 或 https:// 开头的地址。")
+        }
+        if config.model.isEmpty {
+            return (false, "请填写模型名称。")
+        }
+        let ping = ChatMessage(id: "ping", role: "user", content: "ping", createdAt: DateUtils.nowMs())
+        do {
+            _ = try await aiClient.chat(system: "你是连接测试助手，请用一句话简短回复。", messages: [ping], config: config)
+            return (true, "连接成功，模型已响应。")
+        } catch {
+            return (false, (error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+
+    /// 把 AI 回复存为笔记：标题取首行 / 前 20 字，正文为回复内容。
+    func saveAssistantReplyAsNote(_ content: String) -> String? {
+        let trimmed = content.trimmed
+        guard !trimmed.isEmpty else { return nil }
+        let firstLine = trimmed.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? trimmed
+        let cleaned = firstLine
+            .replacingOccurrences(of: "#", with: "")
+            .replacingOccurrences(of: "*", with: "")
+            .replacingOccurrences(of: "`", with: "")
+            .trimmed
+        let title = cleaned.isEmpty ? "AI 回复" : String(cleaned.prefix(20))
+        let now = DateUtils.nowMs()
+        let note = NoteItem(
+            id: IDGen.uid("n"),
+            title: title,
+            content: content,
+            collection: "",
+            projectId: "",
+            tags: [],
+            attachments: [],
+            pinned: false,
+            createdAt: now,
+            updatedAt: now
+        )
+        upsertNote(note)
+        return title
+    }
+
+    // MARK: - 账号与同步
+
+    private static func validationError(serverUrl rawUrl: String, username rawName: String, password: String) -> String? {
+        if SyncClient.normalizeServerUrl(rawUrl) == nil {
+            return "服务器地址无效：请填写以 http:// 或 https:// 开头的地址。"
+        }
+        if SyncClient.normalizeUsername(rawName) == nil {
+            return "用户名需为 2–24 位中文、字母、数字、下划线或短横线。"
+        }
+        if !SyncClient.isValidPassword(password) {
+            return "密码长度需为 8–128 位。"
+        }
+        return nil
+    }
+
+    func login(serverUrl: String, username: String, password: String) async {
+        syncMessage = nil
+        syncError = nil
+        if let error = Store.validationError(serverUrl: serverUrl, username: username, password: password) {
+            syncError = error
+            return
+        }
+        guard let url = SyncClient.normalizeServerUrl(serverUrl),
+              let name = SyncClient.normalizeUsername(username) else { return }
+        syncBusy = true
+        defer { syncBusy = false }
+        do {
+            let auth = try await syncClient.login(serverUrl: url, username: name, password: password)
+            syncSession = SyncSession(serverUrl: url, username: auth.username, token: auth.token, lastSyncAt: 0, version: 0)
+            saveSession()
+            await performSync(loginFallback: true)
+        } catch {
+            handleSyncFailure(error)
+        }
+    }
+
+    func register(serverUrl: String, username: String, password: String) async {
+        syncMessage = nil
+        syncError = nil
+        if let error = Store.validationError(serverUrl: serverUrl, username: username, password: password) {
+            syncError = error
+            return
+        }
+        guard let url = SyncClient.normalizeServerUrl(serverUrl),
+              let name = SyncClient.normalizeUsername(username) else { return }
+        syncBusy = true
+        defer { syncBusy = false }
+        do {
+            let auth = try await syncClient.register(serverUrl: url, username: name, password: password)
+            syncSession = SyncSession(serverUrl: url, username: auth.username, token: auth.token, lastSyncAt: 0, version: 0)
+            saveSession()
+            await performSync(loginFallback: true)
+            if syncError == nil, let msg = syncMessage {
+                syncMessage = "注册成功，\(msg)"
+            }
+        } catch {
+            handleSyncFailure(error)
+        }
+    }
+
+    func syncNow() async {
+        syncMessage = nil
+        syncError = nil
+        guard syncSession.isLoggedIn else {
+            syncError = "请先登录同步账号。"
+            return
+        }
+        syncBusy = true
+        defer { syncBusy = false }
+        await performSync(loginFallback: false)
+    }
+
+    func logout() async {
+        syncMessage = nil
+        syncError = nil
+        let session = syncSession
+        syncBusy = true
+        defer { syncBusy = false }
+        if !session.token.isEmpty, !session.serverUrl.isEmpty {
+            await syncClient.logout(serverUrl: session.serverUrl, token: session.token)
+        }
+        syncSession = SyncSession(serverUrl: session.serverUrl, username: "", token: "", lastSyncAt: 0, version: 0)
+        saveSession()
+        syncMessage = "已退出登录，本机数据保持不变。"
+    }
+
+    /// 登录后的第一次同步：优先 POST（本地 state 与云端合并）；若返回 state 为空则先 GET 再推送。
+    private func performSync(loginFallback: Bool) async {
+        guard syncSession.isLoggedIn else {
+            syncError = "请先登录同步账号。"
+            return
+        }
+        let server = syncSession.serverUrl
+        let token = syncSession.token
+        var local = state
+        SyncEngine.ensureSyncState(&local)
+        do {
+            var result = try await syncClient.push(
+                serverUrl: server,
+                token: token,
+                state: SyncEngine.buildSyncedState(local)
+            )
+            if loginFallback, result.state == nil {
+                let fetched = try await syncClient.fetch(serverUrl: server, token: token)
+                if let cloud = fetched.state {
+                    result = fetched
+                } else {
+                    result = try await syncClient.push(
+                        serverUrl: server,
+                        token: token,
+                        state: SyncEngine.buildSyncedState(local)
+                    )
+                }
+            }
+            guard let merged = result.state else {
+                syncError = "同步服务器没有返回合并结果，请稍后再试。"
+                return
+            }
+            let next = SyncEngine.applySyncedState(local: local, cloud: merged)
+            state = next
+            snapshot = SyncEngine.captureSnapshot(next)
+            saveNow()
+            reminders.rebuild(events: state.events, settings: state.settings)
+            syncSession.version = result.version
+            syncSession.lastSyncAt = DateUtils.nowMs()
+            saveSession()
+            syncError = nil
+            syncMessage = "同步完成（\(DateUtils.dateTimeLabel(syncSession.lastSyncAt))）"
+        } catch {
+            handleSyncFailure(error)
+        }
+    }
+
+    private func handleSyncFailure(_ error: Error) {
+        let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        syncError = message
+        if let failure = error as? SyncFailure, failure.unauthorized {
+            // 401：提示重新登录并清 token，保留服务器地址与用户名。
+            syncSession.token = ""
+            saveSession()
+            syncError = message.isEmpty ? "登录已失效，请重新登录。" : message
+        }
+    }
+
+    var syncStatusText: String {
+        if syncBusy { return "正在同步…" }
+        if syncSession.isLoggedIn {
+            if syncSession.lastSyncAt > 0 {
+                return "已登录 \(syncSession.username) · 最近同步 \(DateUtils.dateTimeLabel(syncSession.lastSyncAt))"
+            }
+            return "已登录 \(syncSession.username) · 尚未同步"
+        }
+        if !syncSession.username.isEmpty {
+            return "未登录（上次账号 \(syncSession.username)）"
+        }
+        return "未登录"
+    }
+
+    // MARK: - 数据：导入 / 导出 / 恢复 / 清空
+
+    func exportBackupData() -> Data? {
+        var exportState = state
+        exportState.settings.ai.apiKey = "" // API Key 只留本机，不进备份
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        guard let stateData = try? encoder.encode(exportState),
+              var obj = try? JSONSerialization.jsonObject(with: stateData) as? [String: Any] else {
+            return nil
+        }
+        obj["exportedAt"] = ISO8601DateFormatter().string(from: Date())
+        obj["files"] = [String: Any]()
+        return try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
+
+    /// 解析并校验备份；校验必须有 projects / events / transactions 数组。
+    func parseBackup(data: Data) throws -> AppState {
+        guard !data.isEmpty else { throw ImportFailure("文件是空的，请选择有效的 JSON 备份。") }
+        guard data.count <= 80 * 1024 * 1024 else { throw ImportFailure("备份文件过大，请选择小于 80 MB 的 JSON 文件。") }
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ImportFailure("文件不是有效的 JSON 备份。")
+        }
+        guard root["projects"] is [Any], root["events"] is [Any], root["transactions"] is [Any] else {
+            throw ImportFailure("备份文件缺少 projects、events 或 transactions 数据。")
+        }
+        guard let decoded = try? JSONDecoder().decode(AppState.self, from: data) else {
+            throw ImportFailure("备份数据格式不正确，无法解析。")
+        }
+        var imported = decoded
+        if imported.settings.ai.apiKey.trimmed.isEmpty {
+            imported.settings.ai.apiKey = state.settings.ai.apiKey
+        }
+        return Normalizer.normalizeState(imported)
+    }
+
+    /// 导入备份：整库替换；使用备份里的 sync（缺失则 ensure 补齐）；重置同步基线。
+    @discardableResult
+    func applyImported(_ imported: AppState) -> String {
+        let now = DateUtils.nowMs()
+        replaceAll(with: imported, importedSync: true, settingsChanged: true, now: now)
+        clearChat()
+        return "备份已导入：\(state.projects.count) 个项目、\(state.events.count) 项日程、\(state.transactions.count) 笔账目、\(state.notes.count) 篇笔记。"
+    }
+
+    /// 恢复示例数据：整库替换为示例；旧记录写 tombstone、新记录 revision = now，settingsUpdatedAt 视差异更新。
+    func restoreSeed() {
+        let now = DateUtils.nowMs()
+        var fresh = Seed.factoryState(now: now)
+        fresh.settings.ai.apiKey = state.settings.ai.apiKey
+        fresh.settings.weather = state.settings.weather
+        replaceAll(with: fresh, importedSync: false, settingsChanged: true, now: now)
+        clearChat()
+    }
+
+    /// 清空全部数据：只清项目 / 日程 / 账目 / 笔记与 AI 对话，保留设置（主题、预算、提醒、天气、AI）。
+    func clearAllData() {
+        let now = DateUtils.nowMs()
+        var empty = AppState()
+        empty.settings = state.settings
+        replaceAll(with: empty, importedSync: false, settingsChanged: false, now: now)
+        clearChat()
+    }
+
+    private func replaceAll(with replacement: AppState, importedSync: Bool, settingsChanged: Bool, now: Int64) {
+        var next = Normalizer.normalizeState(replacement, now: now)
+        if importedSync {
+            SyncEngine.ensureSyncState(&next, now: now)
+        } else {
+            let oldSnapshot = SyncEngine.captureSnapshot(state)
+            let newSnapshot = SyncEngine.captureSnapshot(next)
+            var sync = state.sync
+            for (kind, prefix) in ShijiConst.syncKinds {
+                let oldIds = Set((oldSnapshot.records[kind] ?? [:]).keys)
+                let newIds = Set((newSnapshot.records[kind] ?? [:]).keys)
+                for id in oldIds.subtracting(newIds) where !id.isEmpty {
+                    let key = "\(prefix):\(id)"
+                    sync.revisions.removeValue(forKey: key)
+                    sync.tombstones[key] = now
+                }
+                for id in newIds where !id.isEmpty {
+                    let key = "\(prefix):\(id)"
+                    sync.revisions[key] = now
+                    sync.tombstones.removeValue(forKey: key)
+                }
+            }
+            if settingsChanged && oldSnapshot.settings != newSnapshot.settings {
+                sync.settingsUpdatedAt = now
+            }
+            next.sync = Normalizer.normalizeSync(sync)
+            SyncEngine.ensureSyncState(&next, now: now)
+        }
+        state = next
+        snapshot = SyncEngine.captureSnapshot(next)
+        saveNow()
+        reminders.rebuild(events: state.events, settings: state.settings)
+    }
+
+    // MARK: - 查询辅助
+
+    func project(for id: String?) -> Project? {
+        guard let id = id, !id.isEmpty else { return nil }
+        return state.projects.first { $0.id == id }
+    }
+
+    func projectName(_ id: String?) -> String? {
+        project(for: id)?.name
+    }
+
+    func note(for id: String) -> NoteItem? {
+        state.notes.first { $0.id == id }
+    }
+}

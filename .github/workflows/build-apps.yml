@@ -16,53 +16,23 @@ jobs:
     timeout-minutes: 35
     defaults:
       run:
-        working-directory: shiji-app/mobile
+        working-directory: shiji-app/mobile/android
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: shiji-app/mobile/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools'
-      - name: Record Android toolchain
-        if: always()
-        run: |
-          {
-            echo "== toolchain =="
-            echo "JAVA_HOME=${JAVA_HOME:-}"
-            java -version 2>&1 || true
-            echo "ANDROID_HOME=${ANDROID_HOME:-}"
-            echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
-            echo "sdkmanager=$(command -v sdkmanager || echo missing)"
-            sdkmanager --version 2>&1 || true
-            ls -la "${ANDROID_SDK_ROOT:-/tmp}" 2>&1 | head -20 || true
-          } | tee -a "$RUNNER_TEMP/android-build.log" || true
-      - name: Install Android SDK platform
-        run: |
-          set -o pipefail
-          (yes | sdkmanager --licenses >/dev/null || true) 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
-      - name: Install dependencies
-        run: |
-          set -o pipefail
-          npm ci 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
-      - name: Add Android platform
-        run: |
-          set -o pipefail
-          npm run add:android 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
       - name: Build debug APK
         run: |
           set -o pipefail
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/android-build.log"
       - name: Upload Android build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -77,56 +47,43 @@ jobs:
           if-no-files-found: error
 
   ios:
-    name: iOS Simulator App
+    name: iOS Device App
     runs-on: macos-latest
     timeout-minutes: 35
     defaults:
       run:
-        working-directory: shiji-app/mobile
+        working-directory: shiji-app/mobile/ios
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build iOS app (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project Shiji.xcodeproj -scheme Shiji -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee -a "$RUNNER_TEMP/ios-build.log" | tail -120
+      - name: Upload iOS build log
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: shiji-app/mobile/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Add iOS platform
-        run: npm run add:ios
-      - name: Build iOS device app (unsigned)
-        run: |
-          set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath ios/build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
-      - name: Verify no SwiftUI runtime dependency
-        run: |
-          set -o pipefail
-          APP_BIN=ios/build/Build/Products/Release-iphoneos/App.app/App
-          otool -L "$APP_BIN"
-          if otool -L "$APP_BIN" | grep -Eq "SwiftUICore|SwiftUI\.framework"; then
-            echo "error: app binary still links SwiftUI/SwiftUICore (crashes at launch on iOS 16/17)" >&2
-            exit 1
-          fi
+          name: shiji-ios-build-log
+          path: ${{ runner.temp }}/ios-build.log
+          if-no-files-found: ignore
       - name: Package unsigned IPA
         run: |
-          rm -rf /tmp/shiji-ipa
-          mkdir -p /tmp/shiji-ipa/Payload
-          cp -R ios/build/Build/Products/Release-iphoneos/App.app /tmp/shiji-ipa/Payload/App.app
-          rm -f "$GITHUB_WORKSPACE/Shiji-iOS-unsigned.ipa"
-          (cd /tmp/shiji-ipa && zip -qry "$GITHUB_WORKSPACE/Shiji-iOS-unsigned.ipa" Payload)
-          ls -la "$GITHUB_WORKSPACE/Shiji-iOS-unsigned.ipa"
+          set -euo pipefail
+          rm -rf "${RUNNER_TEMP}/shiji-ipa"
+          mkdir -p "${RUNNER_TEMP}/shiji-ipa/Payload"
+          cp -R build/Build/Products/Release-iphoneos/Shiji.app "${RUNNER_TEMP}/shiji-ipa/Payload/Shiji.app"
+          rm -f "${GITHUB_WORKSPACE}/Shiji-iOS-unsigned.ipa"
+          (cd "${RUNNER_TEMP}/shiji-ipa" && zip -qry "${GITHUB_WORKSPACE}/Shiji-iOS-unsigned.ipa" Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: shiji-ios-ipa
+          name: shiji-ios-unsigned-ipa
           path: Shiji-iOS-unsigned.ipa
           if-no-files-found: error
 
@@ -307,14 +264,15 @@ jobs:
           把日程、项目、账目、笔记、知识库与 AI 助手放在一起的本地优先日程应用。
 
           ### 本次更新
+          - 手机端改为真原生应用：iOS 端使用 SwiftUI，Android 端使用 Kotlin + Jetpack Compose 重写，不再内嵌 WebView 网页壳；原生实现日程、项目、账本、知识库、AI 助手、天气、提醒与账号同步，版本号 2.0.0。
           - 项目甘特图：项目页可在「清单 / 甘特图」之间切换，甘特图按日或按周展示项目周期、任务条与「今天」位置；支持按状态筛选、点击名称或色条直接编辑、未排期任务一键「自动排期」；每个项目可单独导出 PNG 甘特图，清单卡片与甘特图行内都有下载按钮。
           - 统一品牌标识与启动画面：网页顶栏、开屏动画、PWA / iOS / Android / macOS 图标与系统启动画面统一为同一枚时钟方印（深绿底 + 白色四向刻度）；iOS 支持亮 / 暗两套开屏图，Android 接入 `Theme.SplashScreen` 系统启动画面；macOS 应用图标与菜单栏托盘同步换新。
           - 账号登录与多端同步（可选）：自带零依赖同步服务器 `sync-server.mjs`，可自托管在任意长期开机的主机上；登录同一账号后，项目、日程、账目、笔记、笔记附件与可同步设置在手机、平板、电脑之间自动合并，删除会同步传播，AI API Key 与天气位置只留在本机。
           - 同步服务器同时托管应用页面，手机、电脑浏览器打开同一地址即可注册账号并同步。
 
           ### 下载
-          - `shiji-android-debug.apk` — Android 调试签名安装包
-          - `Shiji-iOS-unsigned.ipa` — iOS 未签名 IPA（真机安装前需用 AltStore / Sideloadly / TrollStore 等重签）
+          - `shiji-android-debug.apk` — Android 原生应用（Jetpack Compose），调试签名安装包
+          - `Shiji-iOS-unsigned.ipa` — iOS 原生应用（SwiftUI）未签名 IPA（真机安装前需用 AltStore / Sideloadly / TrollStore 等重签）
           - `Shiji-macOS-arm64.dmg` — macOS Apple Silicon 磁盘映像
           - `Shiji-macOS-x64.dmg` — macOS Intel 磁盘映像
 
