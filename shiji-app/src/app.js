@@ -102,6 +102,7 @@ import {
 } from './attachments.js';
 import { createSpeechController, isSpeechSupported } from './speech.js';
 import { exportProjectGanttPng } from './gantt-export.js';
+import { renderMobileNav, syncNavDroplet } from './nav.js';
 import {
   DEFAULT_PLACE,
   fetchForecast,
@@ -203,7 +204,6 @@ let aiStreaming = false;
 let aiAbort = null;
 let aiStreamingMessageId = '';
 let voiceSession = null;
-let navDropletState = null;
 let lastActionEl = null;
 let closingDialog = null;
 const odometerMemory = new Map();
@@ -694,18 +694,7 @@ function renderChrome() {
 
   const mobileNav = document.querySelector('#mobileNav');
   if (mobileNav) {
-    mobileNav.innerHTML = `${navItems
-      .map(
-        (item) => `<a class="mobile-link ${item.view === ui.view ? 'active' : ''}" href="#${
-          item.view
-        }" ${item.view === ui.view ? 'aria-current="page"' : ''}>
-          ${icon(item.iconName, 20)}<span>${item.shortLabel || item.label}</span>
-        </a>`,
-      )
-      .join('')}
-      <button class="mobile-link" type="button" data-action="open-settings">
-        ${icon('sliders', 20)}<span>设置</span>
-      </button>`;
+    mobileNav.innerHTML = renderMobileNav(ui.view);
     syncNavDroplet(true);
   }
 
@@ -801,56 +790,6 @@ function animateOdometer() {
     node.classList.add('is-rolling');
     globalThis.setTimeout(() => node.classList.remove('is-rolling'), 480);
   });
-}
-
-function syncNavDroplet(animate = true) {
-  const nav = document.querySelector('#mobileNav');
-  if (!nav) return;
-  let thumb = nav.querySelector('.nav-droplet');
-  const active = nav.querySelector('.mobile-link.active');
-  if (!active) {
-    if (thumb) thumb.remove();
-    navDropletState = null;
-    return;
-  }
-  if (!thumb) {
-    thumb = document.createElement('span');
-    thumb.className = 'nav-droplet';
-    thumb.setAttribute('aria-hidden', 'true');
-    nav.prepend(thumb);
-  }
-  const navRect = nav.getBoundingClientRect();
-  const rect = active.getBoundingClientRect();
-  if (!navRect.width || !rect.width) return;
-  const x = rect.left - navRect.left;
-  const y = rect.top - navRect.top;
-  const prev = navDropletState;
-  thumb.style.width = `${rect.width}px`;
-  thumb.style.height = `${rect.height}px`;
-  thumb.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1, 1)`;
-  navDropletState = { x, y, w: rect.width, h: rect.height };
-  if (!prev || !animate || prefersReducedMotion() || Math.abs(prev.x - x) < 1) return;
-  const dx = x - prev.x;
-  const stretch = Math.min(0.34, (Math.abs(dx) / Math.max(1, rect.width)) * 0.22);
-  const squash = 1 / Math.sqrt(1 + stretch);
-  thumb.animate(
-    [
-      { transform: `translate3d(${prev.x}px, ${prev.y}px, 0) scale(0.94, 1.12)` },
-      {
-        transform: `translate3d(${x}px, ${y}px, 0) scale(${(1 + stretch).toFixed(3)}, ${squash.toFixed(3)})`,
-        offset: 0.58,
-      },
-      {
-        transform: `translate3d(${x}px, ${y}px, 0) scale(${(1 - stretch * 0.25).toFixed(3)}, ${(
-          1 +
-          stretch * 0.12
-        ).toFixed(3)})`,
-        offset: 0.82,
-      },
-      { transform: `translate3d(${x}px, ${y}px, 0) scale(1, 1)` },
-    ],
-    { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-  );
 }
 
 function renderApp() {

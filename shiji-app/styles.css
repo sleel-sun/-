@@ -2871,11 +2871,6 @@ textarea:focus-visible {
   font-size: 14.5px;
 }
 
-/* ---------- Mobile nav ---------- */
-.mobile-nav {
-  display: none;
-}
-
 /* ---------- Dialogs ---------- */
 dialog.modal {
   width: min(calc(100vw - 28px), 560px);
@@ -3766,46 +3761,6 @@ dialog.modal[open] {
     padding: 18px 18px calc(96px + env(safe-area-inset-bottom, 0px));
   }
 
-  .mobile-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 2px;
-    padding: 7px 10px;
-    padding-bottom: calc(7px + env(safe-area-inset-bottom, 0px));
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    backdrop-filter: blur(16px);
-    border-top: 1px solid var(--line);
-  }
-
-  .mobile-link {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-height: 52px;
-    padding: 4px 2px;
-    width: 100%;
-    border: 0;
-    background: transparent;
-    appearance: none;
-    border-radius: 12px;
-    color: var(--muted);
-    font-size: 10.5px;
-    font-weight: 500;
-    line-height: 1.2;
-  }
-
-  .mobile-link.active {
-    color: var(--primary);
-    background: var(--primary-soft);
-  }
-
   .ledger-summary {
     padding: 0;
   }
@@ -4693,49 +4648,6 @@ dialog.modal[open] {
     padding: 16px 14px 108px;
   }
 
-  html[data-shell="phone"] .mobile-link {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-height: 52px;
-    padding: 4px 2px;
-    width: 100%;
-    border: 0;
-    background: transparent;
-    appearance: none;
-    border-radius: 12px;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 500;
-    line-height: 1.2;
-  }
-
-  html[data-shell="phone"] .mobile-link.active {
-    color: var(--primary);
-    background: var(--primary-soft);
-  }
-
-  html[data-shell="phone"] .mobile-nav {
-    display: grid;
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    z-index: 45;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 2px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    border: 1px solid var(--glass-rim);
-    border-radius: 24px;
-    background: var(--glass-bg-strong);
-    box-shadow: var(--glass-highlight), var(--glass-caustic);
-    backdrop-filter: blur(26px) saturate(170%);
-    -webkit-backdrop-filter: blur(26px) saturate(170%);
-  }
-
   html[data-shell="phone"] .hero-grid,
   html[data-shell="phone"] .overview-grid,
   html[data-shell="phone"] .calendar-layout,
@@ -5188,7 +5100,6 @@ dialog.modal::backdrop { backdrop-filter: none; }
 @media (min-width: 700px) {
   html[data-shell="phone"] .app-shell { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
   html[data-shell="phone"] .topbar { background: var(--card); }
-  html[data-shell="phone"] .mobile-nav { border-radius: var(--radius-lg); background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--shadow-float); }
 }
 
 /* 窄屏：数字两列，其余单列 */
@@ -7011,31 +6922,6 @@ dialog.modal::backdrop {
 .modal-card > * { animation: modal-text-in 130ms 95ms both; }
 .quick-add-card { border-radius: var(--r-outer); }
 
-/* 手机底栏：玻璃液珠滑块，随选中项拉伸再回弹 */
-.mobile-nav { position: relative; }
-.nav-droplet {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 0;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--primary) 13%, transparent);
-  box-shadow:
-    inset 0 1.2px 0 rgba(255, 255, 255, 0.6),
-    0 8px 18px -10px rgba(29, 86, 72, 0.55);
-  pointer-events: none;
-  will-change: transform;
-}
-.mobile-link { position: relative; z-index: 1; }
-.mobile-link.active, html[data-shell="phone"] .mobile-link.active { background: transparent; }
-html[data-shell="phone"] .mobile-nav {
-  border: 1px solid var(--glass-rim);
-  border-radius: 24px;
-  background: var(--glass-bg-strong);
-  box-shadow: var(--glass-highlight), var(--glass-caustic);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
 html[data-shell="phone"] .app-shell {
   background: color-mix(in srgb, var(--bg) 70%, transparent);
   backdrop-filter: blur(26px) saturate(160%);
@@ -8111,5 +7997,97 @@ html[data-shell="phone"] .agenda-meta .reminder-chip {
   .gantt-project-btn,
   .gantt-task-btn {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   Mobile bottom navigation —— 底栏样式唯一来源
+   两个互不叠加的呈现上下文：
+   · 真机窄屏（≤960px）：position: fixed 贴视口底部，避开安全区；
+   · 桌面手机壳预览（html[data-shell="phone"]，≥700px）：position: absolute 悬浮在壳内底部。
+   本段固定在文件末尾，避免再有中途规则因源码顺序/优先级覆盖定位。
+   结构渲染与液珠滑块见 src/nav.js。
+   ========================================================================== */
+.mobile-nav {
+  display: none;
+}
+
+.mobile-link {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  appearance: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.mobile-link.active {
+  color: var(--primary);
+  background: transparent;
+}
+
+/* 选中项液珠：随切换拉伸再回弹（动画由 src/nav.js 驱动） */
+.nav-droplet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  box-shadow:
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.6),
+    0 8px 18px -10px rgba(29, 86, 72, 0.55);
+  pointer-events: none;
+  will-change: transform;
+}
+
+@media (max-width: 960px) {
+  .mobile-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+}
+
+@media (min-width: 700px) {
+  html[data-shell="phone"] .mobile-nav {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--glass-rim);
+    border-radius: 24px;
+    background: var(--glass-bg-strong);
+    box-shadow: var(--glass-highlight), var(--glass-caustic);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
 }

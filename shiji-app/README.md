@@ -160,6 +160,8 @@ shiji-app/
 ├─ src/
 │  ├─ app.js               状态、渲染、事件与弹窗
 │  ├─ model.js             纯数据逻辑与校验
+│  ├─ nav.js               手机底栏标签渲染与液珠滑块
+│  ├─ gantt-export.js      项目甘特图 PNG 导出
 │  ├─ markdown.js          笔记正文的 Markdown 渲染（先转义、白名单语法）
 │  ├─ weather.js           天气接口、归一化与缓存（Open-Meteo）
 │  ├─ ai.js                AI 配置、兼容 OpenAI 的流式调用、提示词与对话记录
@@ -177,6 +179,8 @@ shiji-app/
 ├─ tests/attachments.test.mjs 附件模块单测
 ├─ tests/speech.test.mjs    语音模块单测
 ├─ tests/sync.test.mjs      同步合并与同步服务器单测
+├─ tests/gantt-export.test.mjs 甘特图导出布局与排版单测
+├─ tests/nav.test.mjs      底栏标签渲染与样式唯一来源回归单测
 ├─ mac/                    Electron macOS 外壳、菜单栏插件与打包脚本
 ├─ mobile/                 Capacitor 手机壳（www/ 与原生工程配置）
 ├─ release/mac/            macOS arm64 / x64 安装 zip

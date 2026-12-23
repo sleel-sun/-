@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shiji-shell-v12';
+const CACHE_NAME = 'shiji-shell-v14';
 const SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   './apple-touch-icon.png',
   './src/app.js',
   './src/model.js',
+  './src/nav.js',
   './src/gantt-export.js',
   './src/icons.js',
   './src/weather.js',
