@@ -14,6 +14,9 @@ struct TransactionEditorView: View {
     @State private var category = "餐饮"
     @State private var projectId = ""
     @State private var date = DateUtils.todayStr()
+    private var dateBinding: Binding<Date> {
+        Binding(get: { DateUtils.pickerDate(date) }, set: { date = DateUtils.dateStr(from: $0) })
+    }
     @State private var note = ""
     @State private var errorText = ""
     @State private var loaded = false
@@ -196,7 +199,7 @@ struct TransactionEditorView: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(Theme.inkSoft)
                 Spacer(minLength: 6)
-                DatePicker("日期", selection: $date, displayedComponents: .date)
+                DatePicker("日期", selection: dateBinding, displayedComponents: .date)
                     .labelsHidden()
                     .environment(\.locale, Locale(identifier: "zh_CN"))
             }

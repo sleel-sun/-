@@ -588,8 +588,8 @@ enum Normalizer {
               p.latitude >= -90, p.latitude <= 90,
               p.longitude >= -180, p.longitude <= 180
         else { return nil }
-        let name = raw.name.trimmed.truncated(40)
-        let id = raw.id.trimmed.isEmpty ? "custom" : raw.id.trimmed.truncated(80)
+        let name = p.name.trimmed.truncated(40)
+        let id = p.id.trimmed.isEmpty ? "custom" : p.id.trimmed.truncated(80)
         return Place(id: id, name: name.isEmpty ? "当前位置" : name, latitude: p.latitude, longitude: p.longitude)
     }
 

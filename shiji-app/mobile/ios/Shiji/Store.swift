@@ -162,7 +162,8 @@ final class Store: ObservableObject {
         let now = DateUtils.nowMs()
         next = Normalizer.normalizeState(next, now: now)
         SyncEngine.ensureSyncState(&next, now: now)
-        let newSnapshot = SyncEngine.stampStateChanges(&next, previous: snapshot, now: now)
+        SyncEngine.stampStateChanges(&next, previous: snapshot, now: now)
+        let newSnapshot = SyncEngine.captureSnapshot(next)
         state = next
         snapshot = newSnapshot
         scheduleSave()
@@ -732,6 +733,8 @@ final class Store: ObservableObject {
     }
 
     // MARK: - 查询辅助
+
+    func project(_ id: String?) -> Project? { project(for: id) }
 
     func project(for id: String?) -> Project? {
         guard let id = id, !id.isEmpty else { return nil }
