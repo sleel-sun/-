@@ -107,6 +107,15 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
+      - name: Verify no SwiftUI runtime dependency
+        run: |
+          set -o pipefail
+          APP_BIN=ios/build/Build/Products/Release-iphoneos/App.app/App
+          otool -L "$APP_BIN"
+          if otool -L "$APP_BIN" | grep -Eq "SwiftUICore|SwiftUI\.framework"; then
+            echo "error: app binary still links SwiftUI/SwiftUICore (crashes at launch on iOS 16/17)" >&2
+            exit 1
+          fi
       - name: Package unsigned IPA
         run: |
           rm -rf /tmp/shiji-ipa

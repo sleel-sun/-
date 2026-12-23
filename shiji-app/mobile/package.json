@@ -1,6 +1,6 @@
 {
   "name": "shiji-mobile",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "description": "时迹 Capacitor 移动端外壳：复用 shiji-app 静态 Web 应用，构建 iOS / Android 原生安装包。",
   "type": "module",
@@ -9,12 +9,13 @@
   },
   "scripts": {
     "prepare:www": "node scripts/prepare-www.mjs",
-    "add:ios": "npm run prepare:www && npx cap add ios",
+    "add:ios": "npm run prepare:www && npx cap add ios && npm run patch:ios",
+    "patch:ios": "node scripts/patch-ios-entry.mjs",
     "add:android": "npm run prepare:www && npx cap add android",
-    "sync": "npm run prepare:www && npx cap sync",
+    "sync": "npm run prepare:www && npx cap sync && npm run patch:ios",
     "open:ios": "npx cap open ios",
     "open:android": "npx cap open android",
-    "build:ios": "npm run prepare:www && npx cap sync ios && npx cap open ios",
+    "build:ios": "npm run prepare:www && npx cap sync ios && npm run patch:ios && npx cap open ios",
     "build:android": "npm run prepare:www && npx cap sync android && npx cap open android"
   },
   "dependencies": {

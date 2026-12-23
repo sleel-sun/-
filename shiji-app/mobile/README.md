@@ -41,8 +41,8 @@ npm run sync            # prepare:www + npx cap sync（同步到已添加的 ios
 ```bash
 cd shiji-app/mobile
 npm install
-npm run add:ios          # = npm run prepare:www && npx cap add ios
-npm run build:ios        # = prepare:www + npx cap sync ios + npx cap open ios
+npm run add:ios          # = prepare:www + npx cap add ios + patch:ios
+npm run build:ios        # = prepare:www + cap sync ios + patch:ios + cap open ios
 ```
 
 `build:ios` 最后一步会在 Xcode 打开工程，之后在 Xcode 里完成真正的编译：
@@ -55,9 +55,12 @@ npm run build:ios        # = prepare:www + npx cap sync ios + npx cap open ios
 
 ```bash
 npx cap add ios
+npm run patch:ios
 npx cap sync ios
 npx cap open ios
 ```
+
+`patch:ios`（`scripts/patch-ios-entry.mjs`）把 Capacitor 9 的 SwiftUI 入口换成 UIKit + UIScene 入口：`AppDelegate.swift` 成为 `@main`，`SceneDelegate.swift` 用 `CAPBridgeViewController` 建窗口，`App.swift` / `CapacitorView.swift` 留作空文件。原因是 SwiftUI 入口在当前 iOS SDK 下会硬链接 `SwiftUICore.framework`，而它只在 iOS 18+ 存在——真机 iOS 16 / 17 会在启动瞬间被 dyld 打死（`Library not loaded: SwiftUICore`）。CI 里另有 `otool -L` 检查确认最终二进制不再引用 SwiftUI / SwiftUICore。`add:ios`、`sync`、`build:ios` 都会自动重跑补丁。
 
 ## Android（需要 Android Studio + JDK）
 
