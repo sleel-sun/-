@@ -116,6 +116,17 @@ for (const arch of ARCHES) {
     check('zip 保留符号链接（Electron Framework）', links >= 10, `${links} 条符号链接`);
   }
 
+  // 签名：macOS 上产物在改写过 Info.plist / app.asar 之后重新做了 ad-hoc 签名。
+  if (process.platform === 'darwin') {
+    const sigRun = spawnSync('codesign', ['-dv', '--verbose=4', appDir], { encoding: 'utf8' });
+    const sigOut = `${sigRun.stdout || ''}\n${sigRun.stderr || ''}`;
+    const sigLine = (sigOut.match(/Signature=.*/) || [''])[0].trim();
+    check('ad-hoc 签名 Signature=adhoc', /Signature=adhoc/.test(sigOut), sigLine);
+    const verRun = spawnSync('codesign', ['--verify', '--deep', '--strict', appDir], { encoding: 'utf8' });
+    const verOut = `${verRun.stdout || ''}\n${verRun.stderr || ''}`.trim().split('\n').pop();
+    check('codesign 校验通过', verRun.status === 0, verOut || 'valid');
+  }
+
   // 在 macOS 上（CI 的 macos runner）DMG 是必需产物；Linux 交叉打包跳过。
   if (process.platform === 'darwin' || existsSync(dmgPath)) {
     check('dmg 存在', existsSync(dmgPath), existsSync(dmgPath) ? `${(await stat(dmgPath)).size} 字节` : '');

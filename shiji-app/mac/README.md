@@ -13,8 +13,9 @@
 | `../release/mac/arm64/Shiji.app` | 未压缩 bundle（arm64） |
 | `../release/mac/x64/Shiji.app` | 未压缩 bundle（x64） |
 
-- Electron 45.8.2，未签名（unsigned / ad-hoc），bundle id `com.shiji.app`，版本 1.0.0。
-- zip 根目录就是 `Shiji.app`，拖进「应用程序」即可；dmg 内含 `Shiji.app` 与 `Applications` 快捷方式，打开后拖入即可（UDZO 压缩、卷名「时迹」，未签名，首次打开需右键「打开」或 `xattr -dr com.apple.quarantine /Applications/Shiji.app`）。
+- Electron 45.8.2，ad-hoc 签名（identity `-`），bundle id `com.shiji.app`，版本 1.1.1。
+- zip 根目录就是 `Shiji.app`，拖进「应用程序」即可；dmg 内含 `Shiji.app` 与 `Applications` 快捷方式，打开后拖入即可（UDZO 压缩、卷名「时迹」）。
+- 首次打开：Finder 右键 `Shiji.app` → 打开 → 再点「打开」，或终端执行 `xattr -dr com.apple.quarantine "/Applications/Shiji.app"`。
 
 ## 架构
 
@@ -95,19 +96,16 @@ npm run verify               # 校验 renderer 一致性、asar 内容、Info.pl
 - `asarIntegrityDigest: false`（仅 macOS 宿主打包时生效），因为打包后改了 Info.plist，避免 asar 完整性摘要不一致。
 - 产物中 `app.asar` 只含 `main.cjs`、`preload.cjs`、`package.json`、`renderer/`、`assets/`，不含 `node_modules`（仅 `plist` 是生产依赖，运行时不需要，被有意裁剪）。
 
-## 签名与公证（尚未签名）
+## 签名与公证（ad-hoc 签名，无 Developer ID）
 
-产物是 ad-hoc 签名，没有 Apple Developer ID。从浏览器下载解压后 Gatekeeper 会提示「已损坏」或「无法验证开发者」，属预期。
-
-首次打开：
-
-1. Finder 里右键 `Shiji.app` → 打开 → 再点「打开」；或
-2. 终端移除隔离属性：
+产物在 macOS 上打包时、改写过 `Info.plist` 与 `app.asar` 之后会用 `codesign --force --deep --sign -` 重新做一次 ad-hoc 签名（`verify.mjs` 会校验 `Signature=adhoc` 且 `codesign --verify --deep --strict` 通过）。没有 Apple Developer ID，也未公证；从浏览器下载后 Gatekeeper 会提示「无法验证开发者」，走右键「打开」或终端移除隔离属性即可：
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Shiji.app"
 open "/Applications/Shiji.app"
 ```
+
+> 之前 v1.1.0 的产物没有这步重签名，下载后会被 Gatekeeper 判成「已损坏，请移到废纸篓」；v1.1.1 起已修复。遇到旧包同样可以用上面那条 `xattr` 命令打开。
 
 正式分发需要 Developer ID（在 Mac 上执行）：
 

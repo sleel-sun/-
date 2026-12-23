@@ -174,6 +174,16 @@ async function packageArch(arch) {
   const finalApp = path.join(archDir, `${EXECUTABLE_NAME}.app`);
   await rename(builtApp, finalApp);
 
+  // 打包后改写过 Info.plist 与 app.asar，Electron 原有的签名随之失效；
+  // 不重新签名的话，带 quarantine 下载时 Gatekeeper 会直接判「已损坏，请移到废纸篓」。
+  // 没有 Developer ID，只能做 ad-hoc 签名（identity '-'），随后再做 ad-hoc 签发证书校验。
+  if (process.platform === 'darwin') {
+    execFileSync('xattr', ['-cr', finalApp], { stdio: 'inherit' });
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', finalApp], { stdio: 'inherit' });
+    execFileSync('codesign', ['--verify', '--deep', '--strict', finalApp], { stdio: 'inherit' });
+    console.log(`[package] ${arch}: ad-hoc 签名完成并校验通过`);
+  }
+
   const zipName = `Shiji-macOS-${arch}.zip`;
   const zipPath = path.join(releaseDir, zipName);
   await rm(zipPath, { force: true });

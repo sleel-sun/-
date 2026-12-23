@@ -308,7 +308,7 @@ jobs:
           - `Shiji-macOS-x64.dmg` — macOS Intel 磁盘映像
 
           ### 说明
-          - Android APK 为 debug 签名；iOS IPA 未签名（可能无法直接在官方签名设备上安装）；macOS DMG 内为 `Shiji.app`，未签名，首次打开请右键「打开」或在终端执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。
+          - Android APK 为 debug 签名；iOS IPA 未签名（可能无法直接在官方签名设备上安装）；macOS DMG 内为 ad-hoc 签名的 `Shiji.app`（无 Developer ID、未公证），首次打开请右键「打开」，若提示「无法验证开发者」或「已损坏」请在终端执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。
           - 不登录时数据只保存在本机；账号同步需自行运行同步服务器，用法见 README「启用账号与多端同步」。
           NOTES
           if gh release view "$tag" >/dev/null 2>&1; then

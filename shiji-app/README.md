@@ -191,5 +191,5 @@ shiji-app/
 - 语音输入依赖浏览器的 Web Speech API：Chrome / Edge 可用，Firefox 与部分移动浏览器不支持；识别准确度与网络由浏览器 / 系统决定。
 - 金额按人民币格式显示，记账币种固定为 CNY。
 - 天气依赖 Open-Meteo 公共接口，需要联网；离线时只显示缓存（30 分钟内有效，过期后仍保留旧数据并标注失败状态）。「我的位置」在浏览器端需要 https 或 localhost 且用户授权，桌面外壳已在主进程放行本应用定位权限；macOS 上首次定位可能触发系统位置服务授权。
-- macOS 产物为 ad-hoc 签名、未公证；未在真实 Mac 上启动验证，首次上机如遇问题查看 Console.app 的 `[shiji]` 日志。Linux 上的 Electron 冒烟测试与打包校验已通过。
+- macOS 产物为 ad-hoc 签名（打包改完 `Info.plist` / `app.asar` 后用 `codesign --force --deep --sign -` 重签）、未公证；首次打开若提示「无法验证开发者」或「已损坏」，右键「打开」或执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。未在真实 Mac 上启动验证，首次上机如遇问题查看 Console.app 的 `[shiji]` 日志。
 - Android / iOS 未生成 APK / IPA，因为当前机器没有对应 SDK 与签名环境；手机端现阶段使用 PWA 安装。
