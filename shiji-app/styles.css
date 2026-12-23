@@ -4507,14 +4507,16 @@ dialog.modal[open] {
   }
 }
 
-/* 1 秒棱镜开屏 */
+/* 开屏：产品 logo 方印 + 折光落定（与 header 的 brandMark 同一几何） */
 #splash {
   position: fixed;
   inset: 0;
   z-index: 1200;
   display: grid;
   place-items: center;
-  background: var(--ambient);
+  background:
+    radial-gradient(60% 60% at 50% 36%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 70%),
+    transparent;
   transition: opacity 340ms ease, visibility 340ms ease;
 }
 
@@ -4533,15 +4535,24 @@ dialog.modal[open] {
 
 .splash-prism {
   position: relative;
+  display: grid;
+  place-items: center;
   width: 78px;
   height: 78px;
-  border-radius: 24px;
+  border-radius: 27px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85), 0 24px 54px -22px rgba(16, 185, 129, 0.6);
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(
+    154deg,
+    color-mix(in srgb, var(--primary) 80%, #ffffff) 0%,
+    var(--primary) 52%,
+    color-mix(in srgb, var(--primary) 76%, #000000) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 24px 48px -20px color-mix(in srgb, var(--primary) 55%, transparent),
+    0 8px 18px -10px rgba(194, 64, 42, 0.14);
   animation: prism-launch 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -4549,30 +4560,27 @@ dialog.modal[open] {
   content: "";
   position: absolute;
   inset: -30%;
-  background: conic-gradient(from 180deg, transparent, rgba(116, 185, 255, 0.82), rgba(255, 190, 140, 0.82), rgba(78, 195, 166, 0.82), transparent 78%);
+  background: conic-gradient(from 180deg, transparent, rgba(255, 255, 255, 0.34), rgba(255, 226, 188, 0.26), rgba(176, 232, 214, 0.3), transparent 78%);
   animation: prism-turn 900ms linear both;
   filter: blur(0.4px);
+  mix-blend-mode: soft-light;
 }
 
 .splash-prism::after {
   content: "";
   position: absolute;
-  inset: 9px;
-  border-radius: 16px;
-  background: var(--glass-bg-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at 10% 0%, rgba(255, 255, 255, 0.26), transparent 56%);
 }
 
 .splash-mark {
-  position: absolute;
-  inset: 0;
+  position: relative;
   z-index: 2;
-  display: grid;
-  place-items: center;
-  color: var(--primary);
-  font-size: 27px;
-  font-weight: 500;
-  letter-spacing: 0;
+  display: block;
+  width: 49px;
+  height: 49px;
+  color: var(--primary-ink);
 }
 
 .splash-word {
@@ -5175,24 +5183,6 @@ dialog.modal::backdrop { backdrop-filter: none; }
 .done-stamp::before { display: none; }
 .check-btn.just-done, .check-btn.droplet-pop { animation: none; }
 .fx-layer { display: none !important; }
-
-/* 开屏：一枚方印，不做棱镜 */
-#splash { background: var(--bg); }
-.splash-inner { gap: 12px; }
-.splash-prism {
-  width: 56px;
-  height: 56px;
-  border-radius: 4px;
-  border: 0;
-  background: var(--accent);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, #fbf3ec 26%, transparent);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  animation: none;
-}
-.splash-prism::before, .splash-prism::after { display: none; }
-.splash-mark { color: #fbf3ec; font-size: 28px; font-weight: 500; }
-.splash-word { color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0.08em; animation: none; }
 
 /* 手机壳预览：不透明纸面，壳只是壳 */
 @media (min-width: 700px) {
@@ -7021,36 +7011,6 @@ dialog.modal::backdrop {
 .modal-card > * { animation: modal-text-in 130ms 95ms both; }
 .quick-add-card { border-radius: var(--r-outer); }
 
-/* 开屏棱镜：1 秒内的折光与落定 */
-#splash {
-  background:
-    radial-gradient(60% 60% at 50% 36%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 70%),
-    transparent;
-}
-.splash-inner { gap: 16px; }
-.splash-prism {
-  width: 78px;
-  height: 78px;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  background: var(--glass-bg);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
-    0 24px 54px -22px rgba(16, 185, 129, 0.6);
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  animation: prism-launch 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.splash-prism::before, .splash-prism::after { display: block; }
-.splash-mark { color: var(--primary); font-size: 27px; font-weight: 500; }
-.splash-word {
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: 0;
-  animation: splash-word 420ms 240ms both;
-}
-
 /* 手机底栏：玻璃液珠滑块，随选中项拉伸再回弹 */
 .mobile-nav { position: relative; }
 .nav-droplet {
@@ -7116,4 +7076,1040 @@ html[data-shell="phone"] .agenda-meta .reminder-chip {
 
 #syncAccountPanel .status-message {
   margin: 0;
+}
+
+/* ============================================================
+   Project view switch · task scheduling · Gantt timeline
+   ============================================================ */
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.view-switch button svg {
+  flex: none;
+}
+
+.task-editor-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-auto-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.task-editor-hint {
+  margin: -3px 0 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.task-row {
+  align-items: flex-start;
+}
+
+.task-row > .task-check {
+  margin-top: 6px;
+}
+
+.task-row > .icon-btn {
+  margin-top: 3px;
+}
+
+.task-main .task-dates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.task-date-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 128px;
+  min-width: 0;
+}
+
+.task-date-label {
+  display: none;
+}
+
+.task-main .task-date-input,
+.task-date-field .task-date-input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  height: 38px;
+  padding: 0 8px 0 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+
+.task-date-sep {
+  flex: none;
+  color: var(--muted-2);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.task-main .task-date-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.gantt-panel {
+  --gantt-label-w: 276px;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--r-outer, 26px);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-highlight), var(--glass-caustic);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.gantt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gantt-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.gantt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.gantt-legend-swatch {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.gantt-legend-swatch.project {
+  height: 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.gantt-legend-swatch.task.done {
+  background: color-mix(in srgb, var(--primary) 26%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 46%, transparent);
+}
+
+.gantt-legend-line {
+  display: inline-block;
+  flex: none;
+  width: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.gantt-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.gantt-auto-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gantt-auto-btn span {
+  white-space: nowrap;
+}
+
+.gantt-all-scheduled {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.gantt-all-scheduled svg {
+  color: var(--green);
+}
+
+.gantt-zoom button {
+  min-width: 40px;
+  padding: 0 12px;
+}
+
+.gantt-scroll {
+  position: relative;
+  overflow: auto;
+  max-height: min(68vh, 660px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 24%, transparent) transparent;
+  -webkit-overflow-scrolling: touch;
+  outline: none;
+}
+
+.gantt-scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.gantt-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.gantt-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gantt-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  background-clip: content-box;
+}
+
+.gantt-chart {
+  width: max-content;
+  min-width: 100%;
+}
+
+.gantt-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border-bottom: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+.gantt-corner {
+  position: sticky;
+  left: 0;
+  z-index: 9;
+  flex: 0 0 var(--gantt-label-w);
+  width: var(--gantt-label-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 14px 9px 18px;
+  border-right: 1px solid var(--line);
+  background: var(--card);
+}
+
+.gantt-corner-title {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.gantt-corner-sub {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-timeline {
+  position: relative;
+  flex: 0 0 var(--gantt-w);
+  width: var(--gantt-w);
+}
+
+.gantt-months {
+  display: flex;
+  width: var(--gantt-w);
+  height: 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gantt-month {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  border-left: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.gantt-month-label {
+  position: sticky;
+  left: calc(var(--gantt-label-w) + 10px);
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.gantt-month:first-child {
+  border-left: 0;
+}
+
+.gantt-days {
+  display: flex;
+  width: var(--gantt-w);
+  height: 42px;
+}
+
+.gantt-day {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.gantt-day:first-child {
+  border-left: 0;
+}
+
+.gantt-dow {
+  color: var(--muted-2);
+  font-size: 9.5px;
+  line-height: 1;
+}
+
+.gantt-dom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-day.is-weekend .gantt-dow,
+.gantt-day.is-weekend .gantt-dom {
+  color: var(--muted-2);
+}
+
+.gantt-day.is-today .gantt-dow {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.gantt-day.is-today .gantt-dom {
+  background: var(--accent);
+  color: #fff9f5;
+  font-weight: 600;
+  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+:root[data-theme="dark"] .gantt-day.is-today .gantt-dom {
+  color: #1b1210;
+}
+
+.gantt-weeks {
+  display: flex;
+  width: var(--gantt-w);
+  height: 42px;
+}
+
+.gantt-week {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-week-label {
+  position: sticky;
+  left: calc(var(--gantt-label-w) + 8px);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.gantt-week:first-child {
+  border-left: 0;
+}
+
+.gantt-body {
+  position: relative;
+  min-height: 120px;
+}
+
+.gantt-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--gantt-label-w);
+  width: var(--gantt-w);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gantt-weekend {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+
+.gantt-gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--line) 65%, transparent);
+}
+
+.gantt-gridline.is-month {
+  background: color-mix(in srgb, var(--line-strong) 76%, transparent);
+}
+
+.gantt-today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.82;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.gantt-row {
+  --gantt-bar: var(--project-color, var(--primary));
+  --gantt-bar-soft: color-mix(in srgb, var(--project-color, var(--primary)) 14%, var(--surface));
+  --gantt-bar-line: color-mix(in srgb, var(--project-color, var(--primary)) 36%, transparent);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 42px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+:root[data-theme="dark"] .gantt-row {
+  --gantt-bar: color-mix(in srgb, var(--project-color, var(--primary)) 58%, #efe9de);
+  --gantt-bar-soft: color-mix(in srgb, var(--project-color, var(--primary)) 26%, var(--surface));
+  --gantt-bar-line: color-mix(in srgb, var(--project-color, var(--primary)) 54%, transparent);
+}
+
+.gantt-row-project {
+  min-height: 64px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--project-color) 8%, transparent) 0%,
+    transparent 58%
+  );
+}
+
+.gantt-overlay + .gantt-row-project {
+  border-top: 0;
+}
+
+.gantt-label {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  flex: 0 0 var(--gantt-label-w);
+  width: var(--gantt-label-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 14px 7px 18px;
+  border-right: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: 10px 0 16px -16px rgba(31, 27, 22, 0.42);
+}
+
+.gantt-label-project {
+  padding-left: 16px;
+}
+
+.gantt-project-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  margin: -2px -6px -2px -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.gantt-project-btn:hover {
+  background: var(--glass-inner-bg);
+}
+
+.gantt-project-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+.gantt-project-head .gantt-project-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+}
+
+.gantt-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  transition: background-color 160ms ease, color 160ms ease, transform 150ms ease;
+}
+
+.gantt-export-btn:hover {
+  background: var(--glass-inner-bg);
+  color: var(--primary);
+}
+
+.gantt-export-btn:active {
+  transform: scale(0.94);
+}
+
+.gantt-export-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.gantt-project-btn:focus-visible,
+.gantt-task-btn:focus-visible,
+.gantt-task-bar:focus-visible,
+.gantt-project-bar:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.gantt-project-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gantt-bar);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--project-color) 16%, transparent);
+}
+
+.gantt-project-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gantt-project-sub {
+  padding-left: 17px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-unscheduled {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.gantt-row-task .gantt-label {
+  padding: 6px 12px 6px 30px;
+}
+
+.gantt-row-task .gantt-label::before {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--project-color) 32%, transparent);
+}
+
+.gantt-row-task .gantt-label::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 50%;
+  width: 8px;
+  height: 1px;
+  background: color-mix(in srgb, var(--project-color) 32%, transparent);
+}
+
+.gantt-task-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  margin: -1px -4px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.gantt-task-btn:hover {
+  background: var(--glass-inner-bg);
+  color: var(--ink);
+}
+
+.gantt-task-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid color-mix(in srgb, var(--project-color) 44%, var(--line-strong));
+  border-radius: 50%;
+  color: #fff;
+}
+
+.gantt-task-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gantt-task-btn.is-done {
+  color: var(--muted);
+}
+
+.gantt-task-btn.is-done .gantt-task-title {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.gantt-task-btn.is-done .gantt-task-check {
+  border-color: transparent;
+  background: var(--gantt-bar);
+}
+
+:root[data-theme="dark"] .gantt-task-check {
+  color: #1b1210;
+}
+
+.gantt-task-meta {
+  padding-left: 19px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-task-meta.is-overdue {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.gantt-track {
+  position: relative;
+  flex: 0 0 var(--gantt-w);
+  width: var(--gantt-w);
+  min-width: 0;
+}
+
+.gantt-project-bar {
+  position: absolute;
+  top: 50%;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--gantt-bar-line);
+  border-radius: 9px;
+  background: var(--gantt-bar-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 6px 14px -10px color-mix(in srgb, var(--project-color) 52%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.gantt-project-bar:hover {
+  border-color: var(--gantt-bar);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 10px 20px -10px color-mix(in srgb, var(--project-color) 58%, transparent);
+}
+
+.gantt-project-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--gantt-bar) 86%, #fff) 0%,
+    var(--gantt-bar) 100%
+  );
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gantt-task-bar {
+  position: absolute;
+  top: 50%;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--gantt-bar) 82%, #fff) 0%,
+    var(--gantt-bar) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 3px 8px -4px color-mix(in srgb, var(--project-color) 52%, transparent);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.gantt-task-bar:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    0 6px 12px -4px color-mix(in srgb, var(--project-color) 58%, transparent);
+}
+
+.gantt-task-bar.is-done {
+  background: color-mix(in srgb, var(--gantt-bar) 26%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gantt-bar) 44%, transparent);
+}
+
+.gantt-task-done {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.gantt-task-bar.is-overdue::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-sizing: content-box;
+}
+
+.gantt-row-hint {
+  min-height: 38px;
+}
+
+.gantt-row-hint .gantt-label {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.gantt-hint-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gantt-hint-text {
+  position: sticky;
+  left: calc(var(--gantt-label-w) + 16px);
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  margin-left: 10px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.gantt-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px 18px 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.gantt-foot > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gantt-foot svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+.gantt-foot-tip {
+  color: var(--muted-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1120px) {
+  .gantt-panel {
+    --gantt-label-w: 236px;
+  }
+}
+
+@media (max-width: 760px) {
+  .gantt-panel {
+    --gantt-label-w: 190px;
+  }
+
+  .gantt-toolbar {
+    padding: 12px 14px 10px;
+  }
+
+  .gantt-scroll {
+    max-height: min(64vh, 520px);
+  }
+
+  .gantt-foot {
+    padding: 10px 14px 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .gantt-panel {
+    --gantt-label-w: 164px;
+  }
+
+  .gantt-legend {
+    display: none;
+  }
+
+  .gantt-controls {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .gantt-corner {
+    padding: 10px 10px 8px 13px;
+  }
+
+  .gantt-label-project {
+    padding-left: 12px;
+  }
+
+  .gantt-row-project {
+    min-height: 58px;
+  }
+
+  .gantt-project-btn {
+    font-size: 13px;
+  }
+
+  .gantt-project-head {
+    gap: 1px;
+  }
+
+  .gantt-export-btn {
+    width: 26px;
+    height: 26px;
+    margin-right: -5px;
+  }
+
+  .gantt-project-sub {
+    padding-left: 16px;
+    font-size: 10px;
+  }
+
+  .gantt-row-task .gantt-label {
+    padding: 6px 8px 6px 20px;
+  }
+
+  .gantt-row-task .gantt-label::before {
+    left: 10px;
+  }
+
+  .gantt-task-btn {
+    font-size: 12px;
+  }
+
+  .gantt-task-meta {
+    padding-left: 0;
+    font-size: 10px;
+  }
+
+
+  .gantt-foot > span:first-child {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .task-main .task-date-input {
+    min-height: 42px;
+    height: 42px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .task-main .task-dates {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .task-date-sep {
+    display: none;
+  }
+
+  .task-date-field {
+    flex: none;
+    width: 100%;
+  }
+
+  .task-date-label {
+    display: inline;
+    flex: none;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.2;
+  }
+}
+
+@media (pointer: coarse) {
+  .gantt-project-bar {
+    height: 30px;
+  }
+
+  .gantt-task-bar {
+    height: 20px;
+  }
+
+  .gantt-project-btn,
+  .gantt-task-btn {
+    min-height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gantt-project-fill,
+  .gantt-project-bar,
+  .gantt-task-bar,
+  .gantt-project-btn,
+  .gantt-task-btn {
+    transition: none;
+  }
 }

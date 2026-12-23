@@ -24,6 +24,7 @@ const EXCLUDED_TOP = new Set([
   'mobile',
   'release',
   'node_modules',
+  'scripts',
   'tests',
   'docs',
   '.git',

@@ -8,6 +8,7 @@
 
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,7 +18,12 @@ const rootDir = path.resolve(macDir, '..');
 const assetsDir = path.join(macDir, 'assets');
 
 function loadPlaywright() {
-  const candidates = [process.env.PLAYWRIGHT_MODULE, '/tmp/shiji-test/node_modules/playwright', 'playwright'];
+  const candidates = [
+    process.env.PLAYWRIGHT_MODULE,
+    '/tmp/shiji-test/node_modules/playwright',
+    '/vol1/@appshare/fn-deepseek-harness/项目管理/app/node_modules/playwright',
+    'playwright',
+  ];
   for (const candidate of candidates) {
     if (!candidate) continue;
     try {
@@ -27,6 +33,29 @@ function loadPlaywright() {
     }
   }
   throw new Error('找不到 playwright：请设置 PLAYWRIGHT_MODULE 或先在 /tmp/shiji-test 安装 playwright');
+}
+
+function findChromium() {
+  // Playwright 所需 Chromium revision 不在缓存时，退回缓存里任意已安装的 Chromium。
+  const home = process.env.HOME || '';
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(home, '.cache/ms-playwright')].filter(Boolean);
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    const dirs = readdirSync(root).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    for (const entry of dirs) {
+      const rels = entry.startsWith('chromium_headless_shell-')
+        ? ['chrome-headless-shell-linux64/chrome-headless-shell']
+        : entry.startsWith('chromium-')
+          ? ['chrome-linux64/chrome', 'chrome-linux/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium']
+          : [];
+      for (const rel of rels) {
+        const candidate = path.join(root, entry, rel);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  return undefined;
 }
 
 function iconHtml(svg, size) {
@@ -39,29 +68,26 @@ function iconHtml(svg, size) {
 }
 
 function trayTemplateHtml(size) {
+  // 与网页 brandMark 同一几何（圆 + 指针 + 四向刻度），单色模板图由系统着色。
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;background:transparent;width:${size}px;height:${size}px;overflow:hidden}
   </style></head><body>
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${size}" height="${size}">
-      <g fill="none" stroke="#000000" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="8" cy="8" r="5.9"/>
-        <path d="M8 4.7v3.5l2.3 1.45"/>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${size}" height="${size}">
+      <g fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="16" cy="16" r="9"/>
+        <path d="M16 10.5V16l3.7 2.3"/>
+        <path d="M16 3v2M16 27v2M3 16h2M27 16h2"/>
       </g>
     </svg>
   </body></html>`;
 }
 
-function trayColorHtml(size) {
+function trayColorHtml(svg, size) {
+  // 直接使用根目录 icon.svg（与网页 brandMark 同一几何），不再内联旧几何。
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;background:transparent;width:${size}px;height:${size}px;overflow:hidden}
-    svg{display:block}
-  </style></head><body>
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
-      <rect width="512" height="512" rx="118" fill="#146356"/>
-      <circle cx="256" cy="256" r="138" fill="none" stroke="#F7F3E8" stroke-width="30"/>
-      <path d="M256 164v92l56 36" fill="none" stroke="#F7F3E8" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </body></html>`;
+    img{display:block;width:${size}px;height:${size}px}
+  </style></head><body><img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" alt=""></body></html>`;
 }
 
 async function renderPng(browser, html, width, height, deviceScaleFactor) {
@@ -93,7 +119,8 @@ async function main() {
   const svg = await readFile(path.join(rootDir, 'icon.svg'), 'utf8');
   await mkdir(assetsDir, { recursive: true });
 
-  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const executablePath = findChromium();
+  const browser = await chromium.launch({ args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) });
   try {
     const iconPngs = new Map();
     for (const size of [16, 32, 64, 128, 256, 512, 1024]) {
@@ -118,7 +145,7 @@ async function main() {
 
     const tray1x = await renderPng(browser, trayTemplateHtml(16), 16, 16, 1);
     const tray2x = await renderPng(browser, trayTemplateHtml(16), 16, 16, 2);
-    const trayColor = await renderPng(browser, trayColorHtml(64), 64, 64, 1);
+    const trayColor = await renderPng(browser, trayColorHtml(svg, 64), 64, 64, 1);
 
     await writeFile(path.join(assetsDir, 'icon.icns'), icns);
     await writeFile(path.join(assetsDir, 'icon.png'), iconPngs.get(1024));

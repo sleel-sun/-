@@ -1,12 +1,15 @@
-const CACHE_NAME = 'shiji-shell-v9';
+const CACHE_NAME = 'shiji-shell-v12';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './icon.svg',
+  './icon-maskable.svg',
+  './apple-touch-icon.png',
   './src/app.js',
   './src/model.js',
+  './src/gantt-export.js',
   './src/icons.js',
   './src/weather.js',
   './src/markdown.js',

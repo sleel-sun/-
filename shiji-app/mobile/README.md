@@ -14,7 +14,7 @@ shiji-app/                     ← 唯一源码（index.html / styles.css / src/
        └─ ios/  android/            由 npx cap add 生成（已 .gitignore，未随仓库提交）
 ```
 
-- `prepare:www` 遍历 `shiji-app/` 根目录，复制所有静态资源（核心文件、`src/**`、`icon.svg`、`manifest.webmanifest`、`sw.js`，以及存在的 `fonts/` 和以后新增的任何资源），跳过 `mac/`、`mobile/`、`release/`、`node_modules/`、`tests/`、`docs/`、`README.md`、`package*.json`、`server.mjs`、锁文件与 `.git`。缺失的可选路径静默跳过；`index.html`、`styles.css`、`src/app.js` 任一缺失会以非零码退出。
+- `prepare:www` 遍历 `shiji-app/` 根目录，复制所有静态资源（核心文件、`src/**`、`icon.svg`、`icon-maskable.svg`、`apple-touch-icon.png`、`manifest.webmanifest`、`sw.js`，以及存在的 `fonts/` 和以后新增的任何资源），跳过 `mac/`、`mobile/`、`release/`、`node_modules/`、`scripts/`、`tests/`、`docs/`、`README.md`、`package*.json`、`server.mjs`、锁文件与 `.git`。缺失的可选路径静默跳过；`index.html`、`styles.css`、`src/app.js` 任一缺失会以非零码退出。
 - 每次执行先完整重建 `www/`，再复制；不会删除 `mobile/` 下的配置、脚本、`node_modules` 或已生成的原生工程。
 
 ## 环境
@@ -33,6 +33,8 @@ npm run sync            # prepare:www + npx cap sync（同步到已添加的 ios
 ```
 
 根目录新增静态资源无需改脚本，会被自动复制。不要直接改 `www/`，下次 `prepare:www` 会覆盖。
+
+图标与启动图与网页同源：`icon.svg`（圆角）和 `icon-maskable.svg` 是母版，根目录 `npm run brand:assets` 会重新生成 PWA 图标、iOS AppIcon / Splash（亮/暗各三张 2732²）与 Android 各密度 mipmap，输出到受跟踪的 `mobile/brand/`（因为 `ios/`、`android/` 是 `cap add` 现生成、不入库的）。`patch:ios` / `patch:android`（`scripts/patch-brand-assets.mjs`）在每次 `cap add` / `cap sync` 后把 `mobile/brand/` 复制进原生工程：iOS 换 AppIcon 与 Splash.imageset；Android 换 mipmap、写启动底色、把 `AppTheme.NoActionBarLaunch` 改成 `Theme.SplashScreen`（纸色底 + `@mipmap/ic_launcher`）、在 `MainActivity` 里 `SplashScreen.installSplashScreen(this)`、删掉模板默认的蓝色 X 启动位图，并把 `versionName` / `versionCode` 写成根 `package.json` 的版本。iOS 开屏用纸色/暗色环境光 + 居中时钟玻璃方印 + 「时迹」；Android 亮/暗启动底色在 `values/colors.xml` 与 `values-night/colors.xml`。
 
 ## iOS（需要 macOS + Xcode）
 
@@ -70,8 +72,8 @@ npx cap open ios
 ```bash
 cd shiji-app/mobile
 npm install
-npm run add:android      # = npm run prepare:www && npx cap add android
-npm run build:android    # = prepare:www + npx cap sync android + npx cap open android
+npm run add:android      # = prepare:www + npx cap add android + patch:android
+npm run build:android    # = prepare:www + cap sync android + patch:android + cap open android
 ```
 
 `build:android` 最后一步会在 Android Studio 打开工程：
@@ -86,8 +88,9 @@ npm run build:android    # = prepare:www + npx cap sync android + npx cap open a
 
 - **本机（Linux，fnos）没有 Xcode / Android SDK**，所以仓库不包含、也无法现场产出 `.ipa` / `.apk` / `.aab`；本目录交付的是可直接在 macOS / Android Studio 上 `add → sync → open` 的工程配置。
 - **iPhone 上的即时方案是 PWA**：把 `shiji-app` 通过 HTTPS 部署到静态主机（带 `manifest.webmanifest` 与 `sw.js`），用 Safari 打开 → 分享 → 「添加到主屏幕」。Android Chrome 菜单里选「安装应用 / 添加到主屏幕」。原生壳是后续用于上架与原生能力的路线。
-- **Service Worker**：`src/app.js` 只在 `http(s)` 协议下注册 `sw.js`。iOS 壳用 `capacitor://localhost`，不会注册；Android 壳用 `https://localhost`，会注册，而根目录 `sw.js` 的缓存名当前为 `shiji-shell-v2`。如果原生 App 升级后仍看到旧界面，把根目录 `sw.js` 的 `CACHE_NAME` 升一版（或清除应用数据）后重新 `sync`。
-- `ios/`、`android/`、`www/`、`node_modules/` 均已忽略，不随仓库提交；`npx cap add <platform>` 每个平台只需执行一次，重复执行会报平台已存在。
+- **Service Worker**：`src/app.js` 只在 `http(s)` 协议下注册 `sw.js`。iOS 壳用 `capacitor://localhost`，不会注册；Android 壳用 `https://localhost`，会注册，根目录 `sw.js` 的缓存名见文件首行（当前 `shiji-shell-v12`）。如果原生 App 升级后仍看到旧界面，把根目录 `sw.js` 的 `CACHE_NAME` 升一版（或清除应用数据）后重新 `sync`。
+- `ios/`、`android/`、`www/`、`node_modules/` 均已忽略，不随仓库提交；`npx cap add <platform>` 每个平台只需执行一次，重复执行会报平台已存在。原生侧的定制（iOS 入口补丁与版本号、两端品牌图标/启动屏、Android 启动主题与版本号）由 `patch:ios` / `patch:android` 在 add/sync 后自动重放，改模板后必须从 `mobile/brand/` 与脚本改起。
+- `mobile/brand/` 是唯一被跟踪的品牌资源目录：iOS 的 AppIcon/Splash 与 Android res 覆盖文件都由 `npm run brand:assets` 生成，`patch-brand-assets.mjs` 复制到 `ios/`、`android/`。
 - 应用数据仍是本机 `localStorage`，不涉及账号/云同步；更换壳不迁移旧域名下的数据。
 
 ## 已验证（本机）

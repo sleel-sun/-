@@ -209,6 +209,180 @@ export function formatDateRange(start, end) {
   return `${a.month}月${a.day}日 – ${b.month}月${b.day}日`;
 }
 
+/* ---------- Project planning & Gantt ---------- */
+export const GANTT_ZOOM_DAY_WIDTH = { day: 34, week: 14 };
+
+function taskDateBounds(task) {
+  if (!task || typeof task !== 'object') return null;
+  const start = isDateStr(task.startDate) ? task.startDate : null;
+  const end = isDateStr(task.endDate) ? task.endDate : null;
+  if (!start && !end) return null;
+  const a = start || end;
+  const b = end || start;
+  return { start: a, end: b < a ? a : b };
+}
+
+export function projectDateRange(project) {
+  if (!project || typeof project !== 'object') return null;
+  let start = isDateStr(project.startDate) ? project.startDate : null;
+  let end = isDateStr(project.endDate) ? project.endDate : null;
+  if (start && end && end < start) end = start;
+  for (const task of Array.isArray(project.tasks) ? project.tasks : []) {
+    const bounds = taskDateBounds(task);
+    if (!bounds) continue;
+    if (!start || bounds.start < start) start = bounds.start;
+    if (!end || bounds.end > end) end = bounds.end;
+  }
+  if (!start && !end) return null;
+  const a = start || end;
+  const b = end || start;
+  return { start: a, end: b < a ? a : b };
+}
+
+/**
+ * Suggest a date span for a newly added task: starts the day after the latest
+ * scheduled task, with a two-day default length clamped to the project cycle.
+ */
+export function nextTaskRange(tasks, startDate, endDate) {
+  if (!isDateStr(startDate) || !isDateStr(endDate)) return null;
+  const projectEnd = endDate < startDate ? startDate : endDate;
+  let cursor = startDate;
+  for (const task of Array.isArray(tasks) ? tasks : []) {
+    const bounds = taskDateBounds(task);
+    if (!bounds) continue;
+    const next = addDays(bounds.end, 1);
+    if (next > cursor) cursor = next;
+  }
+  if (cursor > projectEnd) {
+    const tail = addDays(projectEnd, -1);
+    cursor = tail < startDate ? startDate : tail;
+  }
+  const twoDaysLater = addDays(cursor, 1);
+  return { startDate: cursor, endDate: twoDaysLater > projectEnd ? projectEnd : twoDaysLater };
+}
+
+/**
+ * Fill undated tasks of one project without touching existing dates.
+ * Completed undated tasks are placed first; the remaining ones share the open
+ * window (after the last scheduled task, or the whole cycle when needed).
+ */
+export function autoScheduleTasks(project) {
+  if (!project || typeof project !== 'object') return { project, scheduled: 0 };
+  const start = isDateStr(project.startDate) ? project.startDate : null;
+  const end = isDateStr(project.endDate) ? project.endDate : null;
+  const tasks = (Array.isArray(project.tasks) ? project.tasks : []).map((task) => ({ ...task }));
+  if (!start || !end || end < start) return { project: { ...project, tasks }, scheduled: 0 };
+
+  const pending = tasks
+    .map((task, index) => ({ task, index }))
+    .filter(({ task }) => !taskDateBounds(task));
+  if (!pending.length) return { project: { ...project, tasks }, scheduled: 0 };
+  pending.sort(
+    (a, b) =>
+      Number(Boolean(b.task.done)) - Number(Boolean(a.task.done)) || a.index - b.index,
+  );
+
+  let latestEnd = null;
+  for (const task of tasks) {
+    const bounds = taskDateBounds(task);
+    if (bounds && (!latestEnd || bounds.end > latestEnd)) latestEnd = bounds.end;
+  }
+  let windowStart = start;
+  if (latestEnd) {
+    const afterLatest = addDays(latestEnd, 1);
+    if (afterLatest <= end) windowStart = afterLatest;
+  }
+  let windowDays = diffDays(windowStart, end) + 1;
+  if (windowDays < pending.length) {
+    windowStart = start;
+    windowDays = diffDays(start, end) + 1;
+  }
+  const count = pending.length;
+  pending.forEach(({ task, index }, order) => {
+    if (windowDays >= count) {
+      const offset = Math.floor((order * windowDays) / count);
+      const nextOffset = Math.floor(((order + 1) * windowDays) / count);
+      tasks[index].startDate = addDays(windowStart, offset);
+      tasks[index].endDate = addDays(windowStart, Math.max(offset, nextOffset - 1));
+    } else {
+      const offset = Math.min(windowDays - 1, Math.floor((order * windowDays) / count));
+      tasks[index].startDate = addDays(windowStart, offset);
+      tasks[index].endDate = tasks[index].startDate;
+    }
+  });
+  return { project: { ...project, tasks }, scheduled: count };
+}
+
+export function buildGanttLayout(projects, today = todayStr(), zoom = 'day') {
+  const dayZoom = zoom !== 'week';
+  const dayWidth = dayZoom ? GANTT_ZOOM_DAY_WIDTH.day : GANTT_ZOOM_DAY_WIDTH.week;
+  const pad = dayZoom ? 3 : 7;
+  const minSpan = dayZoom ? 28 : 49;
+  let start = null;
+  let end = null;
+  for (const project of Array.isArray(projects) ? projects : []) {
+    const range = projectDateRange(project);
+    if (!range) continue;
+    if (!start || range.start < start) start = range.start;
+    if (!end || range.end > end) end = range.end;
+  }
+  if (!start || !end) {
+    start = addDays(today, -pad);
+    end = addDays(today, 30 + pad);
+  }
+  start = addDays(start, -pad);
+  end = addDays(end, pad);
+  if (today < start) start = addDays(today, -pad);
+  if (today > end) end = addDays(today, pad);
+  if (diffDays(start, end) + 1 < minSpan) end = addDays(start, minSpan - 1);
+
+  const totalDays = diffDays(start, end) + 1;
+  const days = [];
+  const months = [];
+  for (let index = 0; index < totalDays; index += 1) {
+    const date = addDays(start, index);
+    const dow = dayOfWeek(date);
+    days.push({
+      date,
+      index,
+      day: Number(date.slice(8, 10)),
+      dayOfWeek: dow,
+      isWeekend: dow >= 5,
+      isToday: date === today,
+      isMonthStart: date.endsWith('-01') || index === 0,
+    });
+    const key = monthKey(date);
+    const last = months[months.length - 1];
+    if (last && last.key === key) last.days += 1;
+    else months.push({ key, label: monthLabel(key), startIndex: index, days: 1 });
+  }
+  const weeks = [];
+  for (const day of days) {
+    if (!weeks.length || day.dayOfWeek === 0) {
+      weeks.push({ startIndex: day.index, days: 0, date: day.date });
+    }
+    weeks[weeks.length - 1].days += 1;
+  }
+  for (const week of weeks) {
+    const date = week.date;
+    week.label = `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+    week.dayLabel = weekdayShort(date);
+  }
+  const todayOffset = Math.max(0, Math.min(totalDays - 1, diffDays(start, today)));
+  return {
+    zoom: dayZoom ? 'day' : 'week',
+    start,
+    end,
+    today,
+    totalDays,
+    dayWidth,
+    todayOffset,
+    days,
+    months,
+    weeks,
+  };
+}
+
 export function categoriesFor(type) {
   return type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 }
@@ -227,6 +401,11 @@ function normalizeTask(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = String(raw.title ?? '').trim().slice(0, 80);
   if (!title) return null;
+  let startDate = isDateStr(raw.startDate) ? raw.startDate : null;
+  let endDate = isDateStr(raw.endDate) ? raw.endDate : null;
+  if (startDate && !endDate) endDate = startDate;
+  if (!startDate && endDate) startDate = endDate;
+  if (startDate && endDate && endDate < startDate) endDate = startDate;
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 80) : uid('task'),
     title,
@@ -234,6 +413,8 @@ function normalizeTask(raw) {
     completedAt: Number.isFinite(Number(raw.completedAt)) && Number(raw.completedAt) > 0
       ? Number(raw.completedAt)
       : null,
+    startDate,
+    endDate,
   };
 }
 
@@ -840,11 +1021,11 @@ export function seedState(now = new Date()) {
       startDate: addDays(today, -8),
       endDate: addDays(today, 18),
       tasks: [
-        ['梳理个人介绍文案', true],
-        ['收集 3 个代表项目', true],
-        ['重写首页信息结构', false],
-        ['优化项目详情页', false],
-        ['移动端适配与检查', false],
+        ['梳理个人介绍文案', true, -8, -7],
+        ['收集 3 个代表项目', true, -6, -4],
+        ['重写首页信息结构', false, 2, 5],
+        ['优化项目详情页', false, 6, 10],
+        ['移动端适配与检查', false, 11, 15],
       ],
     },
     {
@@ -856,11 +1037,11 @@ export function seedState(now = new Date()) {
       startDate: addDays(today, -12),
       endDate: addDays(today, 30),
       tasks: [
-        ['确定旅行日期与预算', true],
-        ['预订京都住宿', true],
-        ['整理签证申请材料', false],
-        ['购买旅行保险', false],
-        ['制作每日行程清单', false],
+        ['确定旅行日期与预算', true, -12, -10],
+        ['预订京都住宿', true, -9, -7],
+        ['整理签证申请材料', false, -2, 2],
+        ['购买旅行保险', false, 3, 6],
+        ['制作每日行程清单', false, 10, 14],
       ],
     },
     {
@@ -872,10 +1053,10 @@ export function seedState(now = new Date()) {
       startDate: addDays(today, -5),
       endDate: addDays(today, 45),
       tasks: [
-        ['选择训练计划', true],
-        ['购置合适的跑鞋', false],
-        ['完成 12 次轻松跑', false],
-        ['尝试一次 10 公里', false],
+        ['选择训练计划', true, -5, -4],
+        ['购置合适的跑鞋', false, -2, 1],
+        ['完成 12 次轻松跑', false, 2, 25],
+        ['尝试一次 10 公里', false, 26, 32],
       ],
     },
     {
@@ -887,10 +1068,10 @@ export function seedState(now = new Date()) {
       startDate: addDays(today, -30),
       endDate: addDays(today, -3),
       tasks: [
-        ['清空旧书桌', true],
-        ['安装墙面置物架', true],
-        ['整理线材与抽屉', true],
-        ['更换护眼台灯', true],
+        ['清空旧书桌', true, -30, -27],
+        ['安装墙面置物架', true, -24, -20],
+        ['整理线材与抽屉', true, -15, -12],
+        ['更换护眼台灯', true, -8, -4],
       ],
     },
   ];
@@ -904,7 +1085,13 @@ export function seedState(now = new Date()) {
     budget: seed.budget,
     startDate: seed.startDate,
     endDate: seed.endDate,
-    tasks: seed.tasks.map(([title, done]) => ({ id: uid('task'), title, done })),
+    tasks: seed.tasks.map(([title, done, startOffset, endOffset]) => ({
+      id: uid('task'),
+      title,
+      done,
+      startDate: addDays(today, startOffset),
+      endDate: addDays(today, endOffset),
+    })),
     createdAt: base - (projectSeeds.length - index) * 86_400_000,
   }));
 

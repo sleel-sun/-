@@ -14,7 +14,9 @@ import {
   addMinutesToTime,
   addDays,
   adoptState,
+  autoScheduleTasks,
   budgetSummary,
+  buildGanttLayout,
   categoriesFor,
   categoryMeta,
   categoryTotals,
@@ -43,6 +45,7 @@ import {
   normalizeNoteTags,
   normalizeReminder,
   normalizeState,
+  nextTaskRange,
   pad2,
   parseImportedState,
   projectOrder,
@@ -98,6 +101,7 @@ import {
   validateAttachmentFile,
 } from './attachments.js';
 import { createSpeechController, isSpeechSupported } from './speech.js';
+import { exportProjectGanttPng } from './gantt-export.js';
 import {
   DEFAULT_PLACE,
   fetchForecast,
@@ -152,6 +156,8 @@ let ui = {
   calendarAnchor: todayStr(),
   selectedDate: todayStr(),
   projectFilter: 'all',
+  projectsMode: 'list',
+  ganttZoom: 'day',
   ledgerMonth: monthKey(todayStr()),
   ledgerType: 'all',
   ledgerProject: 'all',
@@ -167,6 +173,8 @@ let ui = {
   aiIncludeWorkspace: true,
 };
 let projectDraft = null;
+let ganttScrollLeft = null;
+let ganttResetScroll = false;
 let pendingConfirm = null;
 let toastTimer = null;
 let lastRenderedView = null;
@@ -860,9 +868,15 @@ function renderApp() {
   else if (ui.view === 'ledger') body = renderLedger();
   else if (ui.view === 'knowledge') body = renderKnowledge();
   else body = renderAssistant();
+  const previousGantt = root.querySelector('.gantt-scroll');
+  if (previousGantt) {
+    ganttScrollLeft = ganttResetScroll ? null : previousGantt.scrollLeft;
+  }
+  ganttResetScroll = false;
   root.innerHTML = `<div class="${animate ? 'view-enter' : ''}">${body}</div>`;
   animateOdometer();
   root.setAttribute('aria-label', `${ROUTE_TITLES[ui.view]}视图`);
+  if (ui.view === 'projects' && ui.projectsMode === 'gantt') restoreGanttScroll();
   if (ui.view === 'assistant') {
     const box = document.querySelector('#aiMessages');
     if (box) box.scrollTop = box.scrollHeight;
@@ -1490,6 +1504,16 @@ function renderCalendar() {
 }
 
 /* ---------- Projects ---------- */
+function filteredProjects() {
+  if (!['all', ...Object.keys(PROJECT_STATUS)].includes(ui.projectFilter)) ui.projectFilter = 'all';
+  const sorted = [...state.projects].sort(
+    (a, b) => projectOrder(a) - projectOrder(b) || diffDays(b.startDate, a.startDate),
+  );
+  return ui.projectFilter === 'all'
+    ? sorted
+    : sorted.filter((project) => project.status === ui.projectFilter);
+}
+
 function renderProjects() {
   const today = todayStr();
   const filters = [
@@ -1511,13 +1535,8 @@ function renderProjects() {
     },
   ];
   if (!filters.some((filter) => filter.key === ui.projectFilter)) ui.projectFilter = 'all';
-  const sorted = [...state.projects].sort(
-    (a, b) => projectOrder(a) - projectOrder(b) || diffDays(b.startDate, a.startDate),
-  );
-  const visible =
-    ui.projectFilter === 'all'
-      ? sorted
-      : sorted.filter((project) => project.status === ui.projectFilter);
+  const visible = filteredProjects();
+  const ganttMode = ui.projectsMode === 'gantt';
 
   const cards = visible
     .map((project) => {
@@ -1539,6 +1558,11 @@ function renderProjects() {
             PROJECT_STATUS[project.status]
           }</span>
           <div class="project-card-actions">
+            <button class="icon-btn small" type="button" data-action="export-project-gantt" data-id="${esc(
+              project.id,
+            )}" title="导出项目甘特图" aria-label="导出项目甘特图：${esc(
+              project.name,
+            )}">${icon('download', 16)}</button>
             <button class="icon-btn small" type="button" data-action="edit-project" data-id="${esc(
               project.id,
             )}" aria-label="编辑项目：${esc(project.name)}">${icon('pencil', 16)}</button>
@@ -1607,8 +1631,24 @@ function renderProjects() {
   return `<div class="view-stack">
     <div class="view-head">
       <div>
-        <h2>项目清单</h2>
-        <p class="view-sub">用任务进度和预算，追踪每一个正在推进的计划。</p>
+        <h2>${ganttMode ? '项目甘特图' : '项目清单'}</h2>
+        <p class="view-sub">${
+          ganttMode
+            ? '把任务放进时间轴，看清每个项目的起止、排期与今天的位置。'
+            : '用任务进度和预算，追踪每一个正在推进的计划。'
+        }</p>
+      </div>
+      <div class="view-actions projects-view-actions">
+        <div class="segmented view-switch" role="group" aria-label="项目视图切换">
+          <button type="button" class="${ganttMode ? '' : 'active'}" data-action="set-projects-mode" data-mode="list" aria-pressed="${!ganttMode}">${icon(
+            'list',
+            15,
+          )}<span>清单</span></button>
+          <button type="button" class="${ganttMode ? 'active' : ''}" data-action="set-projects-mode" data-mode="gantt" aria-pressed="${ganttMode}">${icon(
+            'bar-chart',
+            15,
+          )}<span>甘特图</span></button>
+        </div>
       </div>
     </div>
     <div class="view-toolbar">
@@ -1623,8 +1663,288 @@ function renderProjects() {
       </div>
       <span class="toolbar-note">共 ${visible.length} 个项目</span>
     </div>
-    ${visible.length ? `<div class="project-grid">${cards}</div>` : empty}
+    ${
+      visible.length
+        ? ganttMode
+          ? renderGantt(visible, today)
+          : `<div class="project-grid">${cards}</div>`
+        : empty
+    }
   </div>`;
+}
+
+/* ---------- Project Gantt ---------- */
+function scheduledTasks(project) {
+  return project.tasks
+    .filter((task) => isDateStr(task.startDate) && isDateStr(task.endDate))
+    .sort(
+      (a, b) =>
+        a.startDate.localeCompare(b.startDate) ||
+        a.endDate.localeCompare(b.endDate) ||
+        Number(a.done) - Number(b.done),
+    );
+}
+
+function ganttBarGeometry(layout, start, end, inset) {
+  const from = Math.max(0, Math.min(layout.totalDays - 1, diffDays(layout.start, start)));
+  const to = Math.max(from, Math.min(layout.totalDays - 1, diffDays(layout.start, end)));
+  const left = from * layout.dayWidth + inset;
+  const width = Math.max(8, (to - from + 1) * layout.dayWidth - inset * 2);
+  return `left:${left}px;width:${width}px`;
+}
+
+function renderGantt(projects, today) {
+  const zoom = ui.ganttZoom === 'week' ? 'week' : 'day';
+  const layout = buildGanttLayout(projects, today, zoom);
+  const { dayWidth, totalDays, todayOffset, days, months, weeks } = layout;
+  const totalW = totalDays * dayWidth;
+  const zoomButtons = [
+    { key: 'day', label: '日' },
+    { key: 'week', label: '周' },
+  ]
+    .map(
+      (option) => `<button type="button" class="${zoom === option.key ? 'active' : ''}" data-action="set-gantt-zoom" data-zoom="${
+        option.key
+      }" aria-pressed="${zoom === option.key}">${option.label}</button>`,
+    )
+    .join('');
+
+  const datedCount = projects.reduce((count, project) => count + scheduledTasks(project).length, 0);
+  const unscheduledCount = projects.reduce(
+    (count, project) =>
+      count + project.tasks.filter((task) => !isDateStr(task.startDate) && !isDateStr(task.endDate)).length,
+    0,
+  );
+
+  const monthsHtml = months
+    .map(
+      (month) =>
+        `<span class="gantt-month" style="width:${month.days * dayWidth}px"><span class="gantt-month-label">${esc(
+          month.label,
+        )}</span></span>`,
+    )
+    .join('');
+  const daysHtml = days
+    .map(
+      (day) =>
+        `<span class="gantt-day ${day.isWeekend ? 'is-weekend' : ''} ${
+          day.isToday ? 'is-today' : ''
+        }" style="width:${dayWidth}px"><span class="gantt-dow">${weekdayNarrow(
+          day.date,
+        )}</span><span class="gantt-dom">${day.day}</span></span>`,
+    )
+    .join('');
+  const weeksHtml = weeks
+    .map((week) => {
+      const width = week.days * dayWidth;
+      const label = width >= 56 ? `${week.label} ${week.dayLabel}` : week.label;
+      return `<span class="gantt-week" style="width:${width}px"><span class="gantt-week-label">${esc(
+        label,
+      )}</span></span>`;
+    })
+    .join('');
+
+  const overlay = [];
+  for (const day of days) {
+    if (day.isWeekend) {
+      overlay.push(
+        `<span class="gantt-weekend" style="left:${day.index * dayWidth}px;width:${dayWidth}px"></span>`,
+      );
+    }
+  }
+  if (zoom === 'day') {
+    for (const day of days) {
+      overlay.push(
+        `<span class="gantt-gridline ${day.isMonthStart ? 'is-month' : ''}" style="left:${
+          day.index * dayWidth
+        }px"></span>`,
+      );
+    }
+  } else {
+    for (const week of weeks) {
+      overlay.push(`<span class="gantt-gridline" style="left:${week.startIndex * dayWidth}px"></span>`);
+    }
+    for (const month of months.slice(1)) {
+      overlay.push(
+        `<span class="gantt-gridline is-month" style="left:${month.startIndex * dayWidth}px"></span>`,
+      );
+    }
+  }
+  overlay.push(
+    `<span class="gantt-today-line" style="left:${(todayOffset + 0.5) * dayWidth}px"></span>`,
+  );
+
+  const rows = [];
+  for (const project of projects) {
+    const stats = projectStats(state, project, today);
+    const pct = Math.round(projectProgress(project) * 100);
+    const pStart = isDateStr(project.startDate) ? project.startDate : layout.start;
+    const pEnd =
+      isDateStr(project.endDate) && project.endDate >= pStart ? project.endDate : pStart;
+    const tasks = scheduledTasks(project);
+    const undated = project.tasks.filter(
+      (task) => !isDateStr(task.startDate) && !isDateStr(task.endDate),
+    ).length;
+    const projectSub = `${esc(PROJECT_STATUS[project.status] || '')} · 任务 ${stats.taskDone}/${
+      stats.taskTotal
+    }${undated ? ` · <span class="gantt-unscheduled">${undated} 项未排期</span>` : ''}`;
+    rows.push(`<div class="gantt-row gantt-row-project" style="--project-color:${
+      project.color
+    }" data-project-id="${esc(project.id)}">
+      <div class="gantt-label gantt-label-project">
+        <div class="gantt-project-head">
+          <button class="gantt-project-btn" type="button" data-action="edit-project" data-id="${esc(
+            project.id,
+          )}" title="编辑项目：${esc(project.name)}">
+            <span class="gantt-project-dot" aria-hidden="true"></span>
+            <span class="gantt-project-name">${esc(project.name)}</span>
+          </button>
+          <button class="gantt-export-btn" type="button" data-action="export-project-gantt" data-id="${esc(
+            project.id,
+          )}" title="导出项目甘特图" aria-label="导出项目甘特图：${esc(
+            project.name,
+          )}">${icon('download', 14)}</button>
+        </div>
+        <span class="gantt-project-sub">${projectSub}</span>
+      </div>
+      <div class="gantt-track">
+        <button class="gantt-project-bar" type="button" data-action="edit-project" data-id="${esc(
+          project.id,
+        )}" style="${ganttBarGeometry(layout, pStart, pEnd, 2)}" title="项目周期：${esc(
+          formatDateRange(pStart, pEnd),
+        )}，任务完成 ${pct}%" aria-label="编辑项目：${esc(project.name)}，周期 ${esc(
+          formatDateRange(pStart, pEnd),
+        )}，任务完成 ${pct}%">
+          <span class="gantt-project-fill" style="width:${pct}%"></span>
+        </button>
+      </div>
+    </div>`);
+    for (const task of tasks) {
+      const overdue = !task.done && task.endDate < today;
+      const rangeText = formatDateRange(task.startDate, task.endDate);
+      const stateText = task.done ? '已完成' : overdue ? '已逾期' : '';
+      rows.push(`<div class="gantt-row gantt-row-task ${
+        task.done ? 'is-done' : ''
+      }" style="--project-color:${project.color}" data-project-id="${esc(project.id)}" data-task-id="${esc(
+        task.id,
+      )}">
+        <div class="gantt-label gantt-label-task">
+          <button class="gantt-task-btn ${task.done ? 'is-done' : ''}" type="button" data-action="edit-project" data-id="${esc(
+            project.id,
+          )}" title="编辑任务：${esc(task.title)}（${esc(project.name)}）">
+            <span class="gantt-task-check" aria-hidden="true">${
+              task.done ? icon('check', 11) : ''
+            }</span>
+            <span class="gantt-task-title">${esc(task.title)}</span>
+          </button>
+          <span class="gantt-task-meta${overdue ? ' is-overdue' : ''}">${esc(rangeText)}${
+            stateText ? ` <span class="gantt-task-state">· ${esc(stateText)}</span>` : ''
+          }</span>
+        </div>
+        <div class="gantt-track">
+          <button class="gantt-task-bar ${task.done ? 'is-done' : ''} ${
+            overdue ? 'is-overdue' : ''
+          }" type="button" data-action="edit-project" data-id="${esc(
+            project.id,
+          )}" style="${ganttBarGeometry(layout, task.startDate, task.endDate, 3)}" title="${esc(
+            task.title,
+          )}：${esc(rangeText)}${stateText ? `，${stateText}` : ''}" aria-label="编辑任务：${esc(
+            task.title,
+          )}，${esc(rangeText)}${stateText ? `，${stateText}` : ''}">${
+            task.done ? `<span class="gantt-task-done" aria-hidden="true">${icon('check', 10)}</span>` : ''
+          }</button>
+        </div>
+      </div>`);
+    }
+    if (!tasks.length) {
+      rows.push(`<div class="gantt-row gantt-row-task gantt-row-hint" style="--project-color:${
+        project.color
+      }">
+        <div class="gantt-label gantt-label-task"><span class="gantt-hint-label">暂无已排期任务</span></div>
+        <div class="gantt-track"><span class="gantt-hint-text">${
+          undated ? `${undated} 项任务等待排期，点上方“自动排期”安排日期` : '点击项目名称或色条编辑排期'
+        }</span></div>
+      </div>`);
+    }
+  }
+
+  return `<section class="gantt-panel" aria-label="项目甘特图">
+    <div class="gantt-toolbar">
+      <div class="gantt-legend" aria-hidden="true">
+        <span class="gantt-legend-item"><i class="gantt-legend-swatch project"></i>项目周期</span>
+        <span class="gantt-legend-item"><i class="gantt-legend-swatch task"></i>任务</span>
+        <span class="gantt-legend-item"><i class="gantt-legend-swatch task done"></i>已完成</span>
+        <span class="gantt-legend-item"><i class="gantt-legend-line"></i>今天</span>
+      </div>
+      <div class="gantt-controls">
+        ${
+          unscheduledCount
+            ? `<button class="btn subtle small gantt-auto-btn" type="button" data-action="auto-schedule-tasks">${icon(
+                'calendar-plus',
+                15,
+              )}<span>自动排期 ${unscheduledCount} 项</span></button>`
+            : `<span class="gantt-all-scheduled">${icon('check-circle', 14)} 任务均已排期</span>`
+        }
+        <div class="segmented gantt-zoom" role="group" aria-label="甘特图时间刻度">${zoomButtons}</div>
+      </div>
+    </div>
+    <div class="gantt-scroll" tabindex="0" role="region" aria-label="项目甘特图时间轴，可横向和纵向滚动">
+      <div class="gantt-chart" style="--gantt-w:${totalW}px;--day-w:${dayWidth}px" data-today-offset="${todayOffset}">
+        <div class="gantt-header">
+          <div class="gantt-corner">
+            <span class="gantt-corner-title">项目 / 任务</span>
+            <span class="gantt-corner-sub">${projects.length} 个项目 · ${datedCount} 项已排期</span>
+          </div>
+          <div class="gantt-timeline">
+            <div class="gantt-months">${monthsHtml}</div>
+            ${zoom === 'day' ? `<div class="gantt-days">${daysHtml}</div>` : `<div class="gantt-weeks">${weeksHtml}</div>`}
+          </div>
+        </div>
+        <div class="gantt-body">
+          <div class="gantt-overlay" aria-hidden="true">${overlay.join('')}</div>
+          ${rows.join('')}
+        </div>
+      </div>
+    </div>
+    <div class="gantt-foot">
+      <span>${icon('info', 13)} 点击色条或任务名称可编辑排期；点项目右侧的下载按钮可导出该项目甘特图。</span>
+      <span class="gantt-foot-tip">时间轴覆盖 ${esc(formatDateRange(layout.start, layout.end))}</span>
+    </div>
+  </section>`;
+}
+
+function restoreGanttScroll() {
+  const scroller = document.querySelector('.gantt-scroll');
+  if (!scroller) return;
+  if (ganttScrollLeft !== null) {
+    scroller.scrollLeft = ganttScrollLeft;
+    return;
+  }
+  const chart = scroller.querySelector('.gantt-chart');
+  const corner = scroller.querySelector('.gantt-corner');
+  if (!chart || !corner) return;
+  const dayWidth = Number.parseFloat(getComputedStyle(chart).getPropertyValue('--day-w')) || 34;
+  const offset = Number(chart.dataset.todayOffset) || 0;
+  const labelWidth = corner.getBoundingClientRect().width || 0;
+  const viewport = Math.max(0, scroller.clientWidth - labelWidth);
+  const todayX = (offset + 0.5) * dayWidth;
+  const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+  scroller.scrollLeft = Math.max(0, Math.min(max, Math.round(todayX - viewport * 0.32)));
+}
+
+async function exportProjectGantt(projectId) {
+  const project = state.projects.find((item) => item.id === projectId);
+  if (!project) {
+    toast('项目不存在，可能已经被删除。', 'danger');
+    return;
+  }
+  try {
+    await exportProjectGanttPng(project);
+    toast('项目甘特图已导出（PNG）');
+  } catch (error) {
+    console.warn('Gantt export failed', error);
+    toast('甘特图导出失败，请稍后重试。', 'danger');
+  }
 }
 
 /* ---------- Ledger ---------- */
@@ -2613,18 +2933,78 @@ function submitEventForm(form) {
 }
 
 /* ---------- Project dialog ---------- */
+function draftProjectRange() {
+  const form = document.querySelector('form[data-form="project"]');
+  const startField = form?.querySelector('#projectStart')?.value;
+  const endField = form?.querySelector('#projectEnd')?.value;
+  const start = isDateStr(startField)
+    ? startField
+    : isDateStr(projectDraft?.startDate)
+      ? projectDraft.startDate
+      : todayStr();
+  const end = isDateStr(endField)
+    ? endField
+    : isDateStr(projectDraft?.endDate)
+      ? projectDraft.endDate
+      : addDays(start, 30);
+  return { startDate: start, endDate: end < start ? start : end };
+}
+
+function normalizeDraftTaskDates(task) {
+  const start = isDateStr(task?.startDate)
+    ? task.startDate
+    : isDateStr(task?.endDate)
+      ? task.endDate
+      : null;
+  if (!start) return { startDate: null, endDate: null };
+  const end = isDateStr(task?.endDate) && task.endDate >= start ? task.endDate : start;
+  return { startDate: start, endDate: end };
+}
+
+function updateDraftTaskDateInput(target) {
+  if (!projectDraft || !target.matches('.task-date-input')) return false;
+  const row = target.closest('[data-task-id]');
+  const task = projectDraft.tasks.find((item) => item.id === row?.dataset.taskId);
+  if (!task) return true;
+  const startInput = row.querySelector('[data-task-start]');
+  const endInput = row.querySelector('[data-task-end]');
+  const value = isDateStr(target.value) ? target.value : '';
+  if (!value) {
+    task.startDate = null;
+    task.endDate = null;
+    if (startInput) startInput.value = '';
+    if (endInput) endInput.value = '';
+    return true;
+  }
+  if (target.hasAttribute('data-task-start')) {
+    task.startDate = value;
+    if (!isDateStr(task.endDate) || task.endDate < value) {
+      task.endDate = value;
+      if (endInput) endInput.value = value;
+    }
+  } else {
+    task.endDate = value;
+    if (!isDateStr(task.startDate) || task.startDate > value) {
+      task.startDate = value;
+      if (startInput) startInput.value = value;
+    }
+  }
+  return true;
+}
+
 function renderProjectTaskRows() {
   const list = document.querySelector('#draftTaskList');
   const count = document.querySelector('#taskCount');
   if (!list || !projectDraft) return;
   if (count) count.textContent = `${projectDraft.tasks.length} 项`;
   if (!projectDraft.tasks.length) {
-    list.innerHTML = '<p class="task-empty">还没有任务。把项目拆成几个可完成的小步骤。</p>';
+    list.innerHTML = '<p class="task-empty">还没有任务。把项目拆成几个可完成的小步骤，并给它们排上日期。</p>';
     return;
   }
   list.innerHTML = projectDraft.tasks
-    .map(
-      (task) => `<div class="task-row ${task.done ? 'is-done' : ''}" data-task-id="${esc(task.id)}">
+    .map((task) => {
+      const dates = normalizeDraftTaskDates(task);
+      return `<div class="task-row ${task.done ? 'is-done' : ''}" data-task-id="${esc(task.id)}">
         <label class="task-check">
           <input type="checkbox" data-task-toggle ${task.done ? 'checked' : ''} aria-label="标记任务完成：${esc(
             task.title,
@@ -2635,13 +3015,28 @@ function renderProjectTaskRows() {
           <input class="task-title-input" type="text" maxlength="80" value="${esc(
             task.title,
           )}" data-task-title aria-label="任务标题">
+          <div class="task-dates">
+            <label class="task-date-field">
+              <span class="task-date-label">开始</span>
+              <input class="input task-date-input" type="date" value="${esc(
+                dates.startDate || '',
+              )}" data-task-start aria-label="任务开始日期：${esc(task.title)}">
+            </label>
+            <span class="task-date-sep" aria-hidden="true">–</span>
+            <label class="task-date-field">
+              <span class="task-date-label">结束</span>
+              <input class="input task-date-input" type="date" value="${esc(
+                dates.endDate || '',
+              )}" data-task-end aria-label="任务结束日期：${esc(task.title)}">
+            </label>
+          </div>
           ${task.done ? doneStamp(task.completedAt) : ''}
         </div>
         <button class="icon-btn small danger-ghost" type="button" data-action="remove-draft-task" data-task-id="${esc(
           task.id,
         )}" aria-label="移除任务：${esc(task.title)}">${icon('trash', 15)}</button>
-      </div>`,
-    )
+      </div>`;
+    })
     .join('');
 }
 
@@ -2653,7 +3048,19 @@ function addDraftTask() {
     input.focus();
     return;
   }
-  projectDraft.tasks.push({ id: uid('task'), title, done: false });
+  const range = draftProjectRange();
+  const suggested = nextTaskRange(projectDraft.tasks, range.startDate, range.endDate) || {
+    startDate: range.startDate,
+    endDate: range.startDate,
+  };
+  projectDraft.tasks.push({
+    id: uid('task'),
+    title,
+    done: false,
+    completedAt: null,
+    startDate: suggested.startDate,
+    endDate: suggested.endDate,
+  });
   input.value = '';
   renderProjectTaskRows();
   input.focus();
@@ -2670,6 +3077,8 @@ function openProjectModal(id) {
   projectDraft = {
     tasks: project ? project.tasks.map((task) => ({ ...task })) : [],
     color: project?.color || PROJECT_COLORS[0],
+    startDate,
+    endDate,
   };
   const colorSwatches = PROJECT_COLORS.map(
     (color) => `<label class="swatch" title="${color}">
@@ -2745,9 +3154,16 @@ function openProjectModal(id) {
           </div>
           <div class="task-editor">
             <div class="task-editor-head">
-              <span class="field-label">任务清单</span>
-              <span class="task-count" id="taskCount">0 项</span>
+              <div class="task-editor-title">
+                <span class="field-label">任务清单</span>
+                <span class="task-count" id="taskCount">0 项</span>
+              </div>
+              <button class="btn subtle small task-auto-btn" type="button" data-action="fill-draft-task-dates">${icon(
+                'calendar-plus',
+                14,
+              )}<span>自动排期</span></button>
             </div>
+            <p class="task-editor-hint">给任务设置起止日期，它们就会落到甘特图的时间轴上；未填日期的任务暂不显示。</p>
             <div class="task-list" id="draftTaskList"></div>
             <div class="task-add">
               <input class="input" id="newTaskInput" type="text" maxlength="80" placeholder="添加一个任务，按回车确认" aria-label="新任务标题" autocomplete="off">
@@ -2810,16 +3226,33 @@ function submitProjectForm(form) {
   }
 
   const tasks = (projectDraft?.tasks || [])
-    .map((task) => ({
-      id: task.id || uid('task'),
-      title: String(task.title || '').trim().slice(0, 80),
-      done: Boolean(task.done),
-      completedAt: task.done && Number.isFinite(Number(task.completedAt)) ? Number(task.completedAt) : null,
-    }))
+    .map((task) => {
+      const dates = normalizeDraftTaskDates(task);
+      return {
+        id: task.id || uid('task'),
+        title: String(task.title || '').trim().slice(0, 80),
+        done: Boolean(task.done),
+        completedAt:
+          task.done && Number.isFinite(Number(task.completedAt)) ? Number(task.completedAt) : null,
+        startDate: dates.startDate,
+        endDate: dates.endDate,
+      };
+    })
     .filter((task) => task.title);
   const pendingInput = document.querySelector('#newTaskInput');
   const pendingTitle = pendingInput ? pendingInput.value.trim().slice(0, 80) : '';
-  if (pendingTitle) tasks.push({ id: uid('task'), title: pendingTitle, done: false });
+  if (pendingTitle) {
+    const pendingDates = normalizeDraftTaskDates(
+      nextTaskRange(tasks, startDate, endDate) || { startDate, endDate },
+    );
+    tasks.push({
+      id: uid('task'),
+      title: pendingTitle,
+      done: false,
+      completedAt: null,
+      ...pendingDates,
+    });
+  }
 
   const index = editingId ? state.projects.findIndex((item) => item.id === editingId) : -1;
   const existing = index >= 0 ? state.projects[index] : null;
@@ -5357,6 +5790,56 @@ const actions = {
     ui.projectFilter = el.dataset.filter;
     renderApp();
   },
+  'set-projects-mode'(el) {
+    const mode = el.dataset.mode === 'gantt' ? 'gantt' : 'list';
+    if (ui.projectsMode === mode) return;
+    ui.projectsMode = mode;
+    if (mode === 'gantt') ganttResetScroll = true;
+    renderApp();
+  },
+  'set-gantt-zoom'(el) {
+    const zoom = el.dataset.zoom === 'week' ? 'week' : 'day';
+    if (ui.ganttZoom === zoom) return;
+    ui.ganttZoom = zoom;
+    ganttResetScroll = true;
+    renderApp();
+  },
+  'auto-schedule-tasks'() {
+    const projects = filteredProjects();
+    let scheduled = 0;
+    for (const project of projects) {
+      const result = autoScheduleTasks(project);
+      if (!result.scheduled) continue;
+      state.projects = state.projects.map((item) =>
+        item.id === project.id ? result.project : item,
+      );
+      scheduled += result.scheduled;
+    }
+    if (!scheduled) {
+      toast('这些项目的任务都已经排好日期了');
+      return;
+    }
+    commit(`${scheduled} 项任务已自动排期`);
+  },
+  'export-project-gantt'(el) {
+    exportProjectGantt(el.dataset.id);
+  },
+  'fill-draft-task-dates'() {
+    if (!projectDraft) return;
+    const range = draftProjectRange();
+    const result = autoScheduleTasks({
+      startDate: range.startDate,
+      endDate: range.endDate,
+      tasks: projectDraft.tasks,
+    });
+    if (!result.scheduled) {
+      toast('任务都已经有排期了');
+      return;
+    }
+    projectDraft.tasks = result.project.tasks;
+    renderProjectTaskRows();
+    toast(`${result.scheduled} 项任务已排期`);
+  },
   'view-project-ledger'(el) {
     ui.ledgerProject = el.dataset.id;
     ui.ledgerType = 'all';
@@ -6123,6 +6606,7 @@ function handleInput(event) {
     const task = projectDraft.tasks.find((item) => item.id === row?.dataset.taskId);
     if (task) task.title = target.value;
   }
+  if (updateDraftTaskDateInput(target)) return;
   const invalidField = target.closest('.field.has-error');
   if (invalidField) {
     invalidField.classList.remove('has-error');
@@ -6191,6 +6675,7 @@ function handleChange(event) {
     }
     return;
   }
+  if (updateDraftTaskDateInput(target)) return;
   if (target.id === 'txProject') {
     ui.ledgerProject = target.value;
     renderApp();
@@ -6240,6 +6725,11 @@ function handleKeydown(event) {
       return;
     }
     if (target.matches('.task-title-input')) {
+      event.preventDefault();
+      target.blur();
+      return;
+    }
+    if (target.matches('.task-date-input')) {
       event.preventDefault();
       target.blur();
       return;

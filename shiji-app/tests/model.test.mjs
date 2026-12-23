@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  GANTT_ZOOM_DAY_WIDTH,
   REMINDER_LOG_KEY,
   REMINDER_OPTIONS,
   STORE_KEY,
   addDays,
+  autoScheduleTasks,
   budgetSummary,
   categoryTotals,
   dayLabel,
@@ -14,16 +16,19 @@ import {
   eventEndAt,
   eventsOn,
   formatDateRange,
+  buildGanttLayout,
   isDateStr,
   loadReminderLog,
   loadState,
   monthCells,
   monthKey,
   monthTransactions,
+  nextTaskRange,
   normalizeReminder,
   normalizeReminderLog,
   normalizeState,
   parseImportedState,
+  projectDateRange,
   projectStats,
   relativeDayLabel,
   reminderAt,
@@ -350,4 +355,187 @@ test('reminder settings survive normalization and the reminder log round-trips',
   assert.equal(loaded.snooze.future, now + 600_000);
   assert.deepEqual(loadReminderLog({ getItem: () => '{broken' }, now), emptyReminderLog());
   assert.equal(normalizeReminderLog({ fired: { recent: now - 1 } }, now).fired.recent, now - 1);
+});
+
+
+test('task dates normalize safely and survive seed state', () => {
+  const state = normalizeState({
+    projects: [
+      {
+        id: 'p1',
+        name: '日期项目',
+        startDate: '2026-12-10',
+        endDate: '2026-12-20',
+        tasks: [
+          { title: '仅开始', startDate: '2026-12-11' },
+          { title: '仅结束', endDate: '2026-12-12' },
+          { title: '反向', startDate: '2026-12-15', endDate: '2026-12-14' },
+          { title: '无效', startDate: '2026-02-30', endDate: 'oops' },
+          { title: '正常', startDate: '2026-12-10', endDate: '2026-12-12' },
+        ],
+      },
+    ],
+  });
+  const tasks = state.projects[0].tasks;
+  assert.deepEqual(
+    tasks.map((task) => [task.startDate, task.endDate]),
+    [
+      ['2026-12-11', '2026-12-11'],
+      ['2026-12-12', '2026-12-12'],
+      ['2026-12-15', '2026-12-15'],
+      [null, null],
+      ['2026-12-10', '2026-12-12'],
+    ],
+  );
+
+  const seeded = seedState(new Date('2026-12-20T08:00:00+08:00'));
+  assert.ok(seeded.projects.every((project) => project.tasks.every((task) => isDateStr(task.startDate) && isDateStr(task.endDate))));
+  assert.ok(seeded.projects.every((project) => project.tasks.every((task) => task.startDate <= task.endDate)));
+});
+
+test('projectDateRange merges project and task bounds', () => {
+  assert.equal(projectDateRange(null), null);
+  assert.equal(projectDateRange({ tasks: [] }), null);
+  const merged = projectDateRange({
+    startDate: '2026-12-10',
+    endDate: '2026-12-20',
+    tasks: [
+      { startDate: '2026-12-05', endDate: '2026-12-08' },
+      { startDate: '2026-12-18', endDate: '2026-12-25' },
+      { startDate: 'bad', endDate: null },
+    ],
+  });
+  assert.deepEqual(merged, { start: '2026-12-05', end: '2026-12-25' });
+  assert.deepEqual(projectDateRange({ startDate: '2026-12-20', endDate: '2026-12-10', tasks: [] }), {
+    start: '2026-12-20',
+    end: '2026-12-20',
+  });
+  assert.deepEqual(projectDateRange({ tasks: [{ startDate: '2026-12-12', endDate: '2026-12-10' }] }), {
+    start: '2026-12-12',
+    end: '2026-12-12',
+  });
+});
+
+test('nextTaskRange follows the latest task and clamps to the project', () => {
+  assert.equal(nextTaskRange([], 'bad', '2026-12-20'), null);
+  assert.deepEqual(nextTaskRange([], '2026-12-10', '2026-12-20'), {
+    startDate: '2026-12-10',
+    endDate: '2026-12-11',
+  });
+  assert.deepEqual(
+    nextTaskRange(
+      [
+        { startDate: '2026-12-10', endDate: '2026-12-12' },
+        { startDate: '2026-12-14', endDate: '2026-12-15' },
+        { startDate: null, endDate: null },
+      ],
+      '2026-12-10',
+      '2026-12-20',
+    ),
+    { startDate: '2026-12-16', endDate: '2026-12-17' },
+  );
+  assert.deepEqual(
+    nextTaskRange([{ startDate: '2026-12-19', endDate: '2026-12-20' }], '2026-12-10', '2026-12-20'),
+    { startDate: '2026-12-19', endDate: '2026-12-20' },
+  );
+  assert.deepEqual(nextTaskRange([], '2026-12-20', '2026-12-20'), {
+    startDate: '2026-12-20',
+    endDate: '2026-12-20',
+  });
+});
+
+test('autoScheduleTasks fills undated tasks without touching existing dates', () => {
+  const project = {
+    startDate: '2026-12-10',
+    endDate: '2026-12-19',
+    tasks: [
+      { id: 'done-draft', title: '补录', done: true, startDate: null, endDate: null },
+      { id: 'scheduled', title: '已排', startDate: '2026-12-12', endDate: '2026-12-14' },
+      { id: 'draft-a', title: '待排一', startDate: null, endDate: null },
+      { id: 'draft-b', title: '待排二', done: false, startDate: 'bad', endDate: null },
+    ],
+  };
+  const before = JSON.stringify(project);
+  const result = autoScheduleTasks(project);
+  assert.equal(result.scheduled, 3);
+  assert.equal(JSON.stringify(project), before);
+  const byId = Object.fromEntries(result.project.tasks.map((task) => [task.id, task]));
+  assert.deepEqual([byId['scheduled'].startDate, byId['scheduled'].endDate], ['2026-12-12', '2026-12-14']);
+  assert.deepEqual([byId['done-draft'].startDate, byId['done-draft'].endDate], ['2026-12-15', '2026-12-15']);
+  assert.deepEqual([byId['draft-a'].startDate, byId['draft-a'].endDate], ['2026-12-16', '2026-12-17']);
+  assert.deepEqual([byId['draft-b'].startDate, byId['draft-b'].endDate], ['2026-12-18', '2026-12-19']);
+  assert.equal(autoScheduleTasks(result.project).scheduled, 0);
+});
+
+test('autoScheduleTasks shares the whole cycle when the open window is too short', () => {
+  const project = {
+    startDate: '2026-12-10',
+    endDate: '2026-12-11',
+    tasks: [
+      { id: 'a', title: '一', startDate: null, endDate: null },
+      { id: 'b', title: '二', startDate: null, endDate: null },
+      { id: 'c', title: '三', startDate: null, endDate: null },
+    ],
+  };
+  const result = autoScheduleTasks(project);
+  assert.equal(result.scheduled, 3);
+  for (const task of result.project.tasks) {
+    assert.ok(task.startDate >= '2026-12-10' && task.startDate <= '2026-12-11');
+    assert.equal(task.startDate, task.endDate);
+  }
+  assert.equal(autoScheduleTasks({ startDate: '2026-12-10', endDate: '2026-12-09', tasks: project.tasks }).scheduled, 0);
+});
+
+test('buildGanttLayout pads the timeline and marks days, months and weeks', () => {
+  const project = { startDate: '2026-12-11', endDate: '2027-01-22', tasks: [] };
+  const day = buildGanttLayout([project], '2026-12-23', 'day');
+  assert.equal(day.zoom, 'day');
+  assert.equal(day.dayWidth, GANTT_ZOOM_DAY_WIDTH.day);
+  assert.equal(day.start, '2026-12-08');
+  assert.equal(day.end, '2027-01-25');
+  assert.equal(day.totalDays, 49);
+  assert.equal(day.days.length, 49);
+  assert.equal(day.todayOffset, 15);
+  assert.deepEqual(day.months.map((month) => [month.label, month.startIndex, month.days]), [
+    ['2026年12月', 0, 24],
+    ['2027年1月', 24, 25],
+  ]);
+  assert.equal(day.days[4].date, '2026-12-12');
+  assert.equal(day.days[4].isWeekend, true);
+  assert.equal(day.days[15].isToday, true);
+  assert.equal(day.days[0].isMonthStart, true);
+  assert.equal(day.weeks.length, 8);
+  assert.deepEqual(
+    [day.weeks[0].startIndex, day.weeks[0].days, day.weeks[0].date, day.weeks[0].label, day.weeks[0].dayLabel],
+    [0, 6, '2026-12-08', '12/8', '周二'],
+  );
+
+  const week = buildGanttLayout([project], '2026-12-23', 'week');
+  assert.equal(week.zoom, 'week');
+  assert.equal(week.dayWidth, GANTT_ZOOM_DAY_WIDTH.week);
+  assert.equal(week.start, '2026-12-04');
+  assert.equal(week.end, '2027-01-29');
+  assert.equal(week.totalDays, 57);
+  assert.equal(week.todayOffset, 19);
+  assert.equal(week.weeks.length, 9);
+  assert.deepEqual([week.weeks[0].days, week.weeks[0].date, week.weeks[0].label], [3, '2026-12-04', '12/4']);
+  assert.equal(week.days[week.todayOffset].isToday, true);
+});
+
+test('buildGanttLayout keeps today visible and enforces a minimum span', () => {
+  const empty = buildGanttLayout([], '2026-12-23', 'day');
+  assert.equal(empty.days.length, empty.totalDays);
+  assert.ok(empty.totalDays >= 28);
+  assert.equal(empty.days[empty.todayOffset].isToday, true);
+
+  const past = buildGanttLayout([{ startDate: '2026-11-01', endDate: '2026-11-02', tasks: [] }], '2026-12-23', 'day');
+  assert.ok(past.start < '2026-11-01');
+  assert.ok(past.end >= '2026-12-23');
+  assert.equal(past.days[past.todayOffset].isToday, true);
+
+  const future = buildGanttLayout([{ startDate: '2027-03-01', endDate: '2027-03-02', tasks: [] }], '2026-12-23', 'week');
+  assert.ok(future.start <= '2026-12-23');
+  assert.ok(future.end >= '2027-03-02');
+  assert.ok(future.totalDays >= 49);
+  assert.equal(future.days[future.todayOffset].isToday, true);
 });
