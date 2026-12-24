@@ -1,6 +1,6 @@
 # 时迹 · 原生移动端（iOS SwiftUI / Android Jetpack Compose）
 
-手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS 与 Android 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月/周）、项目（清单 + 甘特图 + 任务 + 项目账目）、账本（收支、预算、分类环形图、每日柱状）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、非流式）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
+手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS 与 Android 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月/周）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、非流式）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
 
 共同契约见 [`NATIVE_SPEC.md`](NATIVE_SPEC.md)（字段、校验、同步合并、颜色 token、页面功能）。
 
@@ -11,7 +11,7 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.0.2）
+│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.1.0）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
 │     ├─ Models.swift DateUtils.swift Seed.swift     数据模型、规范化、日期、示例数据
 │     ├─ Store.swift SyncClient.swift SyncEngine.swift  状态持久化、同步接口与合并
@@ -26,7 +26,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.0.2 (4)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.1.0 (5)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色

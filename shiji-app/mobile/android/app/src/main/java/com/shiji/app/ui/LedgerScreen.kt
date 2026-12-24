@@ -86,6 +86,7 @@ fun LedgerScreen(
     var month by rememberSaveable { mutableStateOf(currentMonth) }
     var search by rememberSaveable { mutableStateOf("") }
     var projectFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var showReimbursement by remember { mutableStateOf(false) }
     val effectiveProject = state.projects.firstOrNull { it.id == projectFilter }?.id
     val monthTx = state.transactions.filter { monthKey(it.date) == month }
     val summary = monthSummary(state, month)
@@ -100,6 +101,7 @@ fun LedgerScreen(
             tx.category.contains(query, ignoreCase = true) ||
             tx.date.contains(query) ||
             formatMoney(tx.amount).contains(query) ||
+            tx.tags.any { it.contains(query, ignoreCase = true) } ||
             projectNameOf(tx.projectId)?.contains(query, ignoreCase = true) == true
         byProject && byQuery
     }.sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.createdAt })
@@ -112,7 +114,10 @@ fun LedgerScreen(
                 kicker = "LEDGER",
                 title = "账本",
                 subtitle = "钱花在哪里，日子就有迹可循。",
-                trailing = { TextAction("＋ 记一笔", onClick = onNewTx) },
+                trailing = {
+                    TextAction("报销明细", onClick = { showReimbursement = true })
+                    TextAction("＋ 记一笔", onClick = onNewTx)
+                },
             )
         }
         item {
@@ -326,6 +331,16 @@ fun LedgerScreen(
                 Spacer(Modifier.height(4.dp))
             }
         }
+    }
+
+    if (showReimbursement) {
+        ReimbursementSheet(
+            transactions = state.transactions,
+            projects = state.projects,
+            month = month,
+            today = today,
+            onDismiss = { showReimbursement = false },
+        )
     }
 }
 

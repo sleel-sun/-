@@ -26,6 +26,7 @@ struct LedgerView: View {
     @State private var filter: LedgerFilter = .all
     @State private var query = ""
     @State private var selectedDay: String? = nil
+    @State private var showReimbursement = false
 
     private var today: String { DateUtils.todayStr() }
     private var currentMonthKey: String { DateUtils.monthKey(today) }
@@ -62,7 +63,8 @@ struct LedgerView: View {
             if let day = selectedDay, tx.date != day { return false }
             if q.isEmpty { return true }
             let project = store.projectName(tx.projectId) ?? ""
-            let haystack = "\(tx.note) \(tx.category) \(project)".lowercased()
+            let tags = tx.tags.joined(separator: " ")
+            let haystack = "\(tx.note) \(tx.category) \(project) \(tags)".lowercased()
             return haystack.contains(q)
         }
     }
@@ -104,6 +106,7 @@ struct LedgerView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     monthNav
+                    ledgerActions
                     summaryCard
                     chartCard
                     compositionCard
@@ -114,6 +117,12 @@ struct LedgerView: View {
             }
         }
         .background(Theme.bg)
+        .sheet(isPresented: $showReimbursement) {
+            ReimbursementExportView(monthKey: monthKey)
+                .environmentObject(store)
+                .environmentObject(router)
+                .shijiTheme(store)
+        }
     }
 
     // MARK: 月份切换
@@ -129,6 +138,13 @@ struct LedgerView: View {
                 .minimumScaleFactor(0.8)
             navButton(symbol: "chevron.right", label: "下个月") { shiftMonth(1) }
             Spacer(minLength: 4)
+        }
+    }
+
+    // MARK: 顶部操作（回到本月 / 报销明细导出）
+
+    private var ledgerActions: some View {
+        HStack(spacing: 8) {
             if monthKey != currentMonthKey {
                 Button {
                     monthKey = currentMonthKey
@@ -148,6 +164,23 @@ struct LedgerView: View {
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundColor(Theme.muted)
             }
+            Spacer(minLength: 4)
+            Button {
+                showReimbursement = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "tablecells")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Text("报销明细")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .foregroundColor(Theme.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Capsule(style: .continuous).fill(Theme.primarySoft))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("导出报销明细")
         }
     }
 
@@ -483,7 +516,7 @@ struct LedgerView: View {
                 Spacer(minLength: 0)
             }
             ShijiTextField(
-                placeholder: "搜索备注、分类或项目",
+                placeholder: "搜索备注、分类、项目或标签",
                 text: $query,
                 autocapitalization: .never,
                 disableAutocorrection: true,

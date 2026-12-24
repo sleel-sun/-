@@ -86,6 +86,7 @@ data class Transaction(
     val category: String,
     val date: String,
     val projectId: String? = null,
+    val tags: List<String> = emptyList(),
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
 )
@@ -583,6 +584,7 @@ fun normalizeTransaction(raw: Any?, validProjectIds: Set<String>): Transaction? 
         category = category,
         date = date,
         projectId = projectId,
+        tags = normalizeNoteTags(source.rawValue("tags")),
         note = source.text("note").trim().take(200),
         createdAt = createdAt,
     )
@@ -895,15 +897,20 @@ fun eventToJson(e: Event): JSONObject = JSONObject()
     .put("completedAt", e.completedAt?.let { it as Any } ?: JSONObject.NULL)
     .put("createdAt", e.createdAt)
 
-fun transactionToJson(t: Transaction): JSONObject = JSONObject()
-    .put("id", t.id)
-    .put("type", t.type)
-    .put("amount", t.amount)
-    .put("category", t.category)
-    .put("projectId", t.projectId?.let { it as Any } ?: JSONObject.NULL)
-    .put("date", t.date)
-    .put("note", t.note)
-    .put("createdAt", t.createdAt)
+fun transactionToJson(t: Transaction): JSONObject {
+    val tags = JSONArray()
+    t.tags.forEach { tags.put(it) }
+    return JSONObject()
+        .put("id", t.id)
+        .put("type", t.type)
+        .put("amount", t.amount)
+        .put("category", t.category)
+        .put("projectId", t.projectId?.let { it as Any } ?: JSONObject.NULL)
+        .put("tags", tags)
+        .put("date", t.date)
+        .put("note", t.note)
+        .put("createdAt", t.createdAt)
+}
 
 fun attachmentToJson(a: Attachment): JSONObject = JSONObject()
     .put("id", a.id)

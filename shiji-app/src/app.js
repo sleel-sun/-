@@ -102,6 +102,14 @@ import {
 } from './attachments.js';
 import { createSpeechController, isSpeechSupported } from './speech.js';
 import { exportProjectGanttPng } from './gantt-export.js';
+import {
+  buildReimbursementCsv,
+  defaultReimbursementRange,
+  filterReimbursements,
+  reimbursementFileName,
+  reimbursementSummary,
+  reimbursementTags,
+} from './reimbursement.js';
 import { renderMobileNav, syncNavDroplet } from './nav.js';
 import {
   DEFAULT_PLACE,
@@ -1904,7 +1912,9 @@ function ledgerFiltered() {
   if (query) {
     list = list.filter((transaction) => {
       const project = transaction.projectId ? projectById(transaction.projectId) : null;
-      return `${transaction.note} ${transaction.category} ${project?.name || ''} ${transaction.amount}`
+      return `${transaction.note} ${transaction.category} ${project?.name || ''} ${transaction.amount} ${(
+        transaction.tags || []
+      ).join(' ')}`
         .toLowerCase()
         .includes(query);
     });
@@ -1928,6 +1938,9 @@ function ledgerRowHtml(transaction) {
   const metaText = [transaction.note ? transaction.category : null, project ? project.name : '未关联项目']
     .filter(Boolean)
     .join(' · ');
+  const tags = (transaction.tags || [])
+    .map((tag) => `<span class="tx-tag">#${esc(tag)}</span>`)
+    .join('');
   const sign = transaction.type === 'income' ? '+' : '-';
   return `<div class="tx-row">
     <span class="cat-icon" style="--cat-color:${meta.color}">${icon(meta.icon, 18)}</span>
@@ -1936,6 +1949,7 @@ function ledgerRowHtml(transaction) {
     )}" aria-label="编辑账目：${esc(title)}">
       <span class="tx-title">${esc(title)}</span>
       <span class="tx-meta">${esc(metaText)}</span>
+      ${tags ? `<span class="tx-tags">${tags}</span>` : ''}
     </button>
     <span class="tx-amount ${transaction.type}">${sign}${moneySmart(transaction.amount)}</span>
     <button class="icon-btn small danger-ghost tx-delete" type="button" data-action="delete-transaction" data-id="${esc(
@@ -2087,6 +2101,10 @@ function renderLedger() {
           <div>
             <h3 id="ledgerListTitle">收支明细 <span class="count-badge" id="txCount">${list.length}</span></h3>
           </div>
+          <button class="btn subtle small" type="button" data-action="open-reimbursement">${icon(
+            'download',
+            15,
+          )} 报销明细</button>
         </div>
         <div class="tx-toolbar">
           <div class="segmented" role="group" aria-label="账目类型">${typeButtons}</div>
@@ -3308,6 +3326,16 @@ function openTransactionModal(id, options = {}) {
               transaction?.note || '',
             )}">
           </div>
+          <div class="field" data-field="tags">
+            <label for="txTags">标签</label>
+            <input class="input" id="txTags" name="tags" type="text" maxlength="160" autocomplete="off" placeholder="例如：差旅 报销（空格或逗号分隔）" list="txTagSuggestions" value="${esc(
+              (transaction?.tags || []).join(' '),
+            )}">
+            <datalist id="txTagSuggestions">${reimbursementTags(state.transactions)
+              .map((tag) => `<option value="${esc(tag)}"></option>`)
+              .join('')}</datalist>
+            <p class="field-hint">给账目加标签后，可以在账本页按标签生成报销明细表。</p>
+          </div>
         </div>
         <div class="modal-foot">
           <div class="modal-foot-left">${
@@ -3363,6 +3391,7 @@ function submitTransactionForm(form) {
   const projectValue = String(data.get('projectId') || '');
   const projectId = projectValue && projectById(projectValue) ? projectValue : null;
   const note = String(data.get('note') || '').trim().slice(0, 200);
+  const tags = normalizeNoteTags(data.get('tags') || '');
   const allowed = categoriesFor(type);
   let firstInvalid = null;
   const addError = (nameKey, message) => {
@@ -3390,6 +3419,7 @@ function submitTransactionForm(form) {
     projectId,
     date,
     note,
+    tags,
     createdAt: existing?.createdAt ?? Date.now(),
   };
   if (index >= 0) state.transactions[index] = record;
@@ -3398,6 +3428,135 @@ function submitTransactionForm(form) {
   closeDialog(form.closest('dialog'));
   commit(existing ? '账目已更新' : type === 'income' ? '收入已记录' : '支出已记录');
   launchDroplet(fromRect, '[data-fx="expense"]');
+}
+
+/* ---------- Reimbursement statement ---------- */
+function downloadTextFile(filename, text, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function reimbursementPreviewText(list, from, to) {
+  if (!isDateStr(from) || !isDateStr(to)) return '请填写有效的起止日期。';
+  if (from > to) return '结束日期不能早于开始日期。';
+  const { count, total } = reimbursementSummary(list);
+  if (!count) return '所选范围内没有符合条件的支出。';
+  return `符合条件的支出：${count} 笔 · 合计 ${moneySmart(total)}`;
+}
+
+function openReimbursementModal() {
+  const today = todayStr();
+  const range = defaultReimbursementRange(ui.ledgerMonth, today);
+  const tags = reimbursementTags(state.transactions);
+  const tagOptions = `<option value="">全部支出</option>${tags
+    .map((tag) => `<option value="${esc(tag)}">#${esc(tag)}</option>`)
+    .join('')}`;
+  const list = filterReimbursements(state.transactions, { ...range, tag: '' });
+  const message = reimbursementPreviewText(list, range.from, range.to);
+  const dialog = openDialog(
+    `<form data-form="reimbursement" novalidate>
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2>报销明细表</h2>
+            <p class="modal-sub">按起止日期和标签筛选支出，导出为 CSV 表格。</p>
+          </div>
+          <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+            'x',
+            19,
+          )}</button>
+        </div>
+        <div class="modal-body">
+          <div class="field-row">
+            <div class="field" data-field="from">
+              <label for="reimbFrom">开始日期 <span class="req">*</span></label>
+              <input class="input" id="reimbFrom" name="from" type="date" required value="${range.from}">
+              <p class="field-error" data-error-for="from" hidden></p>
+            </div>
+            <div class="field" data-field="to">
+              <label for="reimbTo">结束日期 <span class="req">*</span></label>
+              <input class="input" id="reimbTo" name="to" type="date" required value="${range.to}">
+              <p class="field-error" data-error-for="to" hidden></p>
+            </div>
+          </div>
+          <div class="field" data-field="tag">
+            <label for="reimbTag">标签</label>
+            <select class="select" id="reimbTag" name="tag">${tagOptions}</select>
+            <p class="field-hint">${
+              tags.length
+                ? '选择要报销的标签；不选标签则包含所选日期内的全部支出。'
+                : '还没有带标签的支出。先在记一笔时填写标签（如「差旅」），再回来导出。'
+            }</p>
+            <p class="field-error" data-error-for="tag" hidden></p>
+          </div>
+          <p class="reimb-summary" id="reimbSummary">${esc(message)}</p>
+        </div>
+        <div class="modal-foot">
+          <div class="modal-foot-left"></div>
+          <div class="modal-foot-right">
+            <button class="btn subtle" type="button" data-action="close-modal">取消</button>
+            <button class="btn primary" type="submit">${icon('download', 15)} 导出 CSV</button>
+          </div>
+        </div>
+      </div>
+    </form>`,
+  );
+  if (dialog) dialog.addEventListener('close', () => syncModalOpenClass());
+}
+
+function updateReimbursementPreview(form) {
+  const from = String(form.querySelector('[name="from"]')?.value || '');
+  const to = String(form.querySelector('[name="to"]')?.value || '');
+  const tag = String(form.querySelector('[name="tag"]')?.value || '');
+  const list = filterReimbursements(state.transactions, { from, to, tag });
+  const summary = form.querySelector('#reimbSummary');
+  if (summary) summary.textContent = reimbursementPreviewText(list, from, to);
+}
+
+function submitReimbursementForm(form) {
+  clearFormErrors(form);
+  const data = new FormData(form);
+  const from = String(data.get('from') || '');
+  const to = String(data.get('to') || '');
+  const tag = String(data.get('tag') || '');
+  let firstInvalid = null;
+  const addError = (nameKey, message) => {
+    const field = showFieldError(form, nameKey, message);
+    if (field && !firstInvalid) firstInvalid = field;
+  };
+  if (!isDateStr(from)) addError('from', '请选择有效的开始日期。');
+  if (!isDateStr(to)) addError('to', '请选择有效的结束日期。');
+  if (!firstInvalid && from > to) addError('to', '结束日期不能早于开始日期。');
+  if (firstInvalid) {
+    focusInvalidField(firstInvalid);
+    return;
+  }
+  const list = filterReimbursements(state.transactions, { from, to, tag });
+  if (!list.length) {
+    if (tag) addError('tag', '所选日期内没有带这个标签的支出。');
+    else addError('from', '所选日期内没有支出。');
+    const field = form.querySelector('.has-error');
+    if (field) focusInvalidField(field);
+    return;
+  }
+  const csv = buildReimbursementCsv(list, {
+    from,
+    to,
+    tag,
+    projectName: (id) => projectById(id)?.name || '',
+    now: new Date(),
+  });
+  downloadTextFile(reimbursementFileName({ from, to, tag }), `\uFEFF${csv}`, 'text/csv;charset=utf-8');
+  const { total } = reimbursementSummary(list);
+  closeDialog(form.closest('dialog'));
+  toast(`报销明细表已导出，共 ${list.length} 笔支出${total ? ` · ${moneySmart(total)}` : ''}`);
 }
 
 /* ---------- Knowledge base dialogs ---------- */
@@ -5800,6 +5959,9 @@ const actions = {
     if (!date) date = todayStr();
     openTransactionModal(null, { date });
   },
+  'open-reimbursement'() {
+    openReimbursementModal();
+  },
   'new-transaction-date'(el) {
     openTransactionModal(null, { date: el.dataset.date });
   },
@@ -6509,6 +6671,7 @@ function handleSubmit(event) {
   else if (kind === 'note') submitNoteForm(form);
   else if (kind === 'project') submitProjectForm(form);
   else if (kind === 'transaction') submitTransactionForm(form);
+  else if (kind === 'reimbursement') submitReimbursementForm(form);
   else if (kind === 'settings') submitSettingsForm(form);
   else if (kind === 'assistant') submitAssistantForm(form);
 }
@@ -6516,6 +6679,11 @@ function handleSubmit(event) {
 function handleInput(event) {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  const reimbForm = target.closest?.('form[data-form="reimbursement"]');
+  if (reimbForm) {
+    updateReimbursementPreview(reimbForm);
+    return;
+  }
   if (target.id === 'txSearch') {
     ui.ledgerQuery = target.value;
     refreshLedgerList();
@@ -6570,6 +6738,10 @@ function handleChange(event) {
   }
   if (form?.dataset.form === 'transaction' && target.name === 'type') {
     fillCategoryOptions(form, target.value);
+    return;
+  }
+  if (form?.dataset.form === 'reimbursement') {
+    updateReimbursementPreview(form);
     return;
   }
   if (target.id === 'kbSort') {

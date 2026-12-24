@@ -18,6 +18,7 @@ struct TransactionEditorView: View {
         Binding(get: { DateUtils.pickerDate(date) }, set: { date = DateUtils.dateStr(from: $0) })
     }
     @State private var note = ""
+    @State private var tagsText = ""
     @State private var errorText = ""
     @State private var loaded = false
     @State private var showDeleteConfirm = false
@@ -210,6 +211,21 @@ struct TransactionEditorView: View {
                     .foregroundColor(Theme.inkSoft)
                 ShijiTextField(placeholder: "写点备注（可选）", text: $note)
             }
+            RowDivider(leading: 0)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("标签")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(Theme.inkSoft)
+                ShijiTextField(
+                    placeholder: "例如：差旅 报销",
+                    text: $tagsText,
+                    autocapitalization: .never,
+                    disableAutocorrection: true
+                )
+                Text("空格、逗号或顿号分隔，最多 8 个")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(Theme.muted2)
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -302,6 +318,7 @@ struct TransactionEditorView: View {
             projectId = tx.projectId ?? ""
             date = tx.date
             note = tx.note
+            tagsText = tx.tags.joined(separator: " ")
         } else {
             type = "expense"
             category = ShijiConst.categoryList("expense").first ?? "餐饮"
@@ -357,6 +374,7 @@ struct TransactionEditorView: View {
             projectId: projectValue,
             date: date,
             note: note.trimmed,
+            tags: Normalizer.normalizeTags([tagsText]),
             createdAt: existing?.createdAt ?? DateUtils.nowMs()
         )
         store.upsertTransaction(item)

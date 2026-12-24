@@ -638,6 +638,7 @@ function normalizeTransaction(raw, validProjectIds) {
     projectId,
     date: raw.date,
     note: String(raw.note ?? '').trim().slice(0, 200),
+    tags: normalizeNoteTags(raw.tags),
     createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
   };
 }

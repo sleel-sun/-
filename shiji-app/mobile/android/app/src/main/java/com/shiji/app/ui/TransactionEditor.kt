@@ -26,6 +26,7 @@ import com.shiji.app.INCOME_CATEGORIES
 import com.shiji.app.Transaction
 import com.shiji.app.formatMoney
 import com.shiji.app.isValidDate
+import com.shiji.app.normalizeNoteTags
 import com.shiji.app.roundMoney
 import com.shiji.app.shijiColors
 import com.shiji.app.todayStr
@@ -53,6 +54,7 @@ fun TransactionEditorSheet(
     }
     var date by remember(txId, initialDate) { mutableStateOf(existing?.date ?: initialDate ?: todayStr()) }
     var projectId by remember(txId, initialDate) { mutableStateOf(existing?.projectId ?: "") }
+    var tagsText by remember(txId, initialDate) { mutableStateOf(existing?.tags?.joinToString(" ") ?: "") }
     var note by remember(txId, initialDate) { mutableStateOf(existing?.note ?: "") }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showDelete by remember { mutableStateOf(false) }
@@ -78,6 +80,7 @@ fun TransactionEditorSheet(
             category = category,
             date = date,
             projectId = realProject,
+            tags = normalizeNoteTags(tagsText),
             note = note.trim(),
             createdAt = existing?.createdAt ?: now,
         )
@@ -194,6 +197,18 @@ fun TransactionEditorSheet(
                 }
             }
         }
+
+        Spacer(Modifier.height(16.dp))
+        FormSectionTitle("标签")
+        ShijiInput(
+            value = tagsText,
+            onValueChange = { tagsText = it.take(160) },
+            placeholder = "例如：差旅 报销",
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(6.dp))
+        HintText("空格或逗号分隔，最多 8 个；可按标签筛选并导出报销明细。")
 
         Spacer(Modifier.height(16.dp))
         FormSectionTitle("备注")

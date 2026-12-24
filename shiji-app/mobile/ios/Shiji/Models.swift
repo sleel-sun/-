@@ -390,6 +390,7 @@ struct TransactionItem: Codable, Identifiable, Equatable {
     var projectId: String?
     var date: String
     var note: String
+    var tags: [String]
     var createdAt: Int64
 
     init(
@@ -400,6 +401,7 @@ struct TransactionItem: Codable, Identifiable, Equatable {
         projectId: String? = nil,
         date: String,
         note: String = "",
+        tags: [String] = [],
         createdAt: Int64
     ) {
         self.id = id
@@ -409,11 +411,12 @@ struct TransactionItem: Codable, Identifiable, Equatable {
         self.projectId = projectId
         self.date = date
         self.note = note
+        self.tags = tags
         self.createdAt = createdAt
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, type, amount, category, projectId, date, note, createdAt
+        case id, type, amount, category, projectId, date, note, tags, createdAt
     }
 
     init(from decoder: Decoder) throws {
@@ -425,6 +428,7 @@ struct TransactionItem: Codable, Identifiable, Equatable {
         projectId = (try? c.decodeIfPresent(String.self, forKey: .projectId)) ?? nil
         date = (try? c.decode(String.self, forKey: .date)) ?? ""
         note = (try? c.decode(String.self, forKey: .note)) ?? ""
+        tags = (try? c.decodeIfPresent([String].self, forKey: .tags)) ?? []
         createdAt = (try? c.decode(Int64.self, forKey: .createdAt)) ?? 0
     }
 }
@@ -731,14 +735,22 @@ enum Normalizer {
         }
         t.date = date
         t.note = raw.note.trimmed.truncated(200)
+        t.tags = normalizeTags(raw.tags)
         t.createdAt = raw.createdAt > 0 ? raw.createdAt : now
         return t
     }
 
     static func normalizeTags(_ raw: [String]) -> [String] {
+        // 与网页 normalizeNoteTags 一致：空白、逗号、中文逗号、分号、顿号都视为分隔符。
+        let separators = CharacterSet.whitespacesAndNewlines
+            .union(CharacterSet(charactersIn: ",，;；、"))
+        var tokens: [String] = []
+        for item in raw {
+            tokens.append(contentsOf: item.components(separatedBy: separators))
+        }
         var seen = Set<String>()
         var out: [String] = []
-        for item in raw {
+        for item in tokens {
             var s = item.trimmed
             while s.hasPrefix("#") { s.removeFirst() }
             s = s.trimmed.truncated(24)

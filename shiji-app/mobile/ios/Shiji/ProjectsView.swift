@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 项目列表
 
@@ -507,7 +508,7 @@ struct ProjectDetailView: View {
         let contentHeight = axisHeight + gap + CGFloat(rowCount) * (rowHeight + gap)
         let step = max(1, Int(ceil(Double(schedule.dayCount) / 7.0)))
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Text("甘特图")
                     .font(.system(size: 15.5, weight: .bold))
                     .foregroundColor(Theme.ink)
@@ -516,7 +517,24 @@ struct ProjectDetailView: View {
                     .foregroundColor(Theme.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+                Button {
+                    exportGantt(project)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("导出甘特图")
+                            .font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .foregroundColor(Theme.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule(style: .continuous).fill(Theme.primarySoft))
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityLabel("导出甘特图")
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 ZStack(alignment: .topLeading) {
@@ -578,6 +596,30 @@ struct ProjectDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardStyle(padding: 14)
+    }
+
+    /// 把当前项目甘特图渲染成 PNG，写入临时目录后交给系统分享面板。
+    private func exportGantt(_ project: Project) {
+        let today = DateUtils.todayStr()
+        guard GanttExportPlan(project: project, today: today) != nil else {
+            store.showToast("项目还没有排期，先填写项目周期或任务日期", kind: .info)
+            return
+        }
+        guard let image = GanttExporter.render(project: project, today: today),
+              let data = image.pngData() else {
+            store.showToast("甘特图导出失败，请稍后重试。", kind: .error)
+            return
+        }
+        let name = GanttExporter.fileName(project: project, today: today)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            store.showToast("甘特图导出失败，请稍后重试。", kind: .error)
+            return
+        }
+        SharePresenter.present(url: url)
+        store.showToast("项目甘特图已导出（PNG）", kind: .success)
     }
 
     private func legendItem(color: Color, text: String) -> some View {
@@ -1282,5 +1324,830 @@ struct ProjectEditorView: View {
     private static func budgetString(_ value: Double) -> String {
         if value == value.rounded() { return String(format: "%.0f", value) }
         return String(format: "%.2f", value)
+    }
+}
+
+
+// MARK: - 甘特图 PNG 导出
+
+/// 导出用任务行：保留项目全部可排期任务（界面只画前 24 条，导出不截断到 24）。
+private struct GanttExportTask {
+    let id: String
+    let title: String
+    let startIndex: Int
+    let endIndex: Int
+    let done: Bool
+    let overdue: Bool
+    let startDate: String
+    let endDate: String
+}
+
+/// 导出排期计划：与 GanttSchedule 相同的日期窗口（最多 180 天），但任务行不设 24 条上限，
+/// 并额外保留逾期状态、项目周期日期与完成度。
+private struct GanttExportPlan {
+    let start: String
+    let end: String
+    let dayCount: Int
+    let byDay: Bool
+    let todayIndex: Int?
+    let projectStart: Int
+    let projectEnd: Int
+    let projectStartDate: String
+    let projectEndDate: String
+    let tasks: [GanttExportTask]
+    let skippedTaskCount: Int
+    let doneCount: Int
+    let totalTaskCount: Int
+    let progress: Double
+    let status: String
+
+    init?(project: Project, today: String) {
+        var dates: [String] = []
+        if DateUtils.isDateStr(project.startDate) { dates.append(project.startDate) }
+        if DateUtils.isDateStr(project.endDate) { dates.append(project.endDate) }
+        for task in project.tasks {
+            if let s = task.startDate, DateUtils.isDateStr(s) { dates.append(s) }
+            if let e = task.endDate, DateUtils.isDateStr(e) { dates.append(e) }
+        }
+        // 项目周期与任务日期都为空时视为没有排期（与 GanttSchedule 一致）。
+        guard !dates.isEmpty else { return nil }
+        // 与网页导出一致：时间轴包含今天，并按天/按周留出边距与最小跨度。
+        if DateUtils.isDateStr(today) { dates.append(today) }
+        guard let rawMin = dates.min(), let rawMax = dates.max(),
+              let rawSpan = DateUtils.diffDays(rawMin, rawMax), rawSpan >= 0 else { return nil }
+        let rawDays = rawSpan + 1
+        let useDay = rawDays <= 46
+        let pad = useDay ? 3 : 7
+        let minSpan = useDay ? 28 : 49
+        let minDate = DateUtils.addDays(rawMin, -pad)
+        var paddedEnd = DateUtils.addDays(rawMax, pad)
+        let paddedSpan = (DateUtils.diffDays(minDate, paddedEnd) ?? 0) + 1
+        if paddedSpan < minSpan { paddedEnd = DateUtils.addDays(minDate, minSpan - 1) }
+        let totalSpan = DateUtils.diffDays(minDate, paddedEnd) ?? 0
+        let cappedSpan = min(max(0, totalSpan), 179)
+        let count = cappedSpan + 1
+        let finalEnd = DateUtils.addDays(minDate, cappedSpan)
+
+        func offset(_ date: String?) -> Int? {
+            guard let date = date, DateUtils.isDateStr(date),
+                  let value = DateUtils.diffDays(minDate, date) else { return nil }
+            if value < 0 || value >= count { return nil }
+            return value
+        }
+
+        let pStart = offset(project.startDate)
+        let pEnd = offset(project.endDate)
+        var projStart = pStart ?? pEnd ?? 0
+        var projEnd = pEnd ?? pStart ?? (count - 1)
+        if projEnd < projStart { swap(&projStart, &projEnd) }
+
+        var items: [(index: Int, task: GanttExportTask)] = []
+        var skipped = 0
+        for (index, task) in project.tasks.enumerated() {
+            let s = offset(task.startDate)
+            let e = offset(task.endDate)
+            if s == nil && e == nil {
+                skipped += 1
+                continue
+            }
+            var a = s ?? e ?? 0
+            var b = e ?? s ?? 0
+            if b < a { swap(&a, &b) }
+            let validStart = task.startDate.flatMap { DateUtils.isDateStr($0) ? $0 : nil }
+            let validEnd = task.endDate.flatMap { DateUtils.isDateStr($0) ? $0 : nil }
+            let startDate = validStart ?? validEnd ?? minDate
+            let endDate = validEnd ?? validStart ?? minDate
+            let overdue = !task.done && endDate < today
+            items.append((
+                index: index,
+                task: GanttExportTask(
+                    id: task.id,
+                    title: task.title,
+                    startIndex: a,
+                    endIndex: b,
+                    done: task.done,
+                    overdue: overdue,
+                    startDate: startDate,
+                    endDate: endDate
+                )
+            ))
+        }
+        items.sort { lhs, rhs in
+            if lhs.task.startIndex != rhs.task.startIndex { return lhs.task.startIndex < rhs.task.startIndex }
+            if lhs.task.endIndex != rhs.task.endIndex { return lhs.task.endIndex < rhs.task.endIndex }
+            return lhs.index < rhs.index
+        }
+        let maxRows = GanttExporter.maxTaskRows
+        let visible = items.prefix(maxRows).map { $0.task }
+        let truncated = items.count - visible.count
+
+        self.start = minDate
+        self.end = finalEnd
+        self.dayCount = count
+        self.byDay = useDay
+        self.todayIndex = offset(today)
+        self.projectStart = projStart
+        self.projectEnd = projEnd
+        self.projectStartDate = DateUtils.isDateStr(project.startDate) ? project.startDate : rawMin
+        self.projectEndDate = DateUtils.isDateStr(project.endDate) ? project.endDate : rawMax
+        self.tasks = Array(visible)
+        self.skippedTaskCount = skipped + truncated
+        self.doneCount = project.tasks.filter { $0.done }.count
+        self.totalTaskCount = project.tasks.count
+        self.progress = Metrics.projectProgress(project)
+        self.status = ShijiConst.statusLabel(project.status)
+    }
+}
+
+/// CoreGraphics 绘制整张甘特图 PNG：宽 1400pt、2x 输出（2800px 宽），
+/// 任务多时高度自动增长，最多 172 行（约 8000pt 以内），超出部分在图例说明。
+private enum GanttExporter {
+    static let maxTaskRows = 172
+    static let canvasWidth: CGFloat = 1400
+
+    private enum P {
+        static let bg = UIColor(hex: 0xF4F0E8)
+        static let card = UIColor(hex: 0xFDFBF7)
+        static let ink = UIColor(hex: 0x1F1B16)
+        static let inkSoft = UIColor(hex: 0x4A4238)
+        static let muted = UIColor(hex: 0x5E554A)
+        static let muted2 = UIColor(hex: 0x7B7266)
+        static let accent = UIColor(hex: 0xC2402A)
+        static let primary = UIColor(hex: 0x1D5648)
+        static let chartBg = UIColor(hex: 0xFBF9F4)
+        static let headBg = UIColor(hex: 0xF6F1E9)
+    }
+
+    static func fileName(project: Project, today: String) -> String {
+        let safe = sanitize(project.name)
+        let base = safe.isEmpty ? "项目" : safe
+        return "甘特图_\(base)_\(today).png"
+    }
+
+    private static func sanitize(_ raw: String) -> String {
+        var out = ""
+        var lastWasUnderscore = false
+        for ch in raw.trimmed {
+            let illegal = ch == "\\" || ch == "/" || ch == ":" || ch == "*"
+                || ch == "?" || ch == "\"" || ch == "<" || ch == ">"
+                || ch == "|" || ch.isWhitespace
+            if illegal {
+                if !lastWasUnderscore {
+                    out.append("_")
+                    lastWasUnderscore = true
+                }
+            } else {
+                out.append(ch)
+                lastWasUnderscore = false
+            }
+        }
+        let trimmed = out.trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+        return String(trimmed.prefix(48))
+    }
+
+    static func render(project: Project, today: String) -> UIImage? {
+        guard let plan = GanttExportPlan(project: project, today: today) else { return nil }
+        let color = projectUIColor(project.color)
+        let width = canvasWidth
+        let margin: CGFloat = 40
+        let cardX = margin
+        let cardY = margin
+        let cardW = width - margin * 2
+        let cardPad: CGFloat = 30
+        let innerX = cardX + cardPad
+        let innerW = cardW - cardPad * 2
+        let innerTop = cardY + cardPad
+        let labelW: CGFloat = 340
+        let timelineX = innerX + labelW
+        let timelineW = innerW - labelW
+        let dayCount = max(1, plan.dayCount)
+        let byDay = plan.byDay
+        let dayWidth = timelineW / CGFloat(dayCount)
+        let headH: CGFloat = 66
+        let projectRowH: CGFloat = 68
+        let rowH: CGFloat = 44
+        let emptyH: CGFloat = 46
+        let chartY = innerTop + 126
+        let tasks = plan.tasks
+        let chartBodyH = projectRowH + (tasks.isEmpty ? emptyH : CGFloat(tasks.count) * rowH)
+        let chartH = headH + chartBodyH
+        let bodyTop = chartY + headH
+        let bodyBottom = chartY + chartH
+        let footerBaseline = bodyBottom + 40
+        let cardBottom = footerBaseline + 20
+        let height = cardBottom + margin
+        let cardH = cardBottom - cardY
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+
+            // 纸色背景 + 两处柔光
+            cg.setFillColor(P.bg.cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            drawGlow(cg, center: CGPoint(x: width - 90, y: 60), radius: 560, color: color.withAlphaComponent(0.10))
+            drawGlow(cg, center: CGPoint(x: 90, y: height - 80), radius: 620, color: P.primary.withAlphaComponent(0.07))
+
+            // 卡片
+            let cardRect = CGRect(x: cardX, y: cardY, width: cardW, height: cardH)
+            let cardPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 18)
+            cg.saveGState()
+            cg.setShadow(offset: CGSize(width: 0, height: 14), blur: 38, color: P.ink.withAlphaComponent(0.14).cgColor)
+            cg.setFillColor(P.card.cgColor)
+            cg.addPath(cardPath.cgPath)
+            cg.fillPath()
+            cg.restoreGState()
+
+            // 顶部品牌
+            let logoRect = CGRect(x: innerX, y: innerTop, width: 26, height: 26)
+            fillRounded(cg, rect: logoRect, radius: 8, color: P.primary)
+            let clockRect = CGRect(x: logoRect.minX + 5.5, y: logoRect.minY + 5.5, width: 15, height: 15)
+            cg.setStrokeColor(UIColor.white.withAlphaComponent(0.92).cgColor)
+            cg.setLineWidth(1.8)
+            cg.addPath(UIBezierPath(ovalIn: clockRect).cgPath)
+            cg.strokePath()
+            cg.setLineCap(.round)
+            cg.move(to: CGPoint(x: logoRect.midX, y: logoRect.midY - 4.5))
+            cg.addLine(to: CGPoint(x: logoRect.midX, y: logoRect.midY))
+            cg.addLine(to: CGPoint(x: logoRect.midX + 3.5, y: logoRect.midY + 2))
+            cg.strokePath()
+            cg.setLineCap(.butt)
+            fillCircle(cg, center: CGPoint(x: logoRect.maxX - 3, y: logoRect.maxY - 3), radius: 3, color: P.accent)
+
+            let brandFont = UIFont.systemFont(ofSize: 14.5, weight: .bold)
+            drawText("时迹", x: innerX + 36, baseline: innerTop + 18, font: brandFont, color: P.ink)
+            let brandW = textWidth("时迹", font: brandFont)
+            drawText(" · 项目甘特图", x: innerX + 36 + brandW, baseline: innerTop + 18,
+                     font: UIFont.systemFont(ofSize: 11.5, weight: .medium), color: P.muted)
+            drawText("导出日期 \(today)", x: innerX + innerW, baseline: innerTop + 18,
+                     font: UIFont.systemFont(ofSize: 10.5, weight: .medium), color: P.muted2, alignment: .right)
+
+            // 项目标题
+            let titleY = innerTop + 42
+            fillRounded(cg, rect: CGRect(x: innerX, y: titleY + 3, width: 5, height: 28), radius: 2.5, color: color)
+            drawText(project.name.isEmpty ? "未命名项目" : project.name,
+                     x: innerX + 16, baseline: titleY + 26,
+                     font: UIFont.systemFont(ofSize: 30, weight: .bold), color: P.ink, maxWidth: innerW - 16)
+
+            // 状态 + 项目周期 + 任务统计
+            let metaTop = innerTop + 88
+            let metaBaseline = metaTop + 15
+            let pillColors = statusPalette(project.status)
+            let statusFont = UIFont.systemFont(ofSize: 11, weight: .medium)
+            let statusW = textWidth(plan.status, font: statusFont)
+            let pillW = 12 + 6 + 6 + statusW + 12
+            fillRounded(cg, rect: CGRect(x: innerX, y: metaTop, width: pillW, height: 22), radius: 11, color: pillColors.bg)
+            fillCircle(cg, center: CGPoint(x: innerX + 15, y: metaTop + 11), radius: 3, color: color)
+            drawText(plan.status, x: innerX + 24, baseline: metaBaseline, font: statusFont, color: pillColors.fg)
+
+            let metaX = innerX + pillW + 14
+            let rangeFont = UIFont.systemFont(ofSize: 11.5, weight: .medium)
+            let rangeText = "项目周期 \(plan.projectStartDate) 至 \(plan.projectEndDate)"
+            drawText(rangeText, x: metaX, baseline: metaBaseline, font: rangeFont, color: P.inkSoft, maxWidth: 360)
+            let rangeW = min(textWidth(rangeText, font: rangeFont), 360)
+            let taskInfo = "任务 \(plan.doneCount)/\(plan.totalTaskCount) · 完成 \(Int((plan.progress * 100).rounded()))%"
+            drawText(taskInfo, x: metaX + rangeW + 14, baseline: metaBaseline,
+                     font: UIFont.systemFont(ofSize: 11, weight: .medium), color: P.muted, maxWidth: 220)
+
+            // 图例（右对齐）
+            let legendItems: [(String, Int)] = [("项目周期", 0), ("任务", 1), ("已完成", 2), ("今天", 3)]
+            let legendFont = UIFont.systemFont(ofSize: 10.5, weight: .medium)
+            var legendW: CGFloat = 0
+            for item in legendItems { legendW += 19 + textWidth(item.0, font: legendFont) }
+            legendW += CGFloat(legendItems.count - 1) * 16
+            var lx = innerX + innerW - legendW
+            for (label, kind) in legendItems {
+                let swatch = CGRect(x: lx, y: metaTop + 8, width: 14, height: 9)
+                switch kind {
+                case 0:
+                    let path = UIBezierPath(roundedRect: swatch, cornerRadius: 3)
+                    fillPath(cg, path: path, color: mix(P.card, color, 0.14))
+                    cg.setStrokeColor(color.withAlphaComponent(0.38).cgColor)
+                    cg.setLineWidth(1)
+                    cg.addPath(path.cgPath)
+                    cg.strokePath()
+                case 1:
+                    fillRounded(cg, rect: swatch, radius: 3, color: color)
+                case 2:
+                    let path = UIBezierPath(roundedRect: swatch, cornerRadius: 3)
+                    fillPath(cg, path: path, color: mix(P.card, color, 0.26))
+                    cg.setStrokeColor(color.withAlphaComponent(0.5).cgColor)
+                    cg.setLineWidth(1)
+                    cg.addPath(path.cgPath)
+                    cg.strokePath()
+                default:
+                    cg.setStrokeColor(P.accent.cgColor)
+                    cg.setLineWidth(2.2)
+                    cg.setLineCap(.round)
+                    cg.move(to: CGPoint(x: lx + 7, y: metaTop + 7))
+                    cg.addLine(to: CGPoint(x: lx + 7, y: metaTop + 18))
+                    cg.strokePath()
+                    cg.setLineCap(.butt)
+                    fillCircle(cg, center: CGPoint(x: lx + 7, y: metaTop + 7), radius: 2.6, color: P.accent)
+                }
+                drawText(label, x: lx + 19, baseline: metaBaseline, font: legendFont, color: P.muted)
+                lx += 19 + textWidth(label, font: legendFont) + 16
+            }
+
+            // 图表外框
+            let chartRect = CGRect(x: innerX, y: chartY, width: innerW, height: chartH)
+            let chartPath = UIBezierPath(roundedRect: chartRect, cornerRadius: 12)
+            cg.saveGState()
+            cg.addPath(chartPath.cgPath)
+            cg.clip()
+            cg.setFillColor(P.chartBg.cgColor)
+            cg.fill(chartRect)
+            cg.setFillColor(P.headBg.cgColor)
+            cg.fill(CGRect(x: innerX, y: chartY, width: innerW, height: headH))
+
+            // 周末淡色列
+            for i in 0..<dayCount {
+                let date = DateUtils.addDays(plan.start, i)
+                let wd = DateUtils.dayOfWeek(date)
+                guard wd == 5 || wd == 6 else { continue }
+                let x = timelineX + CGFloat(i) * dayWidth
+                cg.setFillColor(P.ink.withAlphaComponent(byDay ? 0.028 : 0.024).cgColor)
+                cg.fill(CGRect(x: x, y: bodyTop, width: dayWidth, height: chartBodyH))
+            }
+
+            // 网格：时间轴左边界、表头下边界、天/周竖线
+            cg.setStrokeColor(P.ink.withAlphaComponent(0.10).cgColor)
+            cg.setLineWidth(1)
+            cg.move(to: CGPoint(x: timelineX, y: chartY))
+            cg.addLine(to: CGPoint(x: timelineX, y: bodyBottom))
+            cg.strokePath()
+            cg.move(to: CGPoint(x: innerX, y: bodyTop))
+            cg.addLine(to: CGPoint(x: innerX + innerW, y: bodyTop))
+            cg.strokePath()
+            if byDay {
+                for i in 1..<max(1, dayCount) {
+                    let x = timelineX + CGFloat(i) * dayWidth
+                    cg.setStrokeColor(P.ink.withAlphaComponent(0.05).cgColor)
+                    cg.move(to: CGPoint(x: x, y: bodyTop))
+                    cg.addLine(to: CGPoint(x: x, y: bodyBottom))
+                    cg.strokePath()
+                }
+            } else {
+                var weekMark = 7
+                while weekMark < dayCount {
+                    let x = timelineX + CGFloat(weekMark) * dayWidth
+                    cg.setStrokeColor(P.ink.withAlphaComponent(0.07).cgColor)
+                    cg.move(to: CGPoint(x: x, y: chartY))
+                    cg.addLine(to: CGPoint(x: x, y: bodyBottom))
+                    cg.strokePath()
+                    weekMark += 7
+                }
+            }
+
+            // 月份表头 + 月分隔线
+            var monthStart = 0
+            while monthStart < dayCount {
+                let monthDate = DateUtils.addDays(plan.start, monthStart)
+                let key = DateUtils.monthKey(monthDate)
+                var next = monthStart + 1
+                while next < dayCount && DateUtils.monthKey(DateUtils.addDays(plan.start, next)) == key {
+                    next += 1
+                }
+                let x = timelineX + CGFloat(monthStart) * dayWidth
+                let w = CGFloat(next - monthStart) * dayWidth
+                if monthStart > 0 {
+                    cg.setStrokeColor(P.ink.withAlphaComponent(0.12).cgColor)
+                    cg.setLineWidth(1)
+                    cg.move(to: CGPoint(x: x, y: chartY))
+                    cg.addLine(to: CGPoint(x: x, y: bodyBottom))
+                    cg.strokePath()
+                }
+                if w >= 42 {
+                    let parts = key.split(separator: "-")
+                    let monthLabel = parts.count == 2 ? "\(Int(parts[1]) ?? 0)月" : key
+                    drawText(monthLabel, x: x + 8, baseline: chartY + 20,
+                             font: UIFont.systemFont(ofSize: 12, weight: .semibold), color: P.inkSoft, maxWidth: w - 12)
+                }
+                monthStart = next
+            }
+
+            // 表头左侧
+            drawText("项目 / 任务", x: innerX + 18, baseline: chartY + 28,
+                     font: UIFont.systemFont(ofSize: 14, weight: .bold), color: P.inkSoft)
+            let sub = "1 个项目 · \(plan.tasks.count) 项已排期" + (plan.skippedTaskCount > 0 ? " · \(plan.skippedTaskCount) 项未排期" : "")
+            drawText(sub, x: innerX + 18, baseline: chartY + 49,
+                     font: UIFont.systemFont(ofSize: 11, weight: .medium), color: P.muted, maxWidth: labelW - 26)
+
+            // 日期表头
+            if byDay {
+                for i in 0..<dayCount {
+                    let date = DateUtils.addDays(plan.start, i)
+                    let wd = DateUtils.dayOfWeek(date)
+                    let weekend = wd == 5 || wd == 6
+                    let centerX = timelineX + (CGFloat(i) + 0.5) * dayWidth
+                    drawText(DateUtils.weekdayNarrow(wd), x: centerX, baseline: chartY + 38,
+                             font: UIFont.systemFont(ofSize: 10, weight: .medium),
+                             color: weekend ? P.accent.withAlphaComponent(0.75) : P.muted2, alignment: .center)
+                    let dayNum = dateParts(date).d
+                    if let ti = plan.todayIndex, ti == i {
+                        fillCircle(cg, center: CGPoint(x: centerX, y: chartY + 52), radius: 11, color: P.accent)
+                        drawText("\(dayNum)", x: centerX, baseline: chartY + 56.5,
+                                 font: UIFont.systemFont(ofSize: 11.5, weight: .bold), color: .white, alignment: .center)
+                    } else {
+                        drawText("\(dayNum)", x: centerX, baseline: chartY + 56.5,
+                                 font: UIFont.systemFont(ofSize: 11.5, weight: .semibold),
+                                 color: weekend ? P.accent.withAlphaComponent(0.8) : P.muted2, alignment: .center)
+                    }
+                }
+            } else {
+                var weekStart = 0
+                while weekStart < dayCount {
+                    let weekLen = min(7, dayCount - weekStart)
+                    let x = timelineX + CGFloat(weekStart) * dayWidth
+                    let w = CGFloat(weekLen) * dayWidth
+                    let sDate = DateUtils.addDays(plan.start, weekStart)
+                    let eDate = DateUtils.addDays(plan.start, weekStart + weekLen - 1)
+                    let sp = dateParts(sDate)
+                    let ep = dateParts(eDate)
+                    let label = (weekLen >= 7 && w >= 66) ? "\(sp.m)/\(sp.d)–\(ep.m)/\(ep.d)" : "\(sp.m)/\(sp.d)"
+                    if w >= 30 {
+                        drawText(label, x: x + w / 2, baseline: chartY + 46,
+                                 font: UIFont.systemFont(ofSize: 10, weight: .medium), color: P.muted,
+                                 alignment: .center, maxWidth: w - 6)
+                    }
+                    weekStart += 7
+                }
+                if let ti = plan.todayIndex {
+                    let x = timelineX + (CGFloat(ti) + 0.5) * dayWidth
+                    fillCircle(cg, center: CGPoint(x: x, y: chartY + 56), radius: 4.5, color: P.accent)
+                    cg.setStrokeColor(P.headBg.cgColor)
+                    cg.setLineWidth(1.6)
+                    cg.addPath(UIBezierPath(ovalIn: CGRect(x: x - 4.5, y: chartY + 56 - 4.5, width: 9, height: 9)).cgPath)
+                    cg.strokePath()
+                }
+            }
+
+            // 左侧树线
+            let treeX = innerX + 18
+            let textX = innerX + 36
+            let textMaxW = labelW - 36 - 12
+            cg.setStrokeColor(P.ink.withAlphaComponent(0.16).cgColor)
+            cg.setLineWidth(1.2)
+            cg.move(to: CGPoint(x: treeX, y: bodyTop + 30))
+            cg.addLine(to: CGPoint(x: treeX, y: bodyBottom - (tasks.isEmpty ? 14 : 18)))
+            cg.strokePath()
+
+            // 项目行
+            let rowY = bodyTop
+            fillGradient(cg, rect: CGRect(x: innerX, y: rowY, width: innerW, height: projectRowH),
+                         colors: [color.withAlphaComponent(0.11), color.withAlphaComponent(0.015)],
+                         start: CGPoint(x: innerX, y: rowY),
+                         end: CGPoint(x: innerX + innerW, y: rowY))
+            fillCircle(cg, center: CGPoint(x: treeX, y: rowY + 34), radius: 8, color: mix(P.card, color, 0.16))
+            fillCircle(cg, center: CGPoint(x: treeX, y: rowY + 34), radius: 4.5, color: color)
+            fillRounded(cg, rect: CGRect(x: textX, y: rowY + 15, width: 4, height: 20), radius: 2, color: color)
+            drawText(project.name.isEmpty ? "未命名项目" : project.name, x: textX + 10, baseline: rowY + 30,
+                     font: UIFont.systemFont(ofSize: 15.5, weight: .bold), color: P.ink, maxWidth: textMaxW - 10)
+            drawText("\(plan.status) · 项目周期 \(plan.projectStartDate) 至 \(plan.projectEndDate)",
+                     x: textX, baseline: rowY + 47,
+                     font: UIFont.systemFont(ofSize: 10.5, weight: .medium), color: P.muted, maxWidth: textMaxW)
+            let pct = Int((plan.progress * 100).rounded())
+            drawText("任务 \(plan.doneCount)/\(plan.totalTaskCount) · 完成 \(pct)%",
+                     x: textX, baseline: rowY + 62,
+                     font: UIFont.systemFont(ofSize: 10, weight: .medium), color: P.muted2, maxWidth: textMaxW)
+
+            let pBarY = rowY + (projectRowH - 26) / 2
+            let pBarX = timelineX + CGFloat(plan.projectStart) * dayWidth + 2
+            let pBarW = max(8, CGFloat(plan.projectEnd - plan.projectStart + 1) * dayWidth - 4)
+            let pBarRect = CGRect(x: pBarX, y: pBarY, width: pBarW, height: 26)
+            let pBarPath = UIBezierPath(roundedRect: pBarRect, cornerRadius: 9)
+            fillPath(cg, path: pBarPath, color: mix(P.card, color, 0.14))
+            cg.setStrokeColor(color.withAlphaComponent(0.38).cgColor)
+            cg.setLineWidth(1.2)
+            cg.addPath(pBarPath.cgPath)
+            cg.strokePath()
+            let prog = max(0, min(1, plan.progress))
+            if prog > 0 {
+                let pw = min(pBarW, max(4, pBarW * prog))
+                cg.saveGState()
+                cg.addPath(pBarPath.cgPath)
+                cg.clip()
+                fillGradient(cg, rect: CGRect(x: pBarX, y: pBarY, width: pw, height: 26),
+                             colors: [mix(color, .white, 0.18), color],
+                             start: CGPoint(x: pBarX, y: pBarY),
+                             end: CGPoint(x: pBarX + pBarW, y: pBarY + 26))
+                cg.restoreGState()
+            }
+
+            // 任务行
+            let firstTaskY = bodyTop + projectRowH
+            if tasks.isEmpty {
+                drawText("暂无已排期任务", x: textX, baseline: firstTaskY + 28,
+                         font: UIFont.systemFont(ofSize: 11.5, weight: .medium), color: P.muted, maxWidth: textMaxW)
+                drawText("在项目任务中设置起止日期后重新导出", x: timelineX + 18, baseline: firstTaskY + 28,
+                         font: UIFont.systemFont(ofSize: 11, weight: .medium), color: P.muted2, maxWidth: timelineW - 36)
+            } else {
+                for (index, task) in tasks.enumerated() {
+                    let y = firstTaskY + CGFloat(index) * rowH
+                    let centerY = y + rowH / 2
+
+                    // 任务状态圆点 / 对勾
+                    let circleCenter = CGPoint(x: treeX, y: centerY)
+                    if task.done {
+                        fillCircle(cg, center: circleCenter, radius: 5.5, color: color)
+                        cg.setStrokeColor(UIColor.white.cgColor)
+                        cg.setLineWidth(1.6)
+                        cg.setLineCap(.round)
+                        cg.move(to: CGPoint(x: circleCenter.x - 2.8, y: circleCenter.y + 0.2))
+                        cg.addLine(to: CGPoint(x: circleCenter.x - 0.8, y: circleCenter.y + 2.6))
+                        cg.addLine(to: CGPoint(x: circleCenter.x + 3.2, y: circleCenter.y - 2.4))
+                        cg.strokePath()
+                        cg.setLineCap(.butt)
+                    } else {
+                        fillCircle(cg, center: circleCenter, radius: 5.5, color: P.chartBg)
+                        cg.setStrokeColor(color.withAlphaComponent(0.5).cgColor)
+                        cg.setLineWidth(1.4)
+                        cg.addPath(UIBezierPath(ovalIn: CGRect(x: circleCenter.x - 5.5, y: circleCenter.y - 5.5, width: 11, height: 11)).cgPath)
+                        cg.strokePath()
+                    }
+
+                    // 任务名（已完成加删除线）
+                    let titleFont = UIFont.systemFont(ofSize: 12.5, weight: .medium)
+                    let titleText = drawText(task.title, x: textX, baseline: y + 18,
+                                             font: titleFont, color: task.done ? P.muted2 : P.inkSoft, maxWidth: textMaxW)
+                    if task.done {
+                        let tw = textWidth(titleText, font: titleFont)
+                        cg.setStrokeColor(P.muted2.withAlphaComponent(0.8).cgColor)
+                        cg.setLineWidth(1)
+                        cg.move(to: CGPoint(x: textX, y: y + 18 - 4.5))
+                        cg.addLine(to: CGPoint(x: textX + tw, y: y + 18 - 4.5))
+                        cg.strokePath()
+                    }
+                    var meta = "\(task.startDate) 至 \(task.endDate)"
+                    if task.done {
+                        meta += " · 已完成"
+                    } else if task.overdue {
+                        meta += " · 已逾期"
+                    }
+                    drawText(meta, x: textX, baseline: y + 34,
+                             font: UIFont.systemFont(ofSize: 10, weight: .medium),
+                             color: task.overdue ? P.accent : P.muted2, maxWidth: textMaxW)
+
+                    // 任务条
+                    let barY = y + (rowH - 14) / 2
+                    let barX = timelineX + CGFloat(task.startIndex) * dayWidth + 2
+                    let barW = max(8, CGFloat(task.endIndex - task.startIndex + 1) * dayWidth - 4)
+                    let barRect = CGRect(x: barX, y: barY, width: barW, height: 14)
+                    let barPath = UIBezierPath(roundedRect: barRect, cornerRadius: 5.5)
+                    if task.done {
+                        fillPath(cg, path: barPath, color: mix(P.chartBg, color, 0.24))
+                        cg.setStrokeColor(color.withAlphaComponent(0.5).cgColor)
+                        cg.setLineWidth(1)
+                        cg.addPath(barPath.cgPath)
+                        cg.strokePath()
+                        if barW >= 18 {
+                            cg.setStrokeColor(P.inkSoft.withAlphaComponent(0.75).cgColor)
+                            cg.setLineWidth(1.4)
+                            cg.setLineCap(.round)
+                            cg.move(to: CGPoint(x: barX + barW / 2 - 3.5, y: barY + 7))
+                            cg.addLine(to: CGPoint(x: barX + barW / 2 - 1, y: barY + 9.5))
+                            cg.addLine(to: CGPoint(x: barX + barW / 2 + 3.5, y: barY + 4.5))
+                            cg.strokePath()
+                            cg.setLineCap(.butt)
+                        }
+                    } else {
+                        cg.saveGState()
+                        cg.setShadow(offset: CGSize(width: 0, height: 3), blur: 8, color: color.withAlphaComponent(0.22).cgColor)
+                        cg.setFillColor(color.cgColor)
+                        cg.addPath(barPath.cgPath)
+                        cg.fillPath()
+                        cg.restoreGState()
+                        fillGradient(cg, path: barPath,
+                                     colors: [mix(color, .white, 0.22), color],
+                                     start: CGPoint(x: barX, y: barY),
+                                     end: CGPoint(x: barX + barW, y: barY + 14))
+                        if task.overdue {
+                            fillCircle(cg, center: CGPoint(x: barX + barW - 2, y: barY + 2), radius: 3.6, color: P.accent)
+                            cg.setStrokeColor(P.chartBg.cgColor)
+                            cg.setLineWidth(1.8)
+                            cg.addPath(UIBezierPath(ovalIn: CGRect(x: barX + barW - 5.6, y: barY - 1.6, width: 7.2, height: 7.2)).cgPath)
+                            cg.strokePath()
+                        }
+                    }
+                }
+            }
+
+            // 行分隔线
+            cg.setStrokeColor(P.ink.withAlphaComponent(0.10).cgColor)
+            cg.setLineWidth(1)
+            cg.move(to: CGPoint(x: innerX, y: bodyTop + projectRowH))
+            cg.addLine(to: CGPoint(x: innerX + innerW, y: bodyTop + projectRowH))
+            cg.strokePath()
+            if tasks.count > 1 {
+                for i in 0..<(tasks.count - 1) {
+                    let y = firstTaskY + CGFloat(i + 1) * rowH
+                    cg.setStrokeColor(P.ink.withAlphaComponent(0.055).cgColor)
+                    cg.move(to: CGPoint(x: innerX, y: y))
+                    cg.addLine(to: CGPoint(x: innerX + innerW, y: y))
+                    cg.strokePath()
+                }
+            }
+
+            // 今天竖线（身体区域）
+            if let ti = plan.todayIndex {
+                let todayX = timelineX + (CGFloat(ti) + 0.5) * dayWidth
+                cg.setFillColor(P.accent.withAlphaComponent(0.10).cgColor)
+                cg.fill(CGRect(x: todayX - 3, y: bodyTop, width: 6, height: chartBodyH))
+                cg.setStrokeColor(P.accent.cgColor)
+                cg.setLineWidth(2)
+                cg.move(to: CGPoint(x: todayX, y: bodyTop))
+                cg.addLine(to: CGPoint(x: todayX, y: bodyBottom))
+                cg.strokePath()
+            }
+            cg.restoreGState()
+
+            // 图表描边
+            cg.setStrokeColor(P.ink.withAlphaComponent(0.10).cgColor)
+            cg.setLineWidth(1.2)
+            cg.addPath(chartPath.cgPath)
+            cg.strokePath()
+
+            // 今天标签（图表下方）
+            if let ti = plan.todayIndex {
+                let todayX = timelineX + (CGFloat(ti) + 0.5) * dayWidth
+                let pillW: CGFloat = 38
+                let pillH: CGFloat = 17
+                let px = min(max(todayX - pillW / 2, innerX), innerX + innerW - pillW)
+                fillRounded(cg, rect: CGRect(x: px, y: bodyBottom + 6, width: pillW, height: pillH),
+                            radius: pillH / 2, color: P.accent)
+                drawText("今天", x: px + pillW / 2, baseline: bodyBottom + 18,
+                         font: UIFont.systemFont(ofSize: 9.5, weight: .bold), color: .white, alignment: .center)
+            }
+
+            // 页脚
+            let footerFont = UIFont.systemFont(ofSize: 10.5, weight: .medium)
+            let infoCenter = CGPoint(x: innerX + 6, y: footerBaseline - 4)
+            cg.setStrokeColor(P.muted2.withAlphaComponent(0.8).cgColor)
+            cg.setLineWidth(1)
+            cg.addPath(UIBezierPath(ovalIn: CGRect(x: infoCenter.x - 6, y: infoCenter.y - 6, width: 12, height: 12)).cgPath)
+            cg.strokePath()
+            drawText("i", x: infoCenter.x, baseline: infoCenter.y + 3,
+                     font: UIFont.systemFont(ofSize: 8.5, weight: .bold), color: P.muted2, alignment: .center)
+            var footerLeft = "时间轴 \(plan.start) 至 \(plan.end) · \(byDay ? "按天" : "按周")"
+            if plan.skippedTaskCount > 0 {
+                footerLeft += " · 另有 \(plan.skippedTaskCount) 项任务未画出"
+            }
+            drawText(footerLeft, x: innerX + 18, baseline: footerBaseline,
+                     font: footerFont, color: P.muted2, maxWidth: innerW - 240)
+            drawText("由 时迹 导出 · \(today)", x: innerX + innerW, baseline: footerBaseline,
+                     font: footerFont, color: P.muted2, alignment: .right)
+        }
+    }
+
+    // MARK: 颜色与状态
+
+    private static func projectUIColor(_ raw: String) -> UIColor {
+        let hex = raw.trimmed
+        if ShijiConst.isHexColor(hex) { return UIColor(hexString: hex) }
+        return UIColor(hex: 0x1D5648)
+    }
+
+    private static func statusPalette(_ status: String) -> (fg: UIColor, bg: UIColor) {
+        switch status {
+        case "active":
+            return (UIColor(hex: 0x1D5648), UIColor(hex: 0xE3EBE7))
+        case "paused":
+            return (UIColor(hex: 0x8A6A2F), UIColor(hex: 0xF3EAD8))
+        case "done":
+            return (UIColor(hex: 0x2F6B4F), UIColor(hex: 0xE1EEE5))
+        default:
+            return (UIColor(hex: 0x5E554A), UIColor(hex: 0xEFE9DF))
+        }
+    }
+
+    private static func mix(_ a: UIColor, _ b: UIColor, _ t: CGFloat) -> UIColor {
+        var ar: CGFloat = 0, ag: CGFloat = 0, ab: CGFloat = 0, aa: CGFloat = 0
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        _ = a.getRed(&ar, green: &ag, blue: &ab, alpha: &aa)
+        _ = b.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        let k = max(0, min(1, t))
+        return UIColor(red: ar + (br - ar) * k,
+                       green: ag + (bg - ag) * k,
+                       blue: ab + (bb - ab) * k,
+                       alpha: aa + (ba - aa) * k)
+    }
+
+    // MARK: CoreGraphics 小工具
+
+    private static func drawGlow(_ cg: CGContext, center: CGPoint, radius: CGFloat, color: UIColor) {
+        let colors = [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) else { return }
+        cg.saveGState()
+        cg.drawRadialGradient(gradient, startCenter: center, startRadius: 0,
+                              endCenter: center, endRadius: radius, options: [])
+        cg.restoreGState()
+    }
+
+    private static func fillCircle(_ cg: CGContext, center: CGPoint, radius: CGFloat, color: UIColor) {
+        cg.setFillColor(color.cgColor)
+        cg.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+    }
+
+    private static func fillRounded(_ cg: CGContext, rect: CGRect, radius: CGFloat, color: UIColor) {
+        let path = UIBezierPath(roundedRect: rect, cornerRadius: min(radius, min(rect.width, rect.height) / 2))
+        fillPath(cg, path: path, color: color)
+    }
+
+    private static func fillPath(_ cg: CGContext, path: UIBezierPath, color: UIColor) {
+        cg.setFillColor(color.cgColor)
+        cg.addPath(path.cgPath)
+        cg.fillPath()
+    }
+
+    private static func fillGradient(_ cg: CGContext, rect: CGRect, colors: [UIColor], start: CGPoint, end: CGPoint) {
+        fillGradient(cg, path: UIBezierPath(rect: rect), colors: colors, start: start, end: end)
+    }
+
+    private static func fillGradient(_ cg: CGContext, path: UIBezierPath, colors: [UIColor], start: CGPoint, end: CGPoint) {
+        let cgColors = colors.map { $0.cgColor } as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cgColors, locations: [0, 1]) else { return }
+        cg.saveGState()
+        cg.addPath(path.cgPath)
+        cg.clip()
+        cg.drawLinearGradient(gradient, start: start, end: end, options: [])
+        cg.restoreGState()
+    }
+
+    private static func dateParts(_ s: String) -> (y: Int, m: Int, d: Int) {
+        let parts = s.split(separator: "-")
+        if parts.count == 3, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]) {
+            return (y, m, d)
+        }
+        return (1970, 1, 1)
+    }
+
+    // MARK: 文本
+
+    private static func textWidth(_ text: String, font: UIFont) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: font]).width
+    }
+
+    private static func ellipsize(_ text: String, font: UIFont, maxWidth: CGFloat) -> String {
+        guard maxWidth > 0 else { return "" }
+        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        if (text as NSString).size(withAttributes: attrs).width <= maxWidth { return text }
+        let chars = Array(text)
+        var low = 0
+        var high = chars.count
+        var best = "…"
+        while low <= high {
+            let mid = (low + high) / 2
+            let candidate = String(chars.prefix(mid)).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
+            let w = (candidate as NSString).size(withAttributes: attrs).width
+            if w <= maxWidth {
+                best = candidate
+                low = mid + 1
+            } else {
+                high = mid - 1
+            }
+        }
+        return best
+    }
+
+    @discardableResult
+    private static func drawText(
+        _ raw: String,
+        x: CGFloat,
+        baseline: CGFloat,
+        font: UIFont,
+        color: UIColor,
+        alignment: NSTextAlignment = .left,
+        maxWidth: CGFloat? = nil
+    ) -> String {
+        var text = raw
+            .replacingOccurrences(of: "\r\n", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+        if let maxWidth = maxWidth {
+            text = ellipsize(text, font: font, maxWidth: maxWidth)
+        }
+        let para = NSMutableParagraphStyle()
+        para.alignment = alignment
+        para.lineBreakMode = .byTruncatingTail
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: color,
+            .paragraphStyle: para
+        ]
+        let size = (text as NSString).size(withAttributes: attrs)
+        var drawX = x
+        switch alignment {
+        case .right:
+            drawX = x - size.width
+        case .center:
+            drawX = x - size.width / 2
+        default:
+            break
+        }
+        (text as NSString).draw(at: CGPoint(x: drawX, y: baseline - font.ascender), withAttributes: attrs)
+        return text
     }
 }

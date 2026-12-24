@@ -143,6 +143,29 @@ struct TransactionRow: View {
                         .font(.system(size: 11.5))
                         .foregroundColor(Theme.muted)
                         .lineLimit(1)
+                    if !transaction.tags.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(Array(transaction.tags.prefix(3)), id: \.self) { tag in
+                                Text("#\(tag)")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(Theme.primary)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule(style: .continuous).fill(Theme.primarySoft)
+                                    )
+                            }
+                            if transaction.tags.count > 3 {
+                                Text("+\(transaction.tags.count - 3)")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(Theme.muted2)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 2)
+                            }
+                        }
+                        .padding(.top, 1)
+                    }
                 }
                 Spacer(minLength: 6)
                 NumericText(

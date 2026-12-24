@@ -2,6 +2,8 @@ package com.shiji.app.ui
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -67,11 +71,17 @@ import com.shiji.app.buildGanttLayout
 import com.shiji.app.diffDays
 import com.shiji.app.formatDateRange
 import com.shiji.app.formatMoney
+import com.shiji.app.ganttExportFilename
+import com.shiji.app.ganttPngBytes
+import com.shiji.app.hasGanttSchedule
 import com.shiji.app.projectProgress
 import com.shiji.app.projectSpent
 import com.shiji.app.relativeDayLabel
 import com.shiji.app.shijiColors
 import com.shiji.app.todayStr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -191,7 +201,11 @@ fun ProjectDetailScreen(
                     }
                 }
                 item {
-                    SectionHeader(index = "02", title = "甘特图")
+                    SectionHeader(
+                        index = "02",
+                        title = "甘特图",
+                        trailing = { GanttExportButton(project = project, today = today) },
+                    )
                 }
                 item {
                     SectionCard(padding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {
@@ -287,6 +301,78 @@ fun ProjectDetailScreen(
             onDismiss = { pendingDeleteTask = null },
         )
     }
+}
+
+@Composable
+private fun GanttExportButton(project: Project, today: String) {
+    val context = LocalContext.current
+    val c = shijiColors()
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    var pendingPng by remember { mutableStateOf<ByteArray?>(null) }
+
+    val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val bytes = pendingPng
+        pendingPng = null
+        if (uri == null || bytes == null) {
+            exporting = false
+        } else {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        val output = context.contentResolver.openOutputStream(uri)
+                        if (output == null) {
+                            false
+                        } else {
+                            output.use { it.write(bytes) }
+                            true
+                        }
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                exporting = false
+                if (ok) {
+                    toast(context, "项目甘特图已导出（PNG）")
+                } else {
+                    toast(context, "导出失败，请重试")
+                }
+            }
+        }
+    }
+
+    fun exportGantt() {
+        if (exporting) return
+        if (!hasGanttSchedule(project)) {
+            toast(context, "项目还没有排期，先填写项目周期或任务日期")
+            return
+        }
+        exporting = true
+        scope.launch {
+            val bytes = withContext(Dispatchers.Default) {
+                try {
+                    ganttPngBytes(project, today)
+                } catch (_: Exception) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+            }
+            if (bytes == null) {
+                exporting = false
+                toast(context, "导出失败，请重试")
+                return@launch
+            }
+            pendingPng = bytes
+            savePng.launch(ganttExportFilename(project, today))
+        }
+    }
+
+    TextAction(
+        text = if (exporting) "导出中…" else "导出甘特图",
+        onClick = { exportGantt() },
+        color = if (exporting) c.muted else null,
+    )
 }
 
 @Composable
