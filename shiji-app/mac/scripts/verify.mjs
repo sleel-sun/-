@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,29 @@ const checks = [];
 function check(name, ok, detail = '') {
   checks.push({ name, ok: !!ok, detail });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+}
+
+// 找出目录树中悬空的符号链接（链接目标不存在）。DMG 内链接悬空会让 app 启动时 dyld 直接崩溃。
+function danglingSymlinks(root) {
+  const broken = [];
+  const scan = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const p = path.join(dir, e.name);
+      if (e.isSymbolicLink()) {
+        if (!existsSync(p)) broken.push(`${path.relative(root, p)} -> ${readlinkSync(p)}`);
+      } else if (e.isDirectory()) {
+        scan(p);
+      }
+    }
+  };
+  scan(root);
+  return broken;
 }
 
 console.log('== 渲染层与 App 包 ==');
@@ -152,6 +175,11 @@ for (const arch of ARCHES) {
           check('dmg 含卷图标 .VolumeIcon.icns', existsSync(path.join(mountPoint, '.VolumeIcon.icns')));
           const appName = `Shiji-macOS-${arch}.app`;
           check('dmg 含 Shiji.app 与 Applications 链接', existsSync(path.join(mountPoint, 'Shiji.app', 'Contents', 'Info.plist')) && existsSync(path.join(mountPoint, 'Applications')));
+          const dmgAppDir = path.join(mountPoint, 'Shiji.app');
+          const dmgFramework = path.join(dmgAppDir, 'Contents', 'Frameworks', 'Electron Framework.framework', 'Electron Framework');
+          check('dmg 内 Electron Framework 可加载（符号链接有效）', existsSync(dmgFramework));
+          const brokenLinks = danglingSymlinks(dmgAppDir);
+          check('dmg 内无悬空符号链接', brokenLinks.length === 0, brokenLinks.slice(0, 5).join(', '));
         }
       } finally {
         if (mounted) {

@@ -9,7 +9,7 @@
 // Finder 自动化失败时回退为普通 DMG（无背景/无布局，安装仍可用），不阻断发布。
 
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, copyFile, cp, rm, stat, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, copyFile, cp, readdir, readlink, rm, stat, symlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -115,6 +115,30 @@ function applyVolumeIcon({ run, mountDir }) {
   return false;
 }
 
+// 列出目录树中的所有绝对路径符号链接（相对链接随 bundle 迁移仍然有效）。
+export async function findAbsoluteSymlinks(root) {
+  const found = [];
+  async function walk(dir) {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const p = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        const target = await readlink(p);
+        if (path.isAbsolute(target)) found.push(`${path.relative(root, p)} -> ${target}`);
+      } else if (entry.isDirectory()) {
+        await walk(p);
+      }
+    }
+  }
+  await walk(root);
+  return found;
+}
+
 export async function buildDmg({
   appPath,
   dmgPath,
@@ -143,7 +167,17 @@ export async function buildDmg({
   try {
     await mkdir(stageDir, { recursive: true });
     await mkdir(mountDir, { recursive: true });
-    await cp(appPath, path.join(stageDir, DMG_BRAND.appName), { recursive: true, preserveTimestamps: true });
+    // verbatimSymlinks 必须为 true：Node 的 fs.cp 默认（false）会把符号链接改写成指向源树的绝对路径，
+    // 而源树在用户机器上不存在，DMG 里的 Electron Framework 链接就会悬空、启动即 dyld 崩溃。
+    await cp(appPath, path.join(stageDir, DMG_BRAND.appName), {
+      recursive: true,
+      preserveTimestamps: true,
+      verbatimSymlinks: true,
+    });
+    const absoluteLinks = await findAbsoluteSymlinks(path.join(stageDir, DMG_BRAND.appName));
+    if (absoluteLinks.length) {
+      throw new Error(`stage 中的 app 含绝对符号链接（DMG 内会悬空）：${absoluteLinks.slice(0, 5).join(', ')}`);
+    }
     await symlink('/Applications', path.join(stageDir, DMG_BRAND.applicationsName));
 
     run('hdiutil', ['create', '-volname', DMG_BRAND.volumeName, '-srcfolder', stageDir, '-ov', '-format', 'UDRW', '-fs', 'HFS+', rwPath]);
