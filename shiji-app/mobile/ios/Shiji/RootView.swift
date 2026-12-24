@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 // MARK: - 导航路由
 
@@ -262,12 +263,26 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.22), value: store.toast?.id)
         .shijiTheme(store)
+        .onAppear { openPendingReminderEvent() }
+        .onReceive(NotificationCenter.default.publisher(for: .shijiOpenEvent)) { note in
+            if let id = note.object as? String {
+                ReminderScheduler.pendingOpenEventId = nil
+                router.sheet = .eventEditor(id)
+            }
+        }
         .sheet(item: $router.sheet) { sheet in
             sheetContent(sheet)
                 .environmentObject(store)
                 .environmentObject(router)
                 .shijiTheme(store)
         }
+    }
+
+    /// 冷启动点通知时，等 RootView 出现后再打开对应日程。
+    private func openPendingReminderEvent() {
+        guard let id = ReminderScheduler.pendingOpenEventId else { return }
+        ReminderScheduler.pendingOpenEventId = nil
+        router.sheet = .eventEditor(id)
     }
 
     @ViewBuilder

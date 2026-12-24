@@ -51,6 +51,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val store = (application as ShijiApplication).store
+        // 默认开启「系统通知」：Android 13+ 首次启动主动申请通知权限，否则提醒根本弹不出来。
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            store.state.value.settings.desktopNotify &&
+            !RemindersPermission.canPost(this)
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
+        }
         setContent {
             val state by store.state.collectAsState()
             val dark = state.settings.theme == "dark"
@@ -63,6 +70,23 @@ class MainActivity : ComponentActivity() {
                 AppRoot(state = state, store = store)
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATION_REQUEST) {
+            // 授权后重排一次，把已经到点的提醒补发出来。
+            val store = (application as ShijiApplication).store
+            Reminders.reschedule(this, store.state.value)
+        }
+    }
+
+    companion object {
+        private const val NOTIFICATION_REQUEST = 1001
     }
 }
 

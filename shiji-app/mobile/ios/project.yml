@@ -21,7 +21,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app
-        MARKETING_VERSION: 2.0.1
+        MARKETING_VERSION: 2.0.2
         CURRENT_PROJECT_VERSION: 2
         INFOPLIST_FILE: Shiji/Info.plist
         GENERATE_INFOPLIST_FILE: NO

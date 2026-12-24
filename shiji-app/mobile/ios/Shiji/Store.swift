@@ -171,7 +171,12 @@ final class Store: ObservableObject {
     }
 
     func refreshReminders() {
-        reminders.rebuild(events: state.events, settings: state.settings)
+        reminders.authorizationStatus { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.reminders.rebuild(events: self.state.events, settings: self.state.settings)
+            }
+        }
     }
 
     // MARK: - 日程

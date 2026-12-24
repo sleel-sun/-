@@ -25,6 +25,8 @@ object Reminders {
 
     private const val PREFS = "shiji_reminders"
     private const val KEY_CODES = "scheduled_codes"
+    private const val KEY_FIRED = "fired_v1"
+    private const val FIRED_KEEP_MS = 30L * 24 * 60 * 60 * 1000
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -67,6 +69,40 @@ object Reminders {
         val arr = JSONArray()
         codes.forEach { arr.put(it) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_CODES, arr.toString()).apply()
+    }
+
+    private fun readFired(context: Context): MutableMap<String, Long> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_FIRED, null)
+            ?: return mutableMapOf()
+        val out = mutableMapOf<String, Long>()
+        try {
+            val obj = org.json.JSONObject(raw)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optLong(k, 0L)
+                if (v > 0L) out[k] = v
+            }
+        } catch (_: Exception) {
+            return mutableMapOf()
+        }
+        return out
+    }
+
+    private fun writeFired(context: Context, fired: Map<String, Long>) {
+        val obj = org.json.JSONObject()
+        for ((k, v) in fired) obj.put(k, v)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_FIRED, obj.toString()).apply()
+    }
+
+    private fun eventEndAt(event: Event): Long? {
+        if (event.allDay) {
+            val base = localMillis(event.date, "23:59") ?: return null
+            return base + 59_999L
+        }
+        val end = if (isValidTime(event.end)) event.end else "23:59"
+        return localMillis(event.date, end)
     }
 
     private fun baseIntent(context: Context): Intent =
@@ -122,6 +158,8 @@ object Reminders {
         val used = mutableSetOf<Int>()
         val scheduled = mutableListOf<Int>()
         val sound = state.settings.reminderSound
+        val fired = readFired(app).filterValues { it > now - FIRED_KEEP_MS }.toMutableMap()
+        var firedChanged = false
 
         state.events
             .asSequence()
@@ -129,7 +167,30 @@ object Reminders {
             .sortedWith(compareBy<Event> { it.date }.thenBy { it.start }.thenBy { it.id })
             .forEach { event ->
                 val at = reminderAt(event) ?: return@forEach
-                if (at <= now) return@forEach
+                val endAt = eventEndAt(event) ?: return@forEach
+                if (now > endAt) return@forEach
+                if (at <= now) {
+                    // 提醒时间已过但日程还没结束：立刻补发一次（和网页端一致），每条只补一次。
+                    val key = "${event.id}|$at"
+                    if (fired.containsKey(key)) return@forEach
+                    if (RemindersPermission.canPost(app)) {
+                        fired[key] = now
+                        firedChanged = true
+                        val dateText = if (isValidDate(event.date)) dayLabel(event.date) else event.date
+                        val timeText = listOf(dateText, eventTimeText(event))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                        ReminderNotifier.notify(
+                            context = app,
+                            notificationId = key.hashCode(),
+                            title = event.title.ifBlank { "日程提醒" },
+                            timeText = timeText,
+                            note = event.note.take(160),
+                            sound = sound,
+                        )
+                    }
+                    return@forEach
+                }
                 val code = stableCode(event.id, at, used)
                 val intent = baseIntent(app).apply {
                     putExtra(EXTRA_EVENT_ID, event.id)
@@ -166,6 +227,7 @@ object Reminders {
                 if (ok) scheduled.add(code)
             }
         writeCodes(app, scheduled)
+        if (firedChanged) writeFired(app, fired)
     }
 
     /** 下一次会触发的提醒时间（用于设置页提示/调试；无则 null）。 */
