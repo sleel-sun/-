@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#1d5648"/>
-  <g fill="none" stroke="#fdfbf7" stroke-width="22.2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="256" cy="256" r="91"/>
-    <path d="M256 200.4V256l37.4 23.2"/>
-    <path d="M256 124.6v20.2M256 367.4v20.2M124.6 256h20.2M367.4 256h20.2"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="时迹"><title>时迹 SHIJI</title><rect width="512" height="512" fill="#1D5648"/><g transform="translate(256 256) scale(0.85) translate(-256 -256)"><g fill="none" stroke="#FDFBF7" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/></g><circle cx="397" cy="320" r="34" fill="#E26043"/></g></svg>

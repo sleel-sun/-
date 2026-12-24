@@ -1,6 +1,6 @@
 {
   "name": "shiji-app",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "时迹：把日程、项目和费用放在一起的日程管理应用，支持本地存储与可选的账号云同步。",
@@ -9,6 +9,8 @@
     "test": "node --test tests/*.test.mjs",
     "sync": "node sync-server.mjs",
     "brand:assets": "node scripts/build-brand-assets.mjs",
-    "brand:mac": "node mac/scripts/build-icons.mjs"
+    "brand:mac": "node mac/scripts/build-icons.mjs",
+    "brand:board": "node scripts/build-brand-board.mjs",
+    "dmg:background": "node scripts/build-dmg-background.mjs"
   }
 }

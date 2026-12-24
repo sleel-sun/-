@@ -68,22 +68,25 @@ function iconHtml(svg, size) {
 }
 
 function trayTemplateHtml(size) {
-  // 与网页 brandMark 同一几何（圆 + 指针 + 四向刻度），单色模板图由系统着色。
+  // 与网页 brandMark 同一「时印」几何（几何“时” + 朱砂点），单色模板图由系统着色。
+  // 菜单栏用紧视图裁切，16px 下仍保留“日 / 寸 / 点”三处识别特征。
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;background:transparent;width:${size}px;height:${size}px;overflow:hidden}
   </style></head><body>
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${size}" height="${size}">
-      <g fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="16" cy="16" r="9"/>
-        <path d="M16 10.5V16l3.7 2.3"/>
-        <path d="M16 3v2M16 27v2M3 16h2M27 16h2"/>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="64 80 384 352" width="${size}" height="${size}">
+      <g fill="none" stroke="#000000" stroke-width="38" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="101" y="134" width="126" height="244" rx="33"/>
+        <path d="M101 256h126"/>
+        <path d="M279 170h112"/>
+        <path d="M335 116v254c0 22-16 34-42 30l-24-4"/>
       </g>
+      <circle cx="397" cy="320" r="34" fill="#000000"/>
     </svg>
   </body></html>`;
 }
 
 function trayColorHtml(svg, size) {
-  // 直接使用根目录 icon.svg（与网页 brandMark 同一几何），不再内联旧几何。
+  // 直接使用根目录 icon.svg（与网页 brandMark 同一「时印」几何）。
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;background:transparent;width:${size}px;height:${size}px;overflow:hidden}
     img{display:block;width:${size}px;height:${size}px}

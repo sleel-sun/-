@@ -103,7 +103,7 @@ npm run sync            # 等价于 node sync-server.mjs，默认 http://0.0.0.0
 
 | 目标 | 入口 | 产物 / 状态 |
 | --- | --- | --- |
-| macOS 桌面应用 + 菜单栏插件 | `mac/`（Electron 45.8.2，`com.shiji.app`） | `release/mac/Shiji-macOS-arm64.zip`、`release/mac/Shiji-macOS-x64.zip`，解压后为 `Shiji.app` |
+| macOS 桌面应用 + 菜单栏插件 | `mac/`（Electron 45.8.2，`com.shiji.app`） | `release/mac/Shiji-macOS-arm64.zip`、`release/mac/Shiji-macOS-x64.zip`，以及 macOS 上生成的 `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg`（拖入安装） |
 | 手机端（原生） | `mobile/ios/`（SwiftUI，XcodeGen）、`mobile/android/`（Kotlin + Jetpack Compose） | APK 与 IPA 由 GitHub Actions 远端构建（见下） |
 
 打包与校验：
@@ -127,7 +127,7 @@ macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口�
 | --- | --- | --- |
 | Android APK | `shiji-android-debug-apk` → `app-debug.apk` | JDK 17 + Gradle 8.11.1，`gradle :app:assembleDebug --no-daemon`（Android SDK Platform 35、Build-Tools 35.0.0），debug 签名；构建日志在 `shiji-android-build-log` |
 | iOS IPA | `shiji-ios-unsigned-ipa` → `Shiji-iOS-unsigned.ipa` | 用 XcodeGen 从 `project.yml` 生成 `Shiji.xcodeproj`，`iphoneos` Release 未签名构建并封装成 `Payload/Shiji.app`；构建日志在 `shiji-ios-build-log`；真机安装前需自行重签 |
-| macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` | 与本地 `npm run package:mac` 相同（macOS 上由 `hdiutil` 生成 UDZO 磁盘映像，内含 `Shiji.app` 与 `Applications` 链接） |
+| macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` | 与本地 `npm run package:mac` 相同（macOS 上由 `mac/scripts/dmg.mjs` 生成 UDZO 磁盘映像，内含 `Shiji.app` 与 `Applications` 链接，盘面带「时印」品牌背景、卷图标与图标布局，失败时回退为普通 DMG） |
 
 每次运行的结论、产物大小与构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。
 
@@ -141,7 +141,7 @@ macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口�
 npm test
 ```
 
-使用 Node 内置测试运行器，覆盖日期与月历计算、周视图日期、示例数据汇总、分类统计、账目校验、存储读写与损坏回退、备份导入校验、项目超支与逾期判断、任务日期归一化、甘特图布局（日 / 周缩放、月份与周标记、最小跨度并保证今天可见）、新增任务日期建议与自动排期、项目甘特图导出（导出文件名与项目名清理、日 / 周刻度自动选择、画布与卡片尺寸计算、未排期任务与空项目提示行、逾期标记、时间条边界与最小宽度、超长周期缩放上限），以及提醒值校验、提醒时间计算、稍后提醒重新触发、未来 7 天提醒列表和提醒日志读写等模型逻辑，并覆盖天气代码映射、预报归一化、5 天窗口、Open-Meteo 请求地址、地点校验、缓存 TTL 与响应解析，笔记校验、标签归一化与去重、栏目 / 标签统计、笔记筛选排序、字数与摘要、旧数据兼容、笔记关联项目与附件元数据、Markdown 渲染与不安全链接过滤，以及 AI 配置归一化、接口地址 / 请求体构造、笔记 AI 动作与标签解析、助手上下文与对话持久化、SSE 流式解析与错误映射、附件校验与 dataURL 往返、语音识别控制器的中间态与终态结果，以及账目标签归一化、报销支出筛选与排序、标签统计、默认报销区间、文件命名与 CSV 布局 / 转义（95 个用例，全部通过）。业务界面另外用真实浏览器（Playwright + Chromium）走通 15 个端到端场景：创建日程、勾选完成、记账校验、项目任务联动、账本筛选、预算设置、备份导出导入、命令面板、主题持久化、刷新保留和移动端布局；项目甘特图另用脚本验证日 / 周切换、日期编辑与校验、新增任务自动排期、自动排期按钮、状态筛选、弹窗取消与重渲染后的时间轴滚动位置保留，以及 1440px 桌面、390px 手机与深色外观；按项目导出甘特图也用脚本验证了清单卡片与甘特图行内的下载入口、导出的 PNG 尺寸与内容、空项目与长周期自动周视图、手机端按钮尺寸与名称不截断。动态交互另有脚本覆盖任务时间戳、纸屑、缩放原点、手机预览切换和 JSON 数据导入等；知识库界面用独立脚本走通搜索（含 `#标签`）、栏目 / 标签筛选、排序、新建（含 Markdown 预览）、阅读、编辑置顶、删除、刷新保留、命令面板检索以及桌面 1440px 与手机 393px 布局；新增功能另用脚本（Mock Open-Meteo 与 OpenAI 兼容接口）走通 AI 设置与测试连接、笔记关联项目与项目筛选、添加图片 / 文档附件并在阅读器查看与刷新后保留、笔记 AI 摘要、助手流式对话、保存回复为笔记、引用笔记上下文、对话历史持久化、语音按钮状态，以及桌面与手机 393px 布局（无横向溢出）；弹窗可访问性检查覆盖未命名按钮、重复 ID、未关联标签的输入框与横向溢出（均为 0）。同步功能另有单测（修订号与墓碑、合并交换律 / 幂等性、墓碑裁剪、本机专属设置保留、附件引用裁剪、账号输入校验与服务器注册 / 登录 / 合并 / 删除 / 退出 / 静态资源，共 69 个用例全部通过）与真实双浏览器上下文 E2E（注册、新设备登录拉取、双端新增、手动同步合并、删除传播、退出登录，无控制台错误）。桌面外壳的菜单栏、托盘、命令桥与打包通过 `mac/scripts/verify.mjs` 校验。
+使用 Node 内置测试运行器，覆盖日期与月历计算、周视图日期、示例数据汇总、分类统计、账目校验、存储读写与损坏回退、备份导入校验、项目超支与逾期判断、任务日期归一化、甘特图布局（日 / 周缩放、月份与周标记、最小跨度并保证今天可见）、新增任务日期建议与自动排期、项目甘特图导出（导出文件名与项目名清理、日 / 周刻度自动选择、画布与卡片尺寸计算、未排期任务与空项目提示行、逾期标记、时间条边界与最小宽度、超长周期缩放上限），以及提醒值校验、提醒时间计算、稍后提醒重新触发、未来 7 天提醒列表和提醒日志读写等模型逻辑，并覆盖天气代码映射、预报归一化、5 天窗口、Open-Meteo 请求地址、地点校验、缓存 TTL 与响应解析，笔记校验、标签归一化与去重、栏目 / 标签统计、笔记筛选排序、字数与摘要、旧数据兼容、笔记关联项目与附件元数据、Markdown 渲染与不安全链接过滤，以及 AI 配置归一化、接口地址 / 请求体构造、笔记 AI 动作与标签解析、助手上下文与对话持久化、SSE 流式解析与错误映射、附件校验与 dataURL 往返、语音识别控制器的中间态与终态结果，以及账目标签归一化、报销支出筛选与排序、标签统计、默认报销区间、文件命名与 CSV 布局 / 转义、品牌母版与几何 / 配色 / 字体 / 各端资产与打包托管一致性、安装器盘面背景尺寸（660×420 / 1320×840）、Finder 布局脚本、DMG 构建流程与失败回退（110 个用例，全部通过）。业务界面另外用真实浏览器（Playwright + Chromium）走通 15 个端到端场景：创建日程、勾选完成、记账校验、项目任务联动、账本筛选、预算设置、备份导出导入、命令面板、主题持久化、刷新保留和移动端布局；项目甘特图另用脚本验证日 / 周切换、日期编辑与校验、新增任务自动排期、自动排期按钮、状态筛选、弹窗取消与重渲染后的时间轴滚动位置保留，以及 1440px 桌面、390px 手机与深色外观；按项目导出甘特图也用脚本验证了清单卡片与甘特图行内的下载入口、导出的 PNG 尺寸与内容、空项目与长周期自动周视图、手机端按钮尺寸与名称不截断。动态交互另有脚本覆盖任务时间戳、纸屑、缩放原点、手机预览切换和 JSON 数据导入等；知识库界面用独立脚本走通搜索（含 `#标签`）、栏目 / 标签筛选、排序、新建（含 Markdown 预览）、阅读、编辑置顶、删除、刷新保留、命令面板检索以及桌面 1440px 与手机 393px 布局；新增功能另用脚本（Mock Open-Meteo 与 OpenAI 兼容接口）走通 AI 设置与测试连接、笔记关联项目与项目筛选、添加图片 / 文档附件并在阅读器查看与刷新后保留、笔记 AI 摘要、助手流式对话、保存回复为笔记、引用笔记上下文、对话历史持久化、语音按钮状态，以及桌面与手机 393px 布局（无横向溢出）；弹窗可访问性检查覆盖未命名按钮、重复 ID、未关联标签的输入框与横向溢出（均为 0）。同步功能另有单测（修订号与墓碑、合并交换律 / 幂等性、墓碑裁剪、本机专属设置保留、附件引用裁剪、账号输入校验与服务器注册 / 登录 / 合并 / 删除 / 退出 / 静态资源，共 69 个用例全部通过）与真实双浏览器上下文 E2E（注册、新设备登录拉取、双端新增、手动同步合并、删除传播、退出登录，无控制台错误）。桌面外壳的菜单栏、托盘、命令桥与打包通过 `mac/scripts/verify.mjs` 校验。
 
 ## 目录
 
@@ -154,9 +154,13 @@ shiji-app/
 ├─ icon.svg                应用图标（圆角，网页/PWA/macOS）
 ├─ icon-maskable.svg       满版方形图标（maskable 用途）
 ├─ apple-touch-icon.png    iOS 添加到主屏幕图标（180）
+├─ assets/fonts/           品牌字标字体子集（「时迹」两字）与 OFL 授权
+├─ brand/                  品牌母版：时印标识、字标、组合、品牌规范与可编辑总览板
 ├─ styles.css              设计系统、组件与响应式样式
 ├─ scripts/
-│  └─ build-brand-assets.mjs 生成 iOS/Android/PWA 图标与开屏图（Playwright 渲染，写入 mobile/brand/）
+│  ├─ build-brand-assets.mjs 生成 iOS/Android/PWA 图标与开屏图（Playwright 渲染，写入 mobile/brand/）
+│  ├─ build-brand-board.mjs  渲染品牌总览板到 docs/brand/
+│  └─ build-dmg-background.mjs 渲染 macOS 安装器盘面（mac/dmg/background.png 与 @2x）
 ├─ src/
 │  ├─ app.js               状态、渲染、事件与弹窗
 │  ├─ model.js             纯数据逻辑与校验
@@ -183,26 +187,35 @@ shiji-app/
 ├─ tests/gantt-export.test.mjs 甘特图导出布局与排版单测
 ├─ tests/nav.test.mjs      底栏标签渲染与样式唯一来源回归单测
 ├─ tests/reimbursement.test.mjs 账目标签与报销导出单测
+├─ tests/brand.test.mjs    品牌母版、几何、字体与各端资产一致性回归
+├─ tests/dmg.test.mjs      安装器盘面、Finder 布局脚本与 DMG 构建回退回归
 ├─ mac/                    Electron macOS 外壳、菜单栏插件与打包脚本
+│  ├─ dmg/                 安装器盘面：background.html 模板与 1x / 2x 渲染图
+│  └─ scripts/dmg.mjs      品牌化 DMG 构建（UDRW 挂载布局 → UDZO，含回退）
 ├─ mobile/                 手机端原生工程：ios/（SwiftUI + XcodeGen）、android/（Kotlin + Jetpack Compose）、brand/（两端图标素材）、NATIVE_SPEC.md（原生端共同契约）
-├─ release/mac/            macOS arm64 / x64 安装 zip
+├─ release/mac/            macOS arm64 / x64 安装 zip 与 dmg
 ├─ release/mobile/         移动端发布说明（未附原生二进制）
-└─ docs/screenshots/       README 截图
+└─ docs/                   screenshots/（README 截图）与 brand/（品牌总览板渲染图）
 ```
 
 ## 设计说明
 
-- 视觉以“宣纸暖白 + 松墨绿 + 朱砂橙”为基调：墨绿负责主操作与进度，橙色只用于提醒和超支，避免整页高饱和。
-- 标题用 Noto Serif SC，数字和控件用系统无衬线字体；金额使用等宽数字，账目对齐不跳动。
+![时迹品牌识别总览](docs/brand/brand-board.png)
+
+- 品牌标识为「时印」：松墨绿方印里一枚几何「时」，右下朱砂点既是「寸」的末点，也是每一次记录留下的痕迹。网页开屏、PWA、iOS/Android 图标、macOS 应用与菜单栏、原生启动背景、macOS 安装器盘面共用同一几何与配色；设计说明、母版与组合规则见 [`brand/README.md`](brand/README.md)。
+- 视觉以“宣纸白 + 松墨绿 + 朱砂”为基调：墨绿负责主操作与进度，朱砂只用于落点、提醒和超支，避免整页高饱和；纸白与墨色负责留白和阅读。
+- 品牌字标与开屏用 Noto Serif SC（应用内嵌「时迹」两字子集）；界面、数字和控件回到系统无衬线字体，金额使用等宽数字，账目对齐不跳动。
 - 桌面端是固定侧栏 + 宽工作区，网页版移动端底部入口为总览、日历、项目、账本、知识、助手与设置，所有弹窗用原生 `<dialog>`，支持键盘 Esc 关闭、焦点回填与点击遮罩关闭；原生手机端沿用同一套配色与 5 个底栏入口（总览、日历、项目、账本、知识），助手与设置放在顶栏。
 - 支持 `prefers-reduced-motion`，对动效敏感的系统设置会自动减少过渡。
-- 品牌标识统一为 header 的时钟方印（深绿底 + 白色四向刻度钟）：网页开屏、PWA 图标、iOS/Android 图标与系统启动画面、macOS 应用/菜单栏图标都用同一几何与配色。改图标时先改 `icon.svg` 与 `icon-maskable.svg`，再重新生成资产（见下）。
+- 改标识时先改 `brand/shiji-*.svg` 母版，再同步根目录 `icon.svg` / `icon-maskable.svg` 并重新生成各端资产；不要从平台 PNG 反推母版。
 
 ```bash
 # 网页/PWA + iOS + Android 图标与开屏图（需要 Playwright 与 Chromium）
 PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:assets
 # macOS icns / 菜单栏托盘（由 build-icons 生成）
 PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:mac
+# 品牌总览板 PNG（读取 brand/brand-board.html）
+PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:board
 ```
 
 ## 已知边界

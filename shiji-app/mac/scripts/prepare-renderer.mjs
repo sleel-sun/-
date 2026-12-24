@@ -11,7 +11,17 @@ const rootDir = path.resolve(macDir, '..');
 const outDir = path.join(macDir, 'renderer');
 
 // 渲染层白名单：根目录里只有这些属于离线渲染器。
-const ENTRIES = ['index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'src'];
+const ENTRIES = [
+  'index.html',
+  'styles.css',
+  'icon.svg',
+  'icon-maskable.svg',
+  'apple-touch-icon.png',
+  'manifest.webmanifest',
+  'sw.js',
+  'src',
+  'assets',
+];
 
 async function walk(dir) {
   let files = 0;

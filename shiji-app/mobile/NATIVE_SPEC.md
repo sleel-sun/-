@@ -7,7 +7,7 @@
 - iOS：`shiji-app/mobile/ios/` — XcodeGen 工程（`project.yml`），源码目录 `Shiji/`，资源 `Shiji/Assets.xcassets`。工程名 `Shiji`，scheme `Shiji`，target `Shiji`，iOS 16.0+。
 - Android：`shiji-app/mobile/android/` — Gradle KTS 工程，module `:app`，包名/namespace/applicationId `com.shiji.app`。minSdk 26，compileSdk 35，targetSdk 35。
 - 应用显示名「时迹」，版本 `2.0.0`（iOS MARKETING_VERSION 2.0.0；Android versionName 2.0.0）。
-- 品牌：主色 `#1d5648`；iOS 图标取 `shiji-app/mobile/brand/ios/AppIcon.appiconset/AppIcon-512@2x.png`（1024 满版，需写 Contents.json 单尺寸 1024）；Android 图标取 `shiji-app/mobile/brand/android/res/`（mipmap + values/colors.xml + values-night/colors.xml + values/ic_launcher_background.xml，需补 mipmap-anydpi-v26/ic_launcher.xml、ic_launcher_round.xml）。
+- 品牌：标识为「时印」（松墨绿方印 + 几何「时」+ 朱砂落点），主色 `#1d5648`，规范见 `shiji-app/brand/README.md`；iOS 图标取 `shiji-app/mobile/brand/ios/AppIcon.appiconset/AppIcon-512@2x.png`（1024 满版，需写 Contents.json 单尺寸 1024）；Android 图标取 `shiji-app/mobile/brand/android/res/`（mipmap + values/colors.xml + values-night/colors.xml + values/ic_launcher_background.xml，需补 mipmap-anydpi-v26/ic_launcher.xml、ic_launcher_round.xml，并声明 `monochrome` 层复用前景字形）。
 - 中文界面。禁止 emoji 充当图标（用 SF Symbols / Material Icons）。
 
 ## 1. 数据模型（与 Web 端 JSON 完全一致）
@@ -187,7 +187,7 @@ hero（总览 / 顶部卡片可用）：`#1d5648` 底、`#f7f4ee` 字。
 - 主题：`values/themes.xml` 定义 `Theme.Shiji.Starting`（parent `Theme.SplashScreen`，`windowSplashScreenBackground=@color/splash_background`、`postSplashScreenTheme=@style/Theme.Shiji`）与 `Theme.Shiji`（parent `android:Theme.Material.Light.NoActionBar`）；`values-night/themes.xml` 的 `Theme.Shiji` parent `android:Theme.Material.NoActionBar`。MainActivity `installSplashScreen()` 后再 `setContent`。
 - JSON：`org.json.JSONObject/JSONArray`（Android 内置）手写解析/序列化；数值统一 `Long`（毫秒时间戳）/`Double`。
 - 本地状态用 `StateFlow`/`mutableStateOf` 持有一个不可变 `AppState` data class；写盘 `Dispatchers.IO`。
-- 图标：`mipmap-anydpi-v26/ic_launcher.xml` + `ic_launcher_round.xml` 自适应图标引用 `@color/ic_launcher_background` 与 `@mipmap/ic_launcher_foreground`；亮/暗 `values/colors.xml`、`values-night/colors.xml` 用品牌目录里的文件。
+- 图标：`mipmap-anydpi-v26/ic_launcher.xml` + `ic_launcher_round.xml` 自适应图标引用 `@color/ic_launcher_background` 与 `@mipmap/ic_launcher_foreground`，并用 `monochrome` 层复用前景字形（Android 13+ 主题图标）；亮/暗 `values/colors.xml`、`values-night/colors.xml` 用品牌目录里的文件。
 - 需要能通过 `gradle :app:assembleDebug`（无签名配置，debug 默认签名即可）。
 
 ## 10. 验收

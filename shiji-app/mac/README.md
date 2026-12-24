@@ -13,8 +13,8 @@
 | `../release/mac/arm64/Shiji.app` | 未压缩 bundle（arm64） |
 | `../release/mac/x64/Shiji.app` | 未压缩 bundle（x64） |
 
-- Electron 45.8.2，ad-hoc 签名（identity `-`），bundle id `com.shiji.app`，版本 2.0.1。
-- zip 根目录就是 `Shiji.app`，拖进「应用程序」即可；dmg 内含 `Shiji.app` 与 `Applications` 快捷方式，打开后拖入即可（UDZO 压缩、卷名「时迹」）。
+- Electron 45.8.2，ad-hoc 签名（identity `-`），bundle id `com.shiji.app`，版本 2.2.0。
+- zip 根目录就是 `Shiji.app`，拖进「应用程序」即可；dmg 内含 `Shiji.app` 与 `Applications` 快捷方式，打开后拖入即可（UDZO 压缩、卷名「时迹」；盘面背景与卷图标按「时印」品牌母版生成，见 `mac/dmg/`）。
 - 首次打开：Finder 右键 `Shiji.app` → 打开 → 再点「打开」，或终端执行 `xattr -dr com.apple.quarantine "/Applications/Shiji.app"`。
 
 ## 架构
@@ -91,7 +91,7 @@ npm run package:mac:host     # 仅 macOS：按本机架构打包
 npm run verify               # 校验 renderer 一致性、asar 内容、Info.plist、图标、Mach-O 架构、zip 完整性，以及 macOS 上的 dmg（hdiutil verify）
 ```
 
-- 在 Linux 上交叉打包可行：`@electron/packager` 从 npmmirror 下载 darwin Electron zip，`--asar` 打包，不签名；但 Linux 没有 `hdiutil`，只会生成 zip，dmg 需在 macOS 上打包（CI 的 `macos-latest` 会生成）。dmg 由 `hdiutil create -format UDZO -fs HFS+` 生成，保留 `Shiji.app` 内的符号链接。
+- 在 Linux 上交叉打包可行：`@electron/packager` 从 npmmirror 下载 darwin Electron zip，`--asar` 打包，不签名；但 Linux 没有 `hdiutil`，只会生成 zip，dmg 需在 macOS 上打包（CI 的 `macos-latest` 会生成）。dmg 由 `mac/scripts/dmg.mjs` 生成：`hdiutil create` 先建可读写映像，挂载后写入品牌背景、卷图标与 Finder 图标布局，再 `hdiutil convert` 为 UDZO；支持回退为普通 DMG，不破坏 `Shiji.app`。
 - 打包后由 `scripts/package.mjs` 用 `plist` 库校正 `Info.plist`（`CFBundleDisplayName`/`CFBundleName` 为 `时迹`、`CFBundleIdentifier` 为 `com.shiji.app`、`CFBundleIconFile` 为 `icon.icns` 等），并兜底复制 `icon.icns` 到 `Contents/Resources/`。
 - `asarIntegrityDigest: false`（仅 macOS 宿主打包时生效），因为打包后改了 Info.plist，避免 asar 完整性摘要不一致。
 - 产物中 `app.asar` 只含 `main.cjs`、`preload.cjs`、`package.json`、`renderer/`、`assets/`，不含 `node_modules`（仅 `plist` 是生产依赖，运行时不需要，被有意裁剪）。

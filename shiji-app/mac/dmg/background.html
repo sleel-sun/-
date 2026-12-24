@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>时迹 · 安装程序背景</title>
+<style>
+  @font-face {
+    font-family: "Shiji Serif";
+    src: url(data:font/woff2;base64,{{FONT}}) format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: block;
+  }
+  :root {
+    --paper: #fdfbf7;
+    --ink: #1f1b16;
+    --green: #1d5648;
+    --red: #e26043;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 660px; height: 420px; overflow: hidden; background: var(--paper); }
+  body {
+    position: relative;
+    color: var(--ink);
+    font-family: "Shiji Serif", "Noto Serif SC", "Songti SC", serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* 宣纸底：顶部微微提亮，右下一点松墨绿的回光，不做彩色渐变海报 */
+  .paper {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(78% 72% at 50% -6%, #fffefb 0%, rgba(253, 251, 247, 0) 62%),
+      radial-gradient(58% 58% at 96% 104%, rgba(23, 69, 58, .07) 0%, rgba(253, 251, 247, 0) 72%),
+      radial-gradient(52% 46% at 0% 100%, rgba(226, 96, 67, .03) 0%, rgba(253, 251, 247, 0) 70%),
+      var(--paper);
+  }
+  .paper::after {
+    content: ""; position: absolute; inset: 0;
+    opacity: .5; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .08 0 0 0 .3 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* 右下角大字水印：墨色 4%，只画字形不画朱砂点（圆点为品牌唯一落点，已在左上字标里） */
+  .watermark {
+    position: absolute; right: -28px; bottom: -58px;
+    width: 236px; height: auto;
+    opacity: .045; pointer-events: none;
+  }
+  .lockup {
+    position: absolute; left: 0; right: 0; top: 24px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .logo { display: block; width: 178px; height: auto; }
+  .tagline {
+    margin: 4px 0 0; font-size: 14px; font-weight: 600; line-height: 1.5;
+    letter-spacing: .09em; padding-left: .09em; color: rgba(31, 27, 22, .58);
+  }
+  .drag { position: absolute; left: 0; right: 0; top: 201px; display: flex; justify-content: center; }
+  .drag svg { display: block; width: 176px; height: 18px; }
+  .hint {
+    position: absolute; left: 0; right: 0; top: 314px;
+    margin: 0; text-align: center;
+    font-size: 13px; font-weight: 600; line-height: 1.5;
+    letter-spacing: .06em; color: rgba(31, 27, 22, .62);
+  }
+  .foot {
+    position: absolute; left: 0; right: 0; bottom: 44px;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    font-size: 11px; font-weight: 600; line-height: 1.4;
+    letter-spacing: .22em; color: rgba(31, 27, 22, .40);
+  }
+  .foot::before, .foot::after {
+    content: ""; width: 26px; height: 1px;
+    background: linear-gradient(90deg, rgba(31, 27, 22, 0) 0%, rgba(31, 27, 22, .22) 100%);
+  }
+  .foot::after { transform: scaleX(-1); }
+  .foot span { padding-left: .22em; }
+</style>
+</head>
+<body>
+  <div class="paper"></div>
+  <img class="watermark" src="{{GLYPH}}" alt="">
+  <div class="lockup">
+    <img class="logo" src="{{LOGO}}" alt="时迹">
+    <p class="tagline">把日子过成自己的样子。</p>
+  </div>
+  <div class="drag" aria-hidden="true">
+    <svg viewBox="0 0 176 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3 9h158" stroke="#1f1b16" stroke-opacity=".22" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M160 3l8 6-8 6" stroke="#1f1b16" stroke-opacity=".32" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <p class="hint">将 Shiji 拖入 Applications 文件夹</p>
+  <div class="foot"><span>时迹 · macOS</span></div>
+</body>
+</html>

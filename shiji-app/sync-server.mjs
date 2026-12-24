@@ -44,6 +44,9 @@ const STATIC_FILES = new Map([
   ['/styles.css', 'styles.css'],
   ['/sw.js', 'sw.js'],
   ['/icon.svg', 'icon.svg'],
+  ['/icon-maskable.svg', 'icon-maskable.svg'],
+  ['/apple-touch-icon.png', 'apple-touch-icon.png'],
+  ['/assets/fonts/shiji-serif-600.woff2', 'assets/fonts/shiji-serif-600.woff2'],
   ['/manifest.webmanifest', 'manifest.webmanifest'],
 ]);
 const STATIC_TYPES = {
@@ -53,6 +56,8 @@ const STATIC_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
 };
 
 function hashText(text) {

@@ -376,6 +376,15 @@ test('同步服务：注册、登录、合并、删除、退出与静态资源',
   const page = await fetch(`${base}/index.html`);
   assert.equal(page.status, 200);
   assert.ok((await page.text()).includes('<!doctype html>'));
+  const brandFont = await fetch(`${base}/assets/fonts/shiji-serif-600.woff2`);
+  assert.equal(brandFont.status, 200);
+  assert.equal(brandFont.headers.get('content-type'), 'font/woff2');
+  const maskable = await fetch(`${base}/icon-maskable.svg`);
+  assert.equal(maskable.status, 200);
+  assert.equal(maskable.headers.get('content-type'), 'image/svg+xml');
+  const touchIcon = await fetch(`${base}/apple-touch-icon.png`);
+  assert.equal(touchIcon.status, 200);
+  assert.equal(touchIcon.headers.get('content-type'), 'image/png');
   const traversal = await fetch(`${base}/src/..%2F..%2Fpackage.json`);
   assert.ok(traversal.status === 404 || traversal.status === 400);
   const unknownApi = await fetch(`${base}/api/nope`);

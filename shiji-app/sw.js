@@ -1,8 +1,9 @@
-const CACHE_NAME = 'shiji-shell-v16';
+const CACHE_NAME = 'shiji-shell-v17';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
+  './assets/fonts/shiji-serif-600.woff2',
   './manifest.webmanifest',
   './icon.svg',
   './icon-maskable.svg',

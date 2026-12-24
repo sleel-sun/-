@@ -11,7 +11,7 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.1.2）
+│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.2.0）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
 │     ├─ Models.swift DateUtils.swift Seed.swift     数据模型、规范化、日期、示例数据
 │     ├─ Store.swift SyncClient.swift SyncEngine.swift  状态持久化、同步接口与合并
@@ -26,7 +26,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.1.2 (7)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.2.0 (8)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
@@ -79,7 +79,9 @@ gradle :app:assembleDebug      # 首次会下载 AGP / Kotlin / Compose 依赖�
 
 ## 品牌资源
 
-图标与启动图母版在根目录 `icon.svg` / `icon-maskable.svg`，`npm run brand:assets`（在 `shiji-app/` 下）改写 `mobile/brand/` 与根目录 `apple-touch-icon.png`。两端工程里的图标文件是 `brand/` 的拷贝（iOS 的 AppIcon 单尺寸 1024 来自 `AppIcon-512@2x.png`；Android mipmap 由 `brand/android/res/` 复制并带 adaptive icon XML）。换图标后需要重新拷入两端工程。
+品牌规范、标识几何、配色、字体与组合规则见根目录 [`brand/README.md`](../brand/README.md)，总览板见 [`docs/brand/brand-board.png`](../docs/brand/brand-board.png)。图标与启动图母版在根目录 `brand/`（`shiji-mark.svg` 等）与 `icon.svg` / `icon-maskable.svg`；`npm run brand:assets`（在 `shiji-app/` 下）改写 `mobile/brand/` 与根目录 `apple-touch-icon.png`。
+
+两端工程里的图标文件是 `brand/` 的拷贝：iOS 的 AppIcon 单尺寸 1024 来自 `AppIcon-512@2x.png`（满版方印，系统切圆角）；Android mipmap 由 `brand/android/res/` 复制并带 adaptive icon XML（`monochrome` 层复用前景字形）。iOS 启动背景仍取 `LaunchBackground` 的亮/暗纸色，`brand/ios/Splash.imageset/` 里的 2732² 带标识启动图母版供后续系统启动图使用，当前 Xcode 工程未引用。换图标后需要重新拷入两端工程。
 
 ## 已知边界
 

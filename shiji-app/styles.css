@@ -1,8 +1,23 @@
+/* ---------- Brand type ---------- */
+@font-face {
+  font-family: "Shiji Serif";
+  src: url("./assets/fonts/shiji-serif-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+65F6, U+8FF9;
+}
+
 /* ---------- Tokens ---------- */
 :root {
   color-scheme: light;
   --font-sans: "Noto Sans SC", "Source Han Sans SC", sans-serif;
   --font-display: "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --font-brand: "Shiji Serif", "Noto Serif SC", "Songti SC", serif;
+  --brand-green: #1d5648;
+  --brand-green-deep: #17453a;
+  --brand-paper: #fdfbf7;
+  --brand-red: #e26043;
   --bg: #f7f4ee;
   --bg-soft: #efe9df;
   --surface: #fdfbf7;
@@ -316,14 +331,16 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   flex: none;
-  border-radius: 13px;
-  background: var(--primary);
-  color: var(--primary-ink);
+  border-radius: 33%;
+  background: var(--brand-green);
+  color: var(--brand-paper);
   box-shadow: none;
+  overflow: hidden;
 }
 
 :root[data-theme="dark"] .brand-mark {
-  color: var(--primary-ink);
+  background: var(--brand-green);
+  color: var(--brand-paper);
 }
 
 .brand-text {
@@ -334,10 +351,11 @@ textarea:focus-visible {
 }
 
 .brand-text strong {
-  font-size: 21px;
+  font-family: var(--font-brand);
+  font-size: 22px;
   line-height: 1.2;
-  letter-spacing: 0;
-  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-weight: 600;
 }
 
 .brand-text small {
@@ -4462,7 +4480,7 @@ dialog.modal[open] {
   }
 }
 
-/* 开屏：产品 logo 方印 + 折光落定（与 header 的 brandMark 同一几何） */
+/* 开屏：时印落定 —— 方印先至，朱砂点后落（与 header 的 brandMark 同一几何） */
 #splash {
   position: fixed;
   inset: 0;
@@ -4470,8 +4488,8 @@ dialog.modal[open] {
   display: grid;
   place-items: center;
   background:
-    radial-gradient(60% 60% at 50% 36%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 70%),
-    transparent;
+    radial-gradient(60% 60% at 50% 36%, color-mix(in srgb, var(--brand-green) 10%, transparent), transparent 70%),
+    var(--bg);
   transition: opacity 340ms ease, visibility 340ms ease;
 }
 
@@ -4485,40 +4503,37 @@ dialog.modal[open] {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
 }
 
 .splash-prism {
   position: relative;
   display: grid;
   place-items: center;
-  width: 78px;
-  height: 78px;
-  border-radius: 27px;
+  width: 86px;
+  height: 86px;
+  border-radius: 28px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   background: linear-gradient(
     154deg,
-    color-mix(in srgb, var(--primary) 80%, #ffffff) 0%,
-    var(--primary) 52%,
-    color-mix(in srgb, var(--primary) 76%, #000000) 100%
+    #236454 0%,
+    var(--brand-green) 55%,
+    var(--brand-green-deep) 100%
   );
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
-    inset 1px 0 0 rgba(255, 255, 255, 0.14),
-    0 24px 48px -20px color-mix(in srgb, var(--primary) 55%, transparent),
-    0 8px 18px -10px rgba(194, 64, 42, 0.14);
-  animation: prism-launch 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    0 20px 40px -20px rgba(23, 69, 58, 0.58),
+    0 6px 14px -10px rgba(31, 27, 22, 0.35);
+  animation: stamp-launch 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .splash-prism::before {
   content: "";
   position: absolute;
-  inset: -30%;
-  background: conic-gradient(from 180deg, transparent, rgba(255, 255, 255, 0.34), rgba(255, 226, 188, 0.26), rgba(176, 232, 214, 0.3), transparent 78%);
-  animation: prism-turn 900ms linear both;
-  filter: blur(0.4px);
-  mix-blend-mode: soft-light;
+  inset: 0;
+  background: radial-gradient(120% 85% at 16% 0%, rgba(255, 255, 255, 0.2), transparent 56%);
+  pointer-events: none;
 }
 
 .splash-prism::after {
@@ -4526,47 +4541,58 @@ dialog.modal[open] {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: radial-gradient(120% 80% at 10% 0%, rgba(255, 255, 255, 0.26), transparent 56%);
+  box-shadow: inset 0 0 0 1px rgba(253, 251, 247, 0.06);
+  pointer-events: none;
 }
 
 .splash-mark {
   position: relative;
   z-index: 2;
   display: block;
-  width: 49px;
-  height: 49px;
-  color: var(--primary-ink);
+  width: 86px;
+  height: 86px;
+  color: var(--brand-paper);
+}
+
+.splash-mark circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-land 280ms cubic-bezier(0.34, 1.56, 0.64, 1) 360ms both;
 }
 
 .splash-word {
   color: var(--ink);
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: 0;
-  animation: splash-word 420ms 240ms both;
+  font-family: var(--font-brand);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+  animation: splash-word 420ms 180ms both;
 }
 
-@keyframes prism-launch {
+@keyframes stamp-launch {
   0% {
     opacity: 0;
-    transform: scale(0.8) rotate(-8deg);
+    transform: translateY(-8px) scale(1.08);
   }
-  55% {
+  60% {
     opacity: 1;
-    transform: scale(1.04) rotate(2deg);
+    transform: translateY(0) scale(0.985);
   }
   100% {
     opacity: 1;
-    transform: scale(1) rotate(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes prism-turn {
+@keyframes dot-land {
   from {
-    transform: rotate(0deg);
+    opacity: 0;
+    transform: scale(0);
   }
   to {
-    transform: rotate(240deg);
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -4968,7 +4994,7 @@ dialog.modal::backdrop { backdrop-filter: none; }
 .modal-card > * { animation: none; }
 
 /* 圆角按尺寸分级：胶囊只留给状态标，控件回到小圆角 */
-.chip, .segmented, .segmented button, .search-trigger, .brand-mark, .icon-btn, .btn, .hero-btn,
+.chip, .segmented, .segmented button, .search-trigger, .icon-btn, .btn, .hero-btn,
 .side-link, .side-utility, .field input, .field select, .field textarea {
   border-radius: var(--radius-sm);
 }

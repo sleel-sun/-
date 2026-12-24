@@ -1,0 +1,195 @@
+// 生成带「时印」品牌版式的 macOS DMG 安装程序（仅 macOS 上可用，依赖 hdiutil / sips / osascript / SetFile）。
+//
+// 流程：
+//   1. hdiutil 把 stage（Shiji.app + Applications 链接）打成可读写 UDRW 镜像并挂载
+//   2. 写入 .background/background.png（2x 图按 144 dpi 存放，Retina 上按 660×420 点绘制）与 .VolumeIcon.icns
+//   3. Finder AppleScript 设图标视图、窗口 bounds、图标尺寸、背景图与两个图标位置 —— 偶发超时，重试 3 次
+//   4. hdiutil detach 后 convert 成 UDZO
+// Finder 自动化失败时回退为普通 DMG（无背景/无布局，安装仍可用），不阻断发布。
+
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, copyFile, cp, rm, stat, symlink } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const macDir = path.resolve(here, '..');
+const assetsDir = path.join(macDir, 'dmg');
+const iconPath = path.join(macDir, 'assets', 'icon.icns');
+
+// 版式常量：与 mac/dmg/background.html 里的位置一一对应（图标中心 y=210，左右中心 168 / 492）。
+export const DMG_BRAND = {
+  volumeName: '时迹',
+  appName: 'Shiji.app',
+  applicationsName: 'Applications',
+  window: { x: 280, y: 180, width: 660, height: 420 },
+  iconSize: 128,
+  textSize: 13,
+  backgroundFolder: '.background',
+  backgroundFile: 'background.png',
+  volumeIcon: '.VolumeIcon.icns',
+  positions: { app: { x: 168, y: 210 }, applications: { x: 492, y: 210 } },
+};
+
+// Finder 布局脚本（纯函数，便于单测）。HFS 路径 ".background:background.png" 相对卷根。
+export function dmgLayoutScript(brand = DMG_BRAND) {
+  const w = brand.window;
+  const bounds = `{${w.x}, ${w.y}, ${w.x + w.width}, ${w.y + w.height}}`;
+  return `tell application "Finder"
+  with timeout of 180 seconds
+    tell disk "${brand.volumeName}"
+      open
+      delay 1
+      tell container window
+        set current view to icon view
+        set toolbar visible to false
+        set statusbar visible to false
+        set bounds to ${bounds}
+      end tell
+      set opts to the icon view options of container window
+      tell opts
+        set icon size to ${brand.iconSize}
+        set text size to ${brand.textSize}
+        set arrangement to not arranged
+        set background picture to file "${brand.backgroundFolder}:${brand.backgroundFile}"
+      end tell
+      set position of item "${brand.appName}" of container window to {${brand.positions.app.x}, ${brand.positions.app.y}}
+      set position of item "${brand.applicationsName}" of container window to {${brand.positions.applications.x}, ${brand.positions.applications.y}}
+      update without registering applications
+      delay 2
+      close
+      open
+      delay 1
+      tell container window
+        set bounds to ${bounds}
+      end tell
+      close
+      delay 1
+    end tell
+  end timeout
+end tell`;
+}
+
+function runCmd(cmd, args, { capture = false, timeout } = {}) {
+  return execFileSync(cmd, args, { stdio: capture ? 'pipe' : 'inherit', timeout });
+}
+
+// 准备 Finder 背景图：把 2x 图标记为 144 dpi 存成 .background/background.png，Retina 屏上按 660×420 点绘制；
+// sips 不可用或失败时退回 1x 图。
+async function prepareBackground({ run, log, bg1x, bg2x, dest }) {
+  try {
+    run('sips', ['-s', 'dpiWidth', '144', '-s', 'dpiHeight', '144', bg2x, '--out', dest], { capture: true });
+    return '2x@144dpi';
+  } catch {
+    await copyFile(bg1x, dest);
+    log('[dmg] sips 处理 2x 背景失败，退回 1x 背景');
+    return '1x';
+  }
+}
+
+// 设置卷图标：需要 SetFile（Xcode 命令行工具）；优先 xcrun 定位，失败再试 PATH 里的 SetFile。
+function applyVolumeIcon({ run, mountDir }) {
+  const iconDest = path.join(mountDir, DMG_BRAND.volumeIcon);
+  const tries = [
+    ['xcrun', ['SetFile']],
+    ['SetFile', []],
+  ];
+  for (const [cmd, prefix] of tries) {
+    try {
+      run(cmd, [...prefix, '-c', 'icnC', iconDest], { capture: true });
+      run(cmd, [...prefix, '-a', 'C', mountDir], { capture: true });
+      return true;
+    } catch {
+      // try next
+    }
+  }
+  return false;
+}
+
+export async function buildDmg({
+  appPath,
+  dmgPath,
+  log = console.log,
+  run = runCmd,
+  platform = process.platform,
+  assetsDir: assets = assetsDir,
+  iconPath: icon = iconPath,
+  retries = 3,
+} = {}) {
+  if (platform !== 'darwin') throw new Error('DMG 只能在 macOS 上构建（Linux 交叉打包只产出 zip）');
+  if (!appPath || !dmgPath) throw new Error('buildDmg 需要 appPath 与 dmgPath');
+  const bg1x = path.join(assets, 'background.png');
+  const bg2x = path.join(assets, 'background@2x.png');
+  if (!existsSync(bg1x) || !existsSync(bg2x)) {
+    throw new Error('缺少 mac/dmg/background*.png：请先执行 npm run dmg:background');
+  }
+  if (!existsSync(icon)) throw new Error('缺少 mac/assets/icon.icns：请先执行 npm run icons');
+
+  const work = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-'));
+  const stageDir = path.join(work, 'stage');
+  const mountDir = path.join(work, 'mnt');
+  const rwPath = path.join(work, 'shiji-rw.dmg');
+  let mounted = false;
+  try {
+    await mkdir(stageDir, { recursive: true });
+    await mkdir(mountDir, { recursive: true });
+    await cp(appPath, path.join(stageDir, DMG_BRAND.appName), { recursive: true, preserveTimestamps: true });
+    await symlink('/Applications', path.join(stageDir, DMG_BRAND.applicationsName));
+
+    run('hdiutil', ['create', '-volname', DMG_BRAND.volumeName, '-srcfolder', stageDir, '-ov', '-format', 'UDRW', '-fs', 'HFS+', rwPath]);
+    run('hdiutil', ['attach', rwPath, '-mountpoint', mountDir, '-noverify', '-noautoopen']);
+    mounted = true;
+
+    // 1) 背景图
+    const bgDir = path.join(mountDir, DMG_BRAND.backgroundFolder);
+    await mkdir(bgDir, { recursive: true });
+    const background = await prepareBackground({
+      run,
+      log,
+      bg1x,
+      bg2x,
+      dest: path.join(bgDir, DMG_BRAND.backgroundFile),
+    });
+
+    // 2) 卷图标
+    await copyFile(icon, path.join(mountDir, DMG_BRAND.volumeIcon));
+    const volumeIcon = applyVolumeIcon({ run, mountDir });
+    if (!volumeIcon) log('[dmg] 未能设置卷图标标志（SetFile 不可用），继续生成 DMG');
+
+    // 3) Finder 布局：成功判据 = 退出码 0 且 .DS_Store 真的写到卷根
+    const script = dmgLayoutScript(DMG_BRAND);
+    let layout = false;
+    for (let attempt = 1; attempt <= retries && !layout; attempt += 1) {
+      try {
+        run('osascript', ['-e', script], { capture: true, timeout: 240000 });
+        if (existsSync(path.join(mountDir, '.DS_Store'))) layout = true;
+      } catch {
+        // Finder 偶发 -1712 超时，重试
+      }
+      if (!layout && attempt < retries) log(`[dmg] Finder 布局第 ${attempt} 次未生效，重试…`);
+    }
+    if (!layout) log('[dmg] Finder 布局全部未生效：回退为普通 DMG（无窗口背景与图标位置，安装仍可用）');
+
+    run('hdiutil', ['detach', mountDir], { timeout: 120000 });
+    mounted = false;
+
+    // 4) 压缩
+    run('hdiutil', ['convert', rwPath, '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', '-o', dmgPath]);
+    const size = (await stat(dmgPath)).size;
+    log(
+      `[dmg] ${dmgPath} (${(size / 1024 / 1024).toFixed(1)} MiB) · 背景 ${background} · 卷图标 ${volumeIcon ? '已设' : '未设'} · 窗口布局 ${layout ? '已写入' : '未写入'}`
+    );
+    return { dmgPath, size, background, volumeIcon, layout };
+  } finally {
+    if (mounted) {
+      try {
+        run('hdiutil', ['detach', mountDir, '-force']);
+      } catch {
+        // ignore
+      }
+    }
+    await rm(work, { recursive: true, force: true });
+  }
+}

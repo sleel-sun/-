@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 统一品牌资产：按网页 header 的 brandMark（绿底白钟 + 四向刻度）生成各平台图标与开屏图。
+// 统一品牌资产：按「时印」标识（松墨绿方印 + 几何“时” + 朱砂落点）生成各平台图标与开屏图。
 // - Web/PWA：apple-touch-icon.png（icon-maskable.svg 已随仓库提交，manifest 引用）
 // - iOS：mobile/brand/ios 下 AppIcon-512@2x.png（1024 满版，系统自己切圆角）、Splash.imageset 三张 2732²
 // - Android：mobile/brand/android/res 下 legacy ic_launcher / ic_launcher_round、adaptive 前景 ic_launcher_foreground
@@ -16,13 +16,23 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const rootDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-// 原生工程的 ios/ 与 android/ 被 .gitignore（由 npx cap add 现生成），
-// 所以品牌资产输出到受跟踪的 mobile/brand/，再由 mobile/scripts/patch-brand-assets.mjs 复制进去。
+// 品牌资产输出到受跟踪的 mobile/brand/；原生工程里的 ios/ 与 android/ 由 `npx cap add` 生成，
+// 重新生成原生工程后需要把 mobile/brand/ 下的图标资源重新拷入对应原生目录。
 const iosAssets = path.join(rootDir, 'mobile/brand/ios');
 const androidRes = path.join(rootDir, 'mobile/brand/android/res');
 
-const GREEN = '#1d5648';
-const CLOCK_32 = `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="9"/><path d="M16 10.5V16l3.7 2.3"/><path d="M16 3v2M16 27v2M3 16h2M27 16h2"/></g>`;
+const BRAND = {
+  green: '#1d5648',
+  greenLift: '#236454',
+  greenDeep: '#17453a',
+  paper: '#fdfbf7',
+  red: '#e26043',
+};
+
+// 512 网格上的「时」字形 + 朱砂点；与 icon.svg、index.html 开屏、src/icons.js 同几何。
+function brandGlyph(stroke = BRAND.paper) {
+  return `<g fill="none" stroke="${stroke}" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/></g><circle cx="397" cy="320" r="34" fill="${BRAND.red}"/>`;
+}
 
 function loadPlaywright() {
   const candidates = [
@@ -99,8 +109,6 @@ function fullBleedHtml(svg, size) {
 // 亮/暗两套与网页 #boot-critical 的 :root / :root[data-theme="dark"] 数值一致。
 const SPLASH_THEMES = {
   light: {
-    primary: '#1d5648',
-    ink: '#fdfbf7',
     word: '#1f1b16',
     bg: `
         radial-gradient(26.8% 62% at 33.3% 16%, rgba(232,176,122,.32) 0%, transparent 62%),
@@ -110,8 +118,6 @@ const SPLASH_THEMES = {
         linear-gradient(180deg,#f5efe3,#f1eadc)`,
   },
   dark: {
-    primary: '#6fb3a0',
-    ink: '#10201b',
     word: '#efe9de',
     bg: `
         radial-gradient(25.8% 62% at 34.3% 18%, rgba(111,179,160,.16) 0%, transparent 64%),
@@ -121,55 +127,60 @@ const SPLASH_THEMES = {
   },
 };
 
-function iosSplashHtml(theme) {
+function iosSplashHtml(theme, fontData) {
   const t = SPLASH_THEMES[theme];
   return pageHtml(
     { w: 852, h: 852 },
     `<div class="inner">
       <div class="tile">
-        <svg viewBox="0 0 32 32" width="49" height="49">${CLOCK_32}</svg>
+        <svg viewBox="0 0 512 512" width="86" height="86">${brandGlyph()}</svg>
       </div>
       <span class="word">时迹</span>
     </div>`,
     `
+    @font-face{
+      font-family:"Shiji Serif";
+      src:url(data:font/woff2;base64,${fontData}) format("woff2");
+      font-weight:600;font-style:normal;
+    }
     body{
       display:flex;align-items:center;justify-content:center;
       background:${t.bg};
     }
-    .inner{display:flex;flex-direction:column;align-items:center;gap:16px;transform:translateY(-6px)}
+    .inner{display:flex;flex-direction:column;align-items:center;gap:18px;transform:translateY(-6px)}
     .tile{
-      position:relative;display:grid;place-items:center;width:78px;height:78px;border-radius:27px;overflow:hidden;
-      border:1px solid rgba(255,255,255,.22);
-      background:linear-gradient(154deg, color-mix(in srgb, ${t.primary} 80%, #fff) 0%, ${t.primary} 52%, color-mix(in srgb, ${t.primary} 76%, #000) 100%);
+      position:relative;display:grid;place-items:center;width:86px;height:86px;border-radius:28px;overflow:hidden;
+      border:1px solid rgba(255,255,255,.16);
+      background:linear-gradient(154deg, ${BRAND.greenLift} 0%, ${BRAND.green} 55%, ${BRAND.greenDeep} 100%);
       box-shadow:
-        inset 0 1.5px 0 rgba(255,255,255,.36),
-        inset 1px 0 0 rgba(255,255,255,.14),
-        0 24px 48px -20px color-mix(in srgb, ${t.primary} 55%, transparent),
-        0 8px 18px -10px rgba(194,64,42,.14);
+        inset 0 1.5px 0 rgba(255,255,255,.22),
+        0 20px 40px -20px rgba(23,69,58,.58),
+        0 6px 14px -10px rgba(31,27,22,.35);
     }
     .tile::after{
       content:"";position:absolute;inset:0;border-radius:inherit;
-      background:radial-gradient(120% 80% at 10% 0%, rgba(255,255,255,.26), transparent 56%);
+      background:radial-gradient(120% 85% at 16% 0%, rgba(255,255,255,.2), transparent 56%);
     }
-    .tile svg{position:relative;z-index:2;display:block;color:${t.ink}}
-    .word{color:${t.word};font-size:16px;font-weight:500;line-height:1.2;font-family:"Noto Sans SC","Source Han Sans SC",sans-serif}
+    .tile svg{position:relative;z-index:2;display:block}
+    .word{color:${t.word};font-size:18px;font-weight:600;line-height:1.2;letter-spacing:.14em;padding-left:.14em;font-family:"Shiji Serif","Noto Serif SC","Songti SC",serif}
     `,
   );
 }
 
 function roundIconSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="256" fill="${GREEN}"/><g fill="none" stroke="#fdfbf7" stroke-width="22.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="256" cy="256" r="91"/><path d="M256 200.4V256l37.4 23.2"/><path d="M256 124.6v20.2M256 367.4v20.2M124.6 256h20.2M367.4 256h20.2"/></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="256" fill="${BRAND.green}"/><g transform="translate(256 256) scale(0.92) translate(-256 -256)">${brandGlyph()}</g></svg>`;
 }
 
-// Android adaptive 前景（108dp 画布）：只画白钟，尺寸与网页 mark 一致（钟占画布 51%）。
+// Android adaptive 前景（108dp 画布）：只画字形 + 朱砂点，落在自适应图标的安全圆内。
 function adaptiveForegroundSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><g fill="none" stroke="#fdfbf7" stroke-width="4.69" stroke-linecap="round" stroke-linejoin="round"><circle cx="54" cy="54" r="19.2"/><path d="M54 41.25V54l7.9 4.9"/><path d="M54 26.3v4.3M54 77.4v4.3M26.3 54h4.3M77.4 54h4.3"/></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><g transform="translate(54 54) scale(0.145) translate(-256 -256)">${brandGlyph()}</g></svg>`;
 }
 
 async function main() {
   const { chromium } = loadPlaywright();
   const iconRounded = await readFile(path.join(rootDir, 'icon.svg'), 'utf8');
   const iconSquare = await readFile(path.join(rootDir, 'icon-maskable.svg'), 'utf8');
+  const brandFont = (await readFile(path.join(rootDir, 'assets/fonts/shiji-serif-600.woff2'))).toString('base64');
 
   const executablePath = findChromium();
   const browser = await chromium.launch({ args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) });
@@ -192,7 +203,7 @@ async function main() {
       dark: ['splash-2732x2732-dark.png', 'splash-2732x2732-1-dark.png', 'splash-2732x2732-2-dark.png'],
     };
     for (const theme of ['light', 'dark']) {
-      const png = await renderPng(browser, iosSplashHtml(theme), { width: 852, height: 852, dsf: 2732 / 852 });
+      const png = await renderPng(browser, iosSplashHtml(theme, brandFont), { width: 852, height: 852, dsf: 2732 / 852 });
       for (const name of splashNames[theme]) {
         await writeFile(path.join(splashDir, name), png);
       }
@@ -262,7 +273,7 @@ async function main() {
     await mkdir(path.join(androidRes, 'values-night'), { recursive: true });
     await writeFile(
       path.join(androidRes, 'values', 'ic_launcher_background.xml'),
-      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${GREEN}</color>\n</resources>\n`,
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${BRAND.green}</color>\n</resources>\n`,
     );
     await writeFile(
       path.join(androidRes, 'values', 'colors.xml'),
@@ -274,7 +285,7 @@ async function main() {
     );
 
     console.log(
-      `[brand] apple-touch-icon 180; iOS AppIcon 1024 + Splash 2732×3（亮/暗）; Android ${mipmaps.length} 组 mipmap 已更新（${GREEN} / #fdfbf7）`,
+      `[brand] apple-touch-icon 180; iOS AppIcon 1024 + Splash 2732×3（亮/暗）; Android ${mipmaps.length} 组 mipmap 已更新（${BRAND.green} / ${BRAND.paper} / ${BRAND.red}）`,
     );
   } finally {
     await browser.close();
