@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">时迹</string>
+    <string name="widget_name">时迹 · 今日</string>
+    <string name="widget_desc">今天的安排与本月预算，一眼看完。</string>
 </resources>

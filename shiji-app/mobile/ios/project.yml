@@ -18,24 +18,56 @@ targets:
       - path: Shiji
         excludes:
           - "Info.plist"
+          - "Shiji.entitlements"
+      - path: Shared
+    dependencies:
+      - target: ShijiWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app
-        MARKETING_VERSION: 2.3.0
+        MARKETING_VERSION: 2.4.0
         CURRENT_PROJECT_VERSION: 6
         INFOPLIST_FILE: Shiji/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Shiji/Shiji.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_VERSION: 5.0
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+  ShijiWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: ShijiWidget
+        excludes:
+          - "Info.plist"
+          - "ShijiWidget.entitlements"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app.widget
+        MARKETING_VERSION: 2.4.0
+        CURRENT_PROJECT_VERSION: 6
+        INFOPLIST_FILE: ShijiWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: ShijiWidget/ShijiWidget.entitlements
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
 schemes:
   Shiji:
     build:
       targets:
         Shiji: all
+        ShijiWidget: all
     run:
       config: Debug
     test:

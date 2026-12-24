@@ -64,6 +64,7 @@ final class Store: ObservableObject {
         if !hadState {
             saveNow()
         }
+        WidgetBridge.publish(initial)
         if initial.settings.desktopNotify {
             reminders.requestAuthorization { [weak self] _ in
                 Task { @MainActor in self?.refreshReminders() }
@@ -99,6 +100,7 @@ final class Store: ObservableObject {
         do {
             let data = try JSONEncoder().encode(state)
             try data.write(to: stateURL, options: .atomic)
+            WidgetBridge.publish(state)
         } catch {
             showToast("保存失败：\(error.localizedDescription)", kind: .error)
         }

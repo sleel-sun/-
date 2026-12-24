@@ -91,6 +91,7 @@ class AppStore(context: Context) {
             next = stamped
         }
         Reminders.reschedule(appContext, next)
+        ShijiWidgets.update(appContext, next)
     }
 
     /** 同步合并结果落盘：重置指纹基线，不 stamp。 */
@@ -106,6 +107,7 @@ class AppStore(context: Context) {
             next = ensured
         }
         Reminders.reschedule(appContext, next)
+        ShijiWidgets.update(appContext, next)
     }
 
     private fun enqueueWrite(appState: AppState) {

@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#161513</color>
+
+    <!-- 桌面组件（深色，与 Theme.kt / iOS Theme 深色 token 对齐） -->
+    <color name="widget_paper">#1C1A18</color>
+    <color name="widget_ink">#EFE9DE</color>
+    <color name="widget_muted">#AAA398</color>
+    <color name="widget_green">#6FB3A0</color>
+    <color name="widget_green_soft">#246FB3A0</color>
+    <color name="widget_cinnabar">#E0684F</color>
+    <color name="widget_line">#21EFE9DE</color>
 </resources>

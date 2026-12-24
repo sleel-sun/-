@@ -2,4 +2,13 @@
 <resources>
     <!-- 与网页背景色 / 主色对齐 -->
     <color name="splash_background">#f7f4ee</color>
+
+    <!-- 桌面组件（与 Web 浅色 token 对齐：宣纸底 / 墨字 / 松墨绿 / 朱砂） -->
+    <color name="widget_paper">#FDFBF7</color>
+    <color name="widget_ink">#1F1B16</color>
+    <color name="widget_muted">#5E554A</color>
+    <color name="widget_green">#1D5648</color>
+    <color name="widget_green_soft">#241D5648</color>
+    <color name="widget_cinnabar">#E26043</color>
+    <color name="widget_line">#1F1F1B16</color>
 </resources>

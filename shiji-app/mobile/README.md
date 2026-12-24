@@ -11,8 +11,11 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.3.0）
+│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.4.0）
+│  ├─ Shared/WidgetSnapshot.swift    App Group 共享快照（组件展示用，App 与扩展都编译）
+│  ├─ ShijiWidget/               WidgetKit 桌面组件（ShijiWidget.swift / Info.plist / entitlements）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
+│     ├─ WidgetBridge.swift          状态变更后写快照并刷新组件时间线
 │     ├─ Models.swift DateUtils.swift Seed.swift     数据模型、规范化、日期、示例数据
 │     ├─ Store.swift SyncClient.swift SyncEngine.swift  状态持久化、同步接口与合并
 │     ├─ WeatherService.swift AIClient.swift Reminders.swift
@@ -26,7 +29,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.3.0 (10)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.4.0 (11)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
@@ -35,6 +38,7 @@ mobile/
             ├─ SyncClient.kt WeatherService.kt AiClient.kt
             ├─ Reminders.kt ReminderReceiver.kt         AlarmManager + 系统通知
             ├─ MainActivity.kt ShijiApplication.kt
+            ├─ ShijiWidget.kt                          桌面组件 AppWidgetProvider + 渲染
             └─ ui/               OverviewScreen、CalendarScreen、ProjectsScreen、
                                  ProjectDetailScreen、LedgerScreen、KnowledgeScreen、
                                  NoteDetailScreen、AssistantScreen、SettingsScreen、
@@ -77,6 +81,13 @@ gradle :app:assembleDebug      # 首次会下载 AGP / Kotlin / Compose 依赖�
 
 `.github/workflows/build-apps.yml` 在推送 `main` 或 `v*` 标签时构建：Android job（JDK 17，`gradle :app:assembleDebug`，产物 `shiji-android-debug-apk`，另有 `shiji-android-build-log`）与 iOS job（XcodeGen + `xcodebuild` 未签名，打包成 `Shiji-iOS-unsigned.ipa`，产物 `shiji-ios-unsigned-ipa`，另有 `shiji-ios-build-log`），与 macOS job 一起决定是否进入 `publish` / `release`。失败时看 `build-status` 分支的 `status.json` 里的日志尾部。
 
+## 桌面组件（时迹 · 今日）
+
+主屏小组件展示：今日日期与星期、今天未完成日程（时间 + 标题，已完成划线）、本月预算余额与进度条、进行中项目数 / 待办任务数。
+
+- iOS：`ShijiWidget` 扩展（WidgetKit，`kind = "ShijiToday"`），支持 `systemSmall` / `systemMedium` / `systemLarge` 三种尺寸。App 通过 `WidgetBridge.publish(_:)` 把 `WidgetSnapshot` 写入 App Group `group.com.shiji.app`（键 `shiji.widget.snapshot.v1`）并调用 `WidgetCenter.shared.reloadAllTimelines()`；时间线每 30 分钟刷新一次并预排未来 7 天的零点条目。主 App 与扩展都需开启 App Group（`Shiji/Shiji.entitlements`、`ShijiWidget/ShijiWidget.entitlements`）；iOS 16 走旧式 `.background`，iOS 17+ 走 `containerBackground`。
+- Android：`ShijiWidgetProvider`（`res/xml/shiji_widget_info.xml`，4×2，可拉高到 4 行日程），数据直接从 `AppStore` 内存状态计算；`AppStore.update` / `applyCloudState` 落盘后与进程启动时调用 `ShijiWidgets.update` 刷新，`onAppWidgetOptionsChanged` 负责尺寸变化的行数切换。布局 `res/layout/widget_shiji.xml`，配色跟随 `values/` 与 `values-night/` 的 `widget_*` token。点击组件打开 `MainActivity`。
+
 ## 品牌资源
 
 品牌规范、标识几何、配色、字体与组合规则见根目录 [`brand/README.md`](../brand/README.md)，总览板见 [`docs/brand/brand-board.png`](../docs/brand/brand-board.png)。图标与启动图母版在根目录 `brand/`（`shiji-mark.svg` 等）与 `icon.svg` / `icon-maskable.svg`；`npm run brand:assets`（在 `shiji-app/` 下）改写 `mobile/brand/` 与根目录 `apple-touch-icon.png`。
@@ -87,7 +98,8 @@ gradle :app:assembleDebug      # 首次会下载 AGP / Kotlin / Compose 依赖�
 
 ## 已知边界
 
-- 本机（Linux，无 Xcode）只编译验证了 Android（`assembleDebug` 成功、`lintDebug` 0 error）；iOS 代码经过静态审查但未经真实编译与真机/模拟器运行验证。
+- 本机（Linux，无 Xcode / JDK）不直接编译移动端；iOS 与 Android 代码由 GitHub Actions 的 Build Apps 工作流编译，桌面组件未在真机 / 模拟器上放置验证（无界面环境）。
+- 桌面组件需要 iOS 主 App 与 `ShijiWidget` 扩展使用同一签名 Team 并开启 App Group；CI 的未签名构建只编译不签 entitlements。
 - 原生端不做笔记附件上传/下载，只保留并透传附件元数据（`files` 恒为 `{}`，与 Web 端的附件内容存储互不影响）。
 - AI 为一次性请求（非流式），显示完整回复；不支持的接口会返回中文错误。
 - 数据在各端本地存储里各自保存，不共享本地文件；跨端需要在设置里登录同一同步服务器账号。提醒只在应用进程存活时按 AlarmManager / 本地通知调度，无开机广播重排。

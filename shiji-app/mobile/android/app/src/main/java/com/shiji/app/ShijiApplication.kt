@@ -14,5 +14,7 @@ class ShijiApplication : Application() {
         Reminders.createChannels(this)
         // 设备重启、应用被系统回收后，AlarmManager 中的闹钟可能已经失效；启动时按当前状态重排。
         Reminders.reschedule(this, store.state.value)
+        // 桌面组件：进程启动时同步一次（AppStore 已从磁盘恢复最新状态）。
+        ShijiWidgets.update(this, store.state.value)
     }
 }
