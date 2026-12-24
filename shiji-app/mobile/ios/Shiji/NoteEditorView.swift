@@ -21,6 +21,25 @@ struct NoteEditorView: View {
     @State private var showPreview = false
     @State private var errorText = ""
     @State private var showDeleteConfirm = false
+    @State private var aiKind: String? = nil
+    @State private var aiBusy = false
+    @State private var aiResult = ""
+    @State private var aiError = ""
+    @State private var aiRunId = UUID()
+
+    private struct NoteAiAction {
+        let key: String
+        let title: String
+        let symbol: String
+    }
+
+    private static let noteAiActions: [NoteAiAction] = [
+        NoteAiAction(key: "summary", title: "生成摘要", symbol: "text.alignleft"),
+        NoteAiAction(key: "polish", title: "润色正文", symbol: "wand.and.stars"),
+        NoteAiAction(key: "title", title: "起标题", symbol: "textformat"),
+        NoteAiAction(key: "tags", title: "生成标签", symbol: "tag"),
+        NoteAiAction(key: "continue", title: "续写", symbol: "text.append")
+    ]
 
     init(noteId: String?) {
         self.noteId = noteId
@@ -38,6 +57,7 @@ struct NoteEditorView: View {
                     titleCard
                     metaCard
                     contentCard
+                    aiCard
                     if isEditing {
                         deleteButton
                     }
@@ -361,6 +381,376 @@ struct NoteEditorView: View {
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(DangerButtonStyle())
+    }
+
+    // MARK: AI 写作
+
+    private var aiCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Theme.primary)
+                Text("AI 写作")
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(Theme.ink)
+                Spacer(minLength: 4)
+                if aiBusy {
+                    HStack(spacing: 5) {
+                        ProgressView()
+                            .scaleEffect(0.65)
+                            .tint(Theme.primary)
+                        Text("生成中…")
+                            .font(.system(size: 11))
+                            .foregroundColor(Theme.muted)
+                    }
+                }
+            }
+
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(Self.noteAiActions, id: \.key) { action in
+                    Button {
+                        runNoteAi(action.key)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: action.symbol)
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(action.title)
+                                .font(.system(size: 12.5, weight: .medium))
+                        }
+                        .foregroundColor(aiBusy ? Theme.muted2 : Theme.primary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(Theme.primarySoft.opacity(aiBusy ? 0.45 : 1))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(aiBusy)
+                }
+            }
+
+            Text("AI 结果不会自动写入：点应用后只改编辑区，仍需「保存」才会生效。")
+                .font(.system(size: 11))
+                .foregroundColor(Theme.muted2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !aiError.isEmpty {
+                NoticeText(text: aiError, isError: true)
+            }
+
+            if aiKind != nil {
+                aiResultPanel
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle(padding: 14)
+    }
+
+    private var aiResultPanel: some View {
+        let kind = aiKind ?? ""
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("AI · \(aiActionLabel(kind))")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Theme.ink)
+                Spacer(minLength: 4)
+                Text(aiBusy ? "生成中…" : (aiResult.isEmpty ? "返回为空" : "已完成，可应用到笔记"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(aiBusy ? Theme.primary : (aiResult.isEmpty ? Theme.muted : Theme.green))
+            }
+
+            if aiBusy {
+                HStack(spacing: 7) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                        .tint(Theme.primary)
+                    Text("正在生成\(aiActionLabel(kind))…")
+                        .font(.system(size: 12.5))
+                        .foregroundColor(Theme.muted)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 6)
+            } else if !aiResult.isEmpty {
+                if kind == "title" || kind == "tags" {
+                    Text(aiResult)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Theme.ink)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    MarkdownView(aiResult, baseSize: 13.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                Text("AI 没有返回可用的内容，可以再试一次。")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !aiBusy {
+                HStack(spacing: 8) {
+                    if !aiResult.isEmpty {
+                        Button {
+                            applyNoteAiResult()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.down.to.line")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text(aiApplyTitle(kind))
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundColor(Theme.primaryInk)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(Capsule(style: .continuous).fill(Theme.primary))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if !aiResult.isEmpty {
+                        aiSmallButton(title: "复制", symbol: "doc.on.doc") {
+                            UIPasteboard.general.string = aiResult
+                            store.showToast("已复制 AI 结果", kind: .info)
+                        }
+                    }
+                    aiSmallButton(title: "关闭", symbol: "xmark") {
+                        closeNoteAiResult()
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.bgSoft)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Theme.line, lineWidth: 1)
+        )
+    }
+
+    private func aiSmallButton(title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundColor(Theme.inkSoft)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Capsule(style: .continuous).fill(Theme.surface))
+            .overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func aiActionLabel(_ kind: String) -> String {
+        Self.noteAiActions.first { $0.key == kind }?.title ?? "AI"
+    }
+
+    private func aiApplyTitle(_ kind: String) -> String {
+        switch kind {
+        case "summary":
+            return "插入到正文"
+        case "polish":
+            return "替换正文"
+        case "title":
+            return "用作标题"
+        case "tags":
+            return "应用标签"
+        case "continue":
+            return "追加到正文"
+        default:
+            return "应用到笔记"
+        }
+    }
+
+    private func runNoteAi(_ kind: String) {
+        guard !aiBusy else { return }
+        let cleanTitle = title.trimmed
+        let cleanContent = content.trimmed
+        guard !cleanTitle.isEmpty || !cleanContent.isEmpty else {
+            aiError = "先写一点标题或正文，再让 AI 帮忙。"
+            aiResult = ""
+            aiKind = nil
+            return
+        }
+        let ifText = kind == "title" || kind == "tags"
+        let inputText: String
+        switch kind {
+        case "title":
+            inputText = cleanTitle
+        default:
+            inputText = cleanContent
+        }
+        if !ifText && inputText.isEmpty {
+            aiError = "这篇笔记还没有正文，先写几句再试。"
+            aiResult = ""
+            aiKind = nil
+            return
+        }
+        guard store.isAIConfigured() else {
+            aiError = "还没有配置 AI 接口，请先到「设置」里填写接口地址和模型名称。"
+            aiResult = ""
+            aiKind = nil
+            return
+        }
+        let draft = NoteItem(
+            id: noteId ?? "",
+            title: title,
+            content: content,
+            collection: collection.trimmed,
+            projectId: projectId,
+            tags: tags,
+            attachments: [],
+            pinned: pinned,
+            createdAt: 0,
+            updatedAt: 0
+        )
+        let projectName = projectId.isEmpty ? nil : store.projectName(projectId)
+        guard let messages = AIClient.noteAiMessages(action: kind, note: draft, projectName: projectName) else {
+            aiError = "不支持的 AI 笔记操作。"
+            return
+        }
+
+        let runId = UUID()
+        aiRunId = runId
+        aiKind = kind
+        aiBusy = true
+        aiResult = ""
+        aiError = ""
+        dismissKeyboard()
+
+        Task { @MainActor in
+            do {
+                let reply = try await store.chatOnce(system: messages.system, user: messages.user)
+                guard aiRunId == runId else { return }
+                let normalized: String
+                switch kind {
+                case "title":
+                    normalized = AIClient.parseTitleFromAi(reply)
+                case "tags":
+                    normalized = AIClient.parseTagsFromAi(reply).joined(separator: " ")
+                default:
+                    normalized = reply.trimmed
+                }
+                aiBusy = false
+                if normalized.isEmpty {
+                    aiResult = ""
+                    aiError = "AI 没有返回可用的内容，可以再试一次。"
+                } else {
+                    aiResult = normalized
+                    aiError = ""
+                }
+            } catch {
+                guard aiRunId == runId else { return }
+                aiBusy = false
+                aiResult = ""
+                aiError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+        }
+    }
+
+    private func closeNoteAiResult() {
+        aiRunId = UUID()
+        aiBusy = false
+        aiKind = nil
+        aiResult = ""
+        aiError = ""
+    }
+
+    private func applyNoteAiResult() {
+        let result = aiResult.trimmed
+        guard !result.isEmpty, let kind = aiKind else { return }
+        switch kind {
+        case "summary":
+            // 与 Web `text.replace(/\r?\n+/g, ' ')` 一致：换行（含连续换行）合并成一个空格。
+            let singleLine = result.replacingOccurrences(
+                of: "\\r?\\n+",
+                with: " ",
+                options: .regularExpression
+            )
+            let base = trimEndOnly(content)
+            let next = "\(base)\(base.isEmpty ? "" : "\n\n")> 摘要：\(singleLine)"
+            guard next.count <= ShijiConst.noteMaxContent else {
+                aiError = "应用后超过正文上限，请手动精简"
+                store.showToast("应用后超过正文上限，请手动精简", kind: .error)
+                return
+            }
+            content = next
+        case "continue":
+            let base = trimEndOnly(content)
+            let next = "\(base)\(base.isEmpty ? "" : "\n\n")\(result)"
+            guard next.count <= ShijiConst.noteMaxContent else {
+                aiError = "续写后超过正文上限，请手动精简"
+                store.showToast("续写后超过正文上限，请手动精简", kind: .error)
+                return
+            }
+            content = next
+        case "polish":
+            guard result.count <= ShijiConst.noteMaxContent else {
+                aiError = "润色结果超过正文上限，请改用复制"
+                store.showToast("润色结果超过正文上限，请改用复制", kind: .error)
+                return
+            }
+            content = result
+            showPreview = false
+        case "title":
+            let clean = AIClient.parseTitleFromAi(result)
+            if !clean.isEmpty {
+                title = String(clean.prefix(ShijiConst.noteMaxTitle))
+            }
+        case "tags":
+            let generated = AIClient.parseTagsFromAi(result)
+            var merged = tags
+            for rawTag in generated where merged.count < ShijiConst.noteTagMax {
+                let clean = String(rawTag.prefix(ShijiConst.noteTagMaxLength))
+                guard !clean.isEmpty else { continue }
+                if !merged.contains(where: { $0.lowercased() == clean.lowercased() }) {
+                    merged.append(clean)
+                }
+            }
+            tags = merged
+        default:
+            break
+        }
+        let appliedNotice: String
+        switch kind {
+        case "summary":
+            appliedNotice = "摘要已插入正文末尾，保存笔记后生效"
+        case "polish":
+            appliedNotice = "正文已替换为润色结果，保存笔记后生效"
+        case "title":
+            appliedNotice = "已应用为标题，保存笔记后生效"
+        case "tags":
+            appliedNotice = "标签已应用，保存笔记后生效"
+        case "continue":
+            appliedNotice = "续写已追加到正文，保存笔记后生效"
+        default:
+            appliedNotice = "已应用到编辑区，保存笔记后生效"
+        }
+        closeNoteAiResult()
+        store.showToast(appliedNotice, kind: .info)
+    }
+
+    private func trimEndOnly(_ text: String) -> String {
+        var end = text.endIndex
+        while end > text.startIndex {
+            let idx = text.index(before: end)
+            if text[idx].isWhitespace {
+                end = idx
+            } else {
+                break
+            }
+        }
+        return String(text[..<end])
     }
 
     // MARK: 载入 / 标签 / 保存 / 删除

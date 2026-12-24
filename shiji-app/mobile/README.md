@@ -1,6 +1,6 @@
 # 时迹 · 原生移动端（iOS SwiftUI / Android Jetpack Compose）
 
-手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS 与 Android 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月/周）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、非流式）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
+手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS 与 Android 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月/周）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、操作卡片确认后新增日程 / 项目 / 任务 / 记账、引用笔记、工作区概览、存为笔记）与笔记 AI 动作（摘要 / 润色 / 起标题 / 标签 / 续写，需手动应用）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
 
 共同契约见 [`NATIVE_SPEC.md`](NATIVE_SPEC.md)（字段、校验、同步合并、颜色 token、页面功能）。
 
@@ -11,7 +11,7 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.4.0）
+│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.5.0）
 │  ├─ Shared/WidgetSnapshot.swift    App Group 共享快照（组件展示用，App 与扩展都编译）
 │  ├─ ShijiWidget/               WidgetKit 桌面组件（ShijiWidget.swift / Info.plist / entitlements）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
@@ -29,7 +29,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.4.0 (11)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.5.0 (12)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
@@ -101,6 +101,6 @@ gradle :app:assembleDebug      # 首次会下载 AGP / Kotlin / Compose 依赖�
 - 本机（Linux，无 Xcode / JDK）不直接编译移动端；iOS 与 Android 代码由 GitHub Actions 的 Build Apps 工作流编译，桌面组件未在真机 / 模拟器上放置验证（无界面环境）。
 - 桌面组件需要 iOS 主 App 与 `ShijiWidget` 扩展使用同一签名 Team 并开启 App Group；CI 的未签名构建只编译不签 entitlements。
 - 原生端不做笔记附件上传/下载，只保留并透传附件元数据（`files` 恒为 `{}`，与 Web 端的附件内容存储互不影响）。
-- AI 为一次性请求（非流式），显示完整回复；不支持的接口会返回中文错误。
+- AI 为一次性请求（非流式），显示完整回复；不支持的接口会返回中文错误。助手回复中的「可执行操作」会以卡片列出，点「确认执行」才写入，点「忽略」不写入；笔记 AI 结果不会自动覆盖原文，需点「应用」并保存。
 - 数据在各端本地存储里各自保存，不共享本地文件；跨端需要在设置里登录同一同步服务器账号。提醒只在应用进程存活时按 AlarmManager / 本地通知调度，无开机广播重排。
 - 已删除旧的 Capacitor 外壳（`mobile/scripts/`、`capacitor.config.json`、`www/` 与相关依赖）。

@@ -1,24 +1,40 @@
 package com.shiji.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiji.app.AiClient
+import com.shiji.app.ApiException
 import com.shiji.app.AppState
 import com.shiji.app.AppStore
 import com.shiji.app.NOTE_COLLECTION_SUGGESTIONS
@@ -29,6 +45,44 @@ import com.shiji.app.Note
 import com.shiji.app.normalizeNoteTags
 import com.shiji.app.shijiColors
 import com.shiji.app.uid
+import kotlinx.coroutines.launch
+
+private val NOTE_AI_ACTIONS = listOf(
+    "summary" to "生成摘要",
+    "polish" to "润色正文",
+    "title" to "起标题",
+    "tags" to "生成标签",
+    "continue" to "续写",
+)
+
+private fun noteAiApplyLabel(kind: String): String = when (kind) {
+    "summary" -> "插入到正文"
+    "polish" -> "替换正文"
+    "title" -> "用作标题"
+    "tags" -> "应用标签"
+    "continue" -> "追加到正文"
+    else -> "应用"
+}
+
+/**
+ * 与 Web `runNoteAiAction` 的归一化保持一致：
+ * 标题取第一行并去掉 Markdown 标记与引号；标签解析为空格分隔；其余 trim。
+ */
+private fun normalizeNoteAiReply(kind: String, reply: String): String {
+    if (kind == "title") {
+        val first = reply.split("\n")
+            .map { line ->
+                line.replace(Regex("^#+\\s*"), "")
+                    .replace(Regex("^[\"'“”\\s]+|[\"'“”\\s]+$"), "")
+                    .trim()
+            }
+            .firstOrNull { it.isNotEmpty() }
+            ?: ""
+        return first.take(NOTE_MAX_TITLE)
+    }
+    if (kind == "tags") return AiClient.parseTagsFromAi(reply).joinToString(" ")
+    return reply.trim()
+}
 
 /**
  * 新建 / 编辑笔记。
@@ -59,10 +113,154 @@ fun NoteEditorSheet(
     val parsedTags = remember(tagInput) { normalizeNoteTags(tagInput) }
     val contentForSave = content.replace("\r\n", "\n").replace('\r', '\n')
     val contentLength = contentForSave.length
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val ai = state.settings.ai
+    var aiAction by remember { mutableStateOf("") }
+    var aiStatus by remember { mutableStateOf("idle") }
+    var aiText by remember { mutableStateOf("") }
+    var aiError by remember { mutableStateOf("") }
+    var aiRunId by remember { mutableStateOf(0) }
+    val aiWorking = aiStatus == "working"
+    val aiActionLabel = NOTE_AI_ACTIONS.firstOrNull { it.first == aiAction }?.second ?: ""
 
     fun removeTag(tag: String) {
         val left = parsedTags.filterNot { it == tag }
         tagInput = left.joinToString(" ")
+    }
+
+    fun closeAiResult() {
+        aiRunId += 1
+        aiAction = ""
+        aiStatus = "idle"
+        aiText = ""
+        aiError = ""
+    }
+
+    fun runNoteAiAction(kind: String) {
+        if (aiWorking) return
+        val label = NOTE_AI_ACTIONS.firstOrNull { it.first == kind }?.second ?: return
+        val cleanTitle = title.trim()
+        val cleanContent = contentForSave.trim()
+        aiAction = kind
+        aiText = ""
+        aiError = ""
+        if (cleanTitle.isEmpty() && cleanContent.isEmpty()) {
+            aiStatus = "error"
+            aiError = "先写一点标题或正文，再让 AI 帮忙。"
+            return
+        }
+        if (!ai.configured) {
+            aiStatus = "error"
+            aiError = "还没有配置 AI 接口，请到「设置与数据 → AI 助手」填写。"
+            toast(context, "请先在「设置与数据」里配置 AI 接口和模型")
+            return
+        }
+        val inputText = if (kind == "title") cleanTitle else cleanContent
+        if (inputText.isEmpty()) {
+            aiStatus = "error"
+            aiError = "这篇笔记还没有正文，先写几句再试。"
+            return
+        }
+        val realProject = state.projects.firstOrNull { it.id == projectId }
+        val draft = Note(
+            id = existing?.id ?: "draft",
+            title = cleanTitle,
+            content = contentForSave,
+            collection = collection.trim(),
+            projectId = realProject?.id ?: "",
+            tags = parsedTags,
+            pinned = pinned,
+        )
+        val messages = AiClient.noteAiMessages(kind, draft, realProject?.name) ?: run {
+            aiStatus = "error"
+            aiError = "不支持的 AI 笔记操作。"
+            return
+        }
+        val runId = aiRunId + 1
+        aiRunId = runId
+        aiStatus = "working"
+        scope.launch {
+            try {
+                val reply = AiClient.complete(ai.baseUrl, ai.apiKey, ai.model, messages)
+                if (runId != aiRunId) return@launch
+                val normalized = normalizeNoteAiReply(kind, reply)
+                if (normalized.isEmpty()) {
+                    aiText = "AI 没有返回可用的内容，可以再试一次。"
+                    aiStatus = "empty"
+                } else {
+                    aiText = normalized
+                    aiStatus = "done"
+                    toast(context, "AI 已完成$label")
+                }
+            } catch (e: ApiException) {
+                if (runId != aiRunId) return@launch
+                val message = e.message?.takeIf { it.isNotBlank() } ?: "请求失败"
+                aiError = message
+                aiStatus = "error"
+                toast(context, message)
+            } catch (_: Exception) {
+                if (runId != aiRunId) return@launch
+                aiError = "AI 请求失败，请稍后再试。"
+                aiStatus = "error"
+                toast(context, aiError)
+            }
+        }
+    }
+
+    fun applyAiResult() {
+        if (aiStatus != "done" || aiText.isEmpty()) return
+        val text = aiText
+        when (aiAction) {
+            "title" -> {
+                title = text.take(NOTE_MAX_TITLE)
+                errors = errors - "title"
+                toast(context, "已应用为标题，保存笔记后生效")
+            }
+            "tags" -> {
+                val merged = normalizeNoteTags(tagInput + " " + text)
+                tagInput = merged.joinToString(" ")
+                toast(context, "标签已应用，保存笔记后生效")
+            }
+            "summary" -> {
+                val base = contentForSave.trimEnd()
+                val next = base + (if (base.isNotEmpty()) "\n\n" else "") +
+                    "> 摘要：" + text.replace(Regex("\\r?\\n+"), " ")
+                if (next.length > NOTE_MAX_CONTENT) {
+                    toast(context, "应用后超过正文上限，请手动精简")
+                    return
+                }
+                content = next
+                errors = errors - "content"
+                toast(context, "摘要已插入正文末尾，保存笔记后生效")
+            }
+            "polish" -> {
+                if (text.length > NOTE_MAX_CONTENT) {
+                    toast(context, "润色结果超过正文上限，请改用复制")
+                    return
+                }
+                content = text
+                errors = errors - "content"
+                toast(context, "正文已替换为润色结果，保存笔记后生效")
+            }
+            "continue" -> {
+                val base = contentForSave.trimEnd()
+                val next = base + (if (base.isNotEmpty()) "\n\n" else "") + text
+                if (next.length > NOTE_MAX_CONTENT) {
+                    toast(context, "续写后超过正文上限，请手动精简")
+                    return
+                }
+                content = next
+                errors = errors - "content"
+                toast(context, "续写已追加到正文，保存笔记后生效")
+            }
+        }
+    }
+
+    fun copyAiResult() {
+        if (aiText.isEmpty()) return
+        clipboard.setText(AnnotatedString(aiText))
+        toast(context, "AI 结果已复制")
     }
 
     fun submit() {
@@ -286,6 +484,104 @@ fun NoteEditorSheet(
             FormError(errors["content"])
             Spacer(Modifier.height(6.dp))
             HintText("预览只是显示效果，正文不会被改动。")
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FormSectionTitle("AI 助手", Modifier.weight(1f))
+            if (aiAction.isNotEmpty()) {
+                TextAction("关闭", onClick = { closeAiResult() })
+            }
+        }
+        HintText("选一个动作处理当前草稿；结果不会自动覆盖，需手动应用并保存。")
+        if (!ai.configured) {
+            Spacer(Modifier.height(5.dp))
+            HintText("还没有配置 AI 接口，请到「设置与数据 → AI 助手」填写。")
+        }
+        Spacer(Modifier.height(8.dp))
+        ChipFlow {
+            NOTE_AI_ACTIONS.forEach { (key, label) ->
+                ChoiceChip(
+                    text = if (aiWorking && aiAction == key) "$label…" else label,
+                    selected = aiAction == key && aiStatus != "idle",
+                    onClick = { runNoteAiAction(key) },
+                    tonal = true,
+                )
+            }
+        }
+        if (aiAction.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            SectionCard(
+                Modifier.fillMaxWidth(),
+                padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = c.primary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        "AI · $aiActionLabel",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    when (aiStatus) {
+                        "working" -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                color = c.primary,
+                                strokeWidth = 1.5.dp,
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("生成中…", fontSize = 10.5.sp, color = c.muted)
+                        }
+                        "done" -> Text("已完成，可应用到笔记", fontSize = 10.5.sp, color = c.muted)
+                        "empty" -> Text("返回为空", fontSize = 10.5.sp, color = c.muted)
+                        "error" -> Text("生成失败", fontSize = 10.5.sp, color = c.red)
+                        else -> Unit
+                    }
+                }
+                if (aiStatus == "working") {
+                    Spacer(Modifier.height(7.dp))
+                    HintText("AI 正在思考，请稍候…")
+                } else if (aiStatus == "done") {
+                    Spacer(Modifier.height(7.dp))
+                    if (aiAction == "title" || aiAction == "tags") {
+                        Text(aiText, fontSize = 13.sp, lineHeight = 20.sp, color = c.ink)
+                    } else {
+                        MarkdownView(text = aiText, modifier = Modifier.fillMaxWidth(), compact = true)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GhostButton(
+                            text = noteAiApplyLabel(aiAction),
+                            onClick = { applyAiResult() },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Check,
+                        )
+                        GhostButton(
+                            text = "复制",
+                            onClick = { copyAiResult() },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.ContentCopy,
+                        )
+                    }
+                } else if (aiStatus == "empty") {
+                    Spacer(Modifier.height(7.dp))
+                    Text(aiText, fontSize = 12.5.sp, lineHeight = 19.sp, color = c.inkSoft)
+                } else if (aiStatus == "error") {
+                    Spacer(Modifier.height(7.dp))
+                    Text(aiError, fontSize = 12.5.sp, lineHeight = 19.sp, color = c.red)
+                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))

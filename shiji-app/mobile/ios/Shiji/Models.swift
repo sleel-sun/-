@@ -73,6 +73,10 @@ enum ShijiConst {
     static let projectColors = ["#146356", "#D96A3B", "#3B6E9A", "#6C8A5B", "#B4853E", "#8C5B7A"]
     static let projectStatuses = ["active", "paused", "done"]
     static let noteCollections = ["工作方法", "设计笔记", "读书摘录", "生活灵感"]
+    static let noteMaxTitle = 120
+    static let noteMaxContent = 20_000
+    static let noteTagMax = 8
+    static let noteTagMaxLength = 24
     static let reminderOptions: [Int?] = [nil, 0, 5, 15, 30, 60, 180, 1440]
     static let defaultWeatherPlace = Place(id: "beijing", name: "北京", latitude: 39.9042, longitude: 116.4074)
     static let defaultAIBaseURL = "https://api.openai.com/v1"
@@ -893,6 +897,9 @@ enum Metrics {
         let today = DateUtils.todayStr()
         var lines: [String] = []
         lines.append("今天：\(DateUtils.fullDateLabel(today))")
+        if let defaultReminder = Normalizer.normalizeReminder(state.settings.defaultReminder) {
+            lines.append("新日程默认提醒：\(DateUtils.reminderLabel(defaultReminder))")
+        }
         let active = sortedProjects(state.projects).filter { $0.status == "active" }
         if !active.isEmpty {
             lines.append("进行中项目：")
@@ -900,6 +907,15 @@ enum Metrics {
                 let done = p.tasks.filter { $0.done }.count
                 let spent = projectSpent(p, transactions: state.transactions)
                 lines.append("- \(p.name)（任务 \(done)/\(p.tasks.count)，已花 ¥\(DateUtils.money(spent))\(p.budget > 0 ? " / 预算 ¥\(DateUtils.money(p.budget))" : "")，\(p.startDate) 至 \(p.endDate)）")
+            }
+            for p in active {
+                let pendingTasks = p.tasks
+                    .filter { !$0.done && !$0.title.trimmed.isEmpty }
+                    .prefix(20)
+                    .map { $0.title.trimmed }
+                if !pendingTasks.isEmpty {
+                    lines.append("- 项目「\(p.name)」未完成任务：\(pendingTasks.joined(separator: "、"))")
+                }
             }
         }
         let upcoming = state.events

@@ -415,11 +415,29 @@ final class Store: ObservableObject {
         defer { aiBusy = false }
         let system = AIClient.systemPrompt(
             selectedNotes: selectedNotes,
-            workspaceDigest: includeWorkspace ? Metrics.workspaceDigest(state) : nil
+            workspaceDigest: includeWorkspace ? Metrics.workspaceDigest(state) : nil,
+            today: DateUtils.todayStr()
         )
         do {
             let reply = try await aiClient.chat(system: system, messages: chatMessages, config: config)
-            chatMessages.append(ChatMessage(id: IDGen.uid("m"), role: "assistant", content: reply, createdAt: DateUtils.nowMs()))
+            let parsed = AssistantActionProtocol.parseAssistantActions(reply, today: DateUtils.todayStr())
+            let replyContent: String
+            if parsed.content.isEmpty && !parsed.actions.isEmpty {
+                replyContent = "（已生成以下操作，请在下方确认）"
+            } else {
+                replyContent = parsed.content
+            }
+            let assistant = ChatMessage(
+                id: IDGen.uid("m"),
+                role: "assistant",
+                content: replyContent,
+                createdAt: DateUtils.nowMs(),
+                actions: parsed.actions,
+                actionsError: parsed.error,
+                actionsState: parsed.actions.isEmpty ? "" : "pending",
+                actionResults: []
+            )
+            chatMessages.append(assistant)
             trimChat()
             saveChat()
             return true
@@ -434,6 +452,63 @@ final class Store: ObservableObject {
     func clearChat() {
         chatMessages = []
         aiError = nil
+        saveChat()
+    }
+
+    /// 供笔记编辑页等场景复用的单轮 AI 调用（不写入聊天记录）。
+    func chatOnce(system: String, user: String) async throws -> String {
+        let config = state.settings.ai
+        guard !config.baseUrl.isEmpty else {
+            throw AIFailure("还没有填写 AI 接口地址，请先在「设置」里配置。")
+        }
+        guard !config.model.isEmpty else {
+            throw AIFailure("还没有填写模型名称，请先在「设置」里配置。")
+        }
+        let message = ChatMessage(id: IDGen.uid("m"), role: "user", content: user, createdAt: DateUtils.nowMs())
+        return try await aiClient.chat(system: system, messages: [message], config: config)
+    }
+
+    /// 执行某条 assistant 消息里的整批操作：仅当全部成功才提交数据；
+    /// 消息状态与每条结果都会写回聊天记录。返回 (成功与否, 给 UI 的提示文案)。
+    @discardableResult
+    func applyAssistantActions(messageId: String) -> (ok: Bool, message: String)? {
+        guard !aiBusy else {
+            showToast("正在生成回复，请稍后再执行操作", kind: .error)
+            return nil
+        }
+        guard let index = chatMessages.lastIndex(where: { $0.id == messageId }) else { return nil }
+        guard chatMessages[index].actionsState == "pending", !chatMessages[index].actions.isEmpty else {
+            return nil
+        }
+        let actions = chatMessages[index].actions
+        let outcome = AssistantActionExecutor.execute(
+            state: state,
+            actions: actions,
+            now: DateUtils.nowMs(),
+            today: DateUtils.todayStr()
+        )
+        chatMessages[index].actionResults = outcome.results
+        if outcome.submitted, let nextState = outcome.state {
+            chatMessages[index].actionsState = "applied"
+            commit { $0 = nextState }
+            saveChat()
+            let text = "已执行 \(actions.count) 项操作"
+            showToast(text, kind: .success)
+            return (true, text)
+        }
+        chatMessages[index].actionsState = "failed"
+        saveChat()
+        let failed = outcome.results.first { !$0.ok }
+        let text = failed?.text ?? "操作没有执行成功，数据未变更"
+        showToast(text, kind: .error)
+        return (false, text)
+    }
+
+    /// 忽略某条消息里的操作：只改状态并保存，不写入任何数据。
+    func dismissAssistantActions(messageId: String) {
+        guard let index = chatMessages.lastIndex(where: { $0.id == messageId }) else { return }
+        guard chatMessages[index].actionsState == "pending" else { return }
+        chatMessages[index].actionsState = "dismissed"
         saveChat()
     }
 

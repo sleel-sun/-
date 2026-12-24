@@ -79,15 +79,19 @@ import {
   AI_DEFAULT_MODEL,
   AI_NOTE_ACTION_LIST,
   AI_QUICK_PROMPTS,
+  actionSummary,
   buildAssistantMessages,
   isAiConfigured,
   loadAiChat,
   noteAiMessages,
   normalizeAiSettings,
+  parseAssistantActions,
   parseTagsFromAi,
   saveAiChat,
   streamChat,
+  stripActionBlocks,
 } from './ai.js';
+import { executeAssistantActions } from './assistant-actions.js';
 import {
   ATTACHMENT_ACCEPT,
   NOTE_ATTACHMENT_MAX,
@@ -4339,6 +4343,59 @@ function aiMessageTime(timestamp) {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+function aiActionCardHtml(message) {
+  const list = Array.isArray(message.actions) ? message.actions : [];
+  const stateName = message.actionsState || '';
+  const results = Array.isArray(message.actionResults) ? message.actionResults : [];
+  if (!list.length && !message.actionsError) return '';
+  const statusLabel =
+    stateName === 'pending'
+      ? '待确认'
+      : stateName === 'applied'
+        ? '已执行'
+        : stateName === 'dismissed'
+          ? '已忽略'
+          : stateName === 'failed'
+            ? '执行失败'
+            : '';
+  const rows = list
+    .map((action, index) => {
+      const result = results[index];
+      const resultHtml = result
+        ? `<span class="ai-action-result ${result.ok ? 'is-ok' : 'is-fail'}">${icon(
+            result.ok ? 'check-circle' : 'alert-triangle',
+            13,
+          )}<span>${esc(result.text)}</span></span>`
+        : '';
+      return `<li class="ai-action-item">${icon('sparkles', 14)}<div class="ai-action-body"><span class="ai-action-text">${esc(
+        actionSummary(action),
+      )}</span>${resultHtml}</div></li>`;
+    })
+    .join('');
+  const buttons =
+    stateName === 'pending' && list.length
+      ? `<div class="ai-action-buttons"><button class="btn primary small" type="button" data-action="ai-apply-actions" data-id="${esc(
+          message.id,
+        )}">${icon('check', 14)}<span>确认执行</span></button><button class="btn ghost small" type="button" data-action="ai-dismiss-actions" data-id="${esc(
+          message.id,
+        )}">${icon('x', 14)}<span>忽略</span></button></div>`
+      : '';
+  const error = message.actionsError
+    ? `<p class="ai-action-error">${icon('alert-triangle', 13)}<span>${esc(message.actionsError)}</span></p>`
+    : '';
+  return `<div class="ai-action-card${stateName === 'pending' ? ' is-pending' : ''}">
+      <div class="ai-action-head"><span class="ai-action-title">${icon(
+        'sparkles',
+        14,
+      )}<span>可执行操作</span></span>${
+        statusLabel ? `<span class="ai-action-tag">${statusLabel}</span>` : ''
+      }</div>
+      ${rows ? `<ul class="ai-action-list">${rows}</ul>` : ''}
+      ${error}
+      ${buttons}
+    </div>`;
+}
+
 function aiMessagesHtml() {
   if (!aiChat.length) {
     const configured = isAiConfigured(state.settings.ai);
@@ -4347,7 +4404,7 @@ function aiMessagesHtml() {
       <h4>开始一次对话</h4>
       <p>${
         configured
-          ? '可以直接提问，或在左侧勾选几篇笔记作为参考。'
+          ? '可以直接提问，或在左侧勾选几篇笔记作为参考；也可以让助手帮你新增日程和提醒、新建项目、添加或完成任务、记一笔账，确认后才写入。'
           : '先在「设置与数据」里配置 AI 接口（接口地址、模型和 API Key），再回来提问。'
       }</p>
       ${
@@ -4365,12 +4422,17 @@ function aiMessagesHtml() {
       const own = message.role === 'user';
       const streaming = message.status === 'streaming';
       const error = message.status === 'error';
+      const displayContent = own
+        ? message.content
+        : streaming
+          ? stripActionBlocks(message.content, { partial: true })
+          : stripActionBlocks(message.content);
       const body = own
         ? `<div class="ai-msg-text">${esc(message.content)}</div>`
         : streaming
           ? `<div class="ai-msg-body md-body" data-ai-stream="${esc(message.id)}">${
-              message.content
-                ? renderNoteMarkdown(message.content)
+              displayContent
+                ? renderNoteMarkdown(displayContent)
                 : `<span class="ai-typing" aria-label="正在生成">…</span>`
             }</div>`
           : error
@@ -4378,10 +4440,11 @@ function aiMessagesHtml() {
                 message.error || '请求失败',
               )}</span></div>${
                 message.content
-                  ? `<div class="ai-msg-body md-body">${renderNoteMarkdown(message.content)}</div>`
+                  ? `<div class="ai-msg-body md-body">${renderNoteMarkdown(displayContent)}</div>`
                   : ''
               }`
-            : `<div class="ai-msg-body md-body">${renderNoteMarkdown(message.content)}</div>`;
+            : `<div class="ai-msg-body md-body">${renderNoteMarkdown(displayContent)}</div>`;
+      const actionCard = own || streaming ? '' : aiActionCardHtml(message);
       const actions =
         !own && !streaming && !error && message.content
           ? `<div class="ai-msg-actions"><button class="btn ghost small" type="button" data-action="ai-save-note" data-id="${esc(
@@ -4398,6 +4461,7 @@ function aiMessagesHtml() {
         own ? '你' : `${icon('sparkles', 13)}<span>AI 助手</span>`
       }</span><span class="ai-msg-time">${aiMessageTime(message.createdAt)}</span></div>
       ${body}
+      ${actionCard}
       ${actions}
     </article>`;
     })
@@ -4508,7 +4572,7 @@ function renderAssistant() {
         <div class="ai-messages" id="aiMessages" aria-live="polite">${aiMessagesHtml()}</div>
         <form class="ai-composer" data-form="assistant" novalidate>
           <label class="sr-only" for="aiInput">输入消息</label>
-          <textarea class="textarea ai-input" id="aiInput" name="message" rows="2" placeholder="问点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <textarea class="textarea ai-input" id="aiInput" name="message" rows="2" placeholder="问点什么，或让助手帮你加日程、建项目、记一笔账…（Enter 发送，Shift+Enter 换行）"></textarea>
           <p class="kb-voice-hint" data-voice-hint data-voice-target="aiInput" hidden></p>
           <div class="ai-composer-bar">
             <button class="btn ghost small kb-voice-btn" type="button" data-action="voice-toggle" data-target="aiInput" aria-pressed="false" aria-label="语音输入消息">${icon(
@@ -4557,6 +4621,10 @@ async function sendAiMessage(text) {
     content: '',
     status: 'streaming',
     error: '',
+    actions: [],
+    actionsState: '',
+    actionsError: '',
+    actionResults: [],
     createdAt: now,
   };
   const history = [...aiChat, userMessage];
@@ -4567,19 +4635,21 @@ async function sendAiMessage(text) {
   const controller = new AbortController();
   aiAbort = controller;
   refreshAiMessages();
+  const today = todayStr();
   const messages = buildAssistantMessages({
     state,
     history,
     noteIds: ui.aiNoteIds,
     includeWorkspace: ui.aiIncludeWorkspace,
-    today: todayStr(),
+    today,
   });
   let lastPaint = 0;
   let paintTimer = 0;
   const paint = () => {
     const node = document.querySelector(`[data-ai-stream="${assistantMessage.id}"]`);
     if (!node) return;
-    if (assistantMessage.content) node.innerHTML = renderNoteMarkdown(assistantMessage.content);
+    const visible = stripActionBlocks(assistantMessage.content, { partial: true });
+    if (visible) node.innerHTML = renderNoteMarkdown(visible);
     const box = document.querySelector('#aiMessages');
     if (box) box.scrollTop = box.scrollHeight;
   };
@@ -4612,7 +4682,12 @@ async function sendAiMessage(text) {
       paintTimer = 0;
     }
     if (aiAbort !== controller) return;
-    assistantMessage.content = reply;
+    const parsed = parseAssistantActions(reply, { today });
+    assistantMessage.content =
+      parsed.content || (parsed.actions.length ? '（已生成以下操作，请在下方确认）' : '');
+    assistantMessage.actions = parsed.actions;
+    assistantMessage.actionsError = parsed.error;
+    assistantMessage.actionsState = parsed.actions.length ? 'pending' : '';
     assistantMessage.status = 'done';
   } catch (error) {
     if (paintTimer) {
@@ -4622,7 +4697,8 @@ async function sendAiMessage(text) {
     if (aiAbort !== controller) return;
     if (error?.name === 'AbortError') {
       assistantMessage.status = 'done';
-      if (!assistantMessage.content.trim()) assistantMessage.content = '（已停止生成）';
+      const visible = stripActionBlocks(assistantMessage.content, { partial: true });
+      assistantMessage.content = visible.trim() ? visible : '（已停止生成）';
     } else {
       assistantMessage.status = 'error';
       assistantMessage.error = error?.message || '请求失败';
@@ -6418,6 +6494,37 @@ const actions = {
   'ai-copy'(el) {
     const message = aiChat.find((item) => item.id === el.dataset.id);
     copyText(message?.content || '', '已复制回答');
+  },
+  'ai-apply-actions'(el) {
+    const message = aiChat.find((item) => item.id === el.dataset.id);
+    if (!message || message.actionsState !== 'pending' || !Array.isArray(message.actions)) return;
+    if (!message.actions.length) return;
+    if (aiStreaming) {
+      toast('正在生成回复，请稍后再执行操作', 'danger');
+      return;
+    }
+    const outcome = executeAssistantActions(state, message.actions, { today: todayStr() });
+    message.actionResults = outcome.results;
+    if (!outcome.submitted || !outcome.state) {
+      message.actionsState = 'failed';
+      saveAiChat(aiChat);
+      refreshAiMessages();
+      const failed = outcome.results.find((item) => !item.ok);
+      toast(failed?.text || '操作没有执行成功，数据未变更', 'danger');
+      return;
+    }
+    message.actionsState = 'applied';
+    state = outcome.state;
+    saveAiChat(aiChat);
+    commit(`已执行 ${message.actions.length} 项操作`);
+  },
+  'ai-dismiss-actions'(el) {
+    const message = aiChat.find((item) => item.id === el.dataset.id);
+    if (!message || message.actionsState !== 'pending') return;
+    message.actionsState = 'dismissed';
+    saveAiChat(aiChat);
+    refreshAiMessages();
+    toast('已忽略这些操作');
   },
   'export-data'() {
     exportData();

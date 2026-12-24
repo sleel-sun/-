@@ -32,10 +32,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +73,11 @@ import com.shiji.app.AppStore
 import com.shiji.app.ChatMessage
 import com.shiji.app.Note
 import com.shiji.app.ShijiType
+import com.shiji.app.actionSummary
+import com.shiji.app.parseAssistantActions
 import com.shiji.app.shijiColors
+import com.shiji.app.stripActionBlocks
+import com.shiji.app.todayStr
 import com.shiji.app.uid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -137,7 +144,13 @@ fun AssistantScreen(
                     includeWorkspace = useWorkspace,
                 )
                 val reply = AiClient.complete(ai.baseUrl, ai.apiKey, ai.model, messages)
-                store.appendChat("assistant", reply)
+                val parsed = parseAssistantActions(reply, todayStr())
+                store.appendChat(
+                    "assistant",
+                    parsed.content,
+                    actions = parsed.actions,
+                    actionsError = parsed.error,
+                )
             } catch (e: ApiException) {
                 store.appendChat(
                     "assistant",
@@ -234,11 +247,20 @@ fun AssistantScreen(
                     } else {
                         AssistantBubble(
                             msg = msg,
+                            enabled = !sending,
                             onCopy = {
-                                clipboard.setText(AnnotatedString(msg.content))
+                                clipboard.setText(AnnotatedString(stripActionBlocks(msg.content)))
                                 toast(context, "已复制回复")
                             },
-                            onSave = { saveReplyAsNote(msg.content) },
+                            onSave = { saveReplyAsNote(stripActionBlocks(msg.content)) },
+                            onApply = {
+                                val result = store.applyAssistantActions(msg.id)
+                                toast(context, result.message)
+                            },
+                            onDismiss = {
+                                val result = store.dismissAssistantActions(msg.id)
+                                toast(context, result.message)
+                            },
                         )
                     }
                 }
@@ -370,7 +392,7 @@ private fun AssistantWelcome() {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "我可以帮你安排时间、整理笔记，\n也可以把模糊的想法拆成能做的事。",
+                    text = "我可以帮你安排时间、整理笔记，\n也能新增日程和提醒、新建项目、记一笔账，确认后才写入。",
                     fontSize = 12.5.sp,
                     lineHeight = 21.sp,
                     color = c.primaryInk.copy(alpha = 0.8f),
@@ -686,10 +708,14 @@ private fun UserBubble(msg: ChatMessage) {
 @Composable
 private fun AssistantBubble(
     msg: ChatMessage,
+    enabled: Boolean,
     onCopy: () -> Unit,
     onSave: () -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val c = shijiColors()
+    val displayContent = remember(msg.content) { stripActionBlocks(msg.content) }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
             modifier = Modifier
@@ -723,7 +749,7 @@ private fun AssistantBubble(
                 )
             }
             Spacer(Modifier.height(5.dp))
-            if (msg.content.isNotBlank()) {
+            if (displayContent.isNotBlank()) {
                 Surface(
                     shape = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp),
                     color = c.surface,
@@ -731,7 +757,7 @@ private fun AssistantBubble(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     MarkdownView(
-                        text = msg.content,
+                        text = displayContent,
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
                         compact = true,
                     )
@@ -766,7 +792,16 @@ private fun AssistantBubble(
                     }
                 }
             }
-            if (msg.content.isNotBlank() && msg.status != "error") {
+            if (msg.actions.isNotEmpty() || msg.actionsError.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                AssistantActionCard(
+                    message = msg,
+                    enabled = enabled,
+                    onApply = onApply,
+                    onDismiss = onDismiss,
+                )
+            }
+            if (displayContent.isNotBlank() && msg.status != "error") {
                 Row(
                     modifier = Modifier.padding(top = 3.dp, start = 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -774,6 +809,187 @@ private fun AssistantBubble(
                     TextAction("复制", onClick = onCopy)
                     Spacer(Modifier.width(2.dp))
                     TextAction("存为笔记", onClick = onSave)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistantActionCard(
+    message: ChatMessage,
+    enabled: Boolean,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = shijiColors()
+    val pending = message.actionsState == "pending"
+    val statusLabel = when (message.actionsState) {
+        "pending" -> "待确认"
+        "applied" -> "已执行"
+        "dismissed" -> "已忽略"
+        "failed" -> "执行失败"
+        else -> ""
+    }
+    val hasActions = message.actions.isNotEmpty()
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (pending) c.green.copy(alpha = 0.08f) else c.surface,
+        border = BorderStroke(1.dp, if (pending) c.green.copy(alpha = 0.4f) else c.line),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = c.green,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "可执行操作",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.green,
+                    modifier = Modifier.weight(1f),
+                )
+                if (statusLabel.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = c.surface,
+                        border = BorderStroke(1.dp, c.line),
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            fontSize = 10.5.sp,
+                            color = c.muted,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            if (hasActions) {
+                Spacer(Modifier.height(7.dp))
+                message.actions.forEachIndexed { index, action ->
+                    val result = message.actionResults.getOrNull(index)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = c.green,
+                            modifier = Modifier.padding(top = 2.dp).size(12.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = actionSummary(action),
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp,
+                                color = c.ink,
+                            )
+                            if (result != null) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                ) {
+                                    Icon(
+                                        if (result.ok) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = if (result.ok) c.green else c.red,
+                                        modifier = Modifier.padding(top = 2.dp).size(12.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = result.text,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 17.sp,
+                                        color = if (result.ok) c.green else c.red,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (message.actionsError.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = c.red,
+                        modifier = Modifier.padding(top = 2.dp).size(13.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = message.actionsError,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = c.red,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (pending && hasActions) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = onApply,
+                        enabled = enabled,
+                        shape = RoundedCornerShape(10.dp),
+                        color = c.primary,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = c.primaryInk,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "确认执行",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.primaryInk,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        onClick = onDismiss,
+                        enabled = enabled,
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, c.line),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = c.inkSoft,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "忽略",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.inkSoft,
+                            )
+                        }
+                    }
                 }
             }
         }

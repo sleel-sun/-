@@ -13,13 +13,10 @@ struct AssistantView: View {
     @State private var includeAllNotes = false
     @State private var selectedNoteIds: Set<String> = []
     @State private var notice: String? = nil
+    @State private var noticeIsError = false
     @FocusState private var inputFocused: Bool
 
-    private static let quickPrompts: [String] = [
-        "帮我规划今天剩下的时间",
-        "总结我选中的笔记，提炼要点",
-        "把选中的笔记整理成行动清单"
-    ]
+    private static let quickPrompts: [String] = AIClient.quickPrompts
 
     private var selectedNotes: [NoteItem] {
         store.state.notes.filter { selectedNoteIds.contains($0.id) }
@@ -178,7 +175,9 @@ struct AssistantView: View {
                         MessageBubble(
                             message: message,
                             onCopy: { copyMessage(message) },
-                            onSaveNote: { saveMessageAsNote(message) }
+                            onSaveNote: { saveMessageAsNote(message) },
+                            onApplyActions: { applyActions(message) },
+                            onDismissActions: { dismissActions(message) }
                         )
                     }
                     if store.aiBusy {
@@ -235,7 +234,7 @@ struct AssistantView: View {
                     Text("问问时迹助手")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundColor(Theme.ink)
-                    Text("整理笔记、规划日程、复盘开销，都可以直接说。")
+                    Text("整理笔记、规划日程、新增项目和任务、记一笔开销，都可以直接说；涉及写入的操作会先让你确认。")
                         .font(.system(size: 12.5))
                         .foregroundColor(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -322,21 +321,21 @@ struct AssistantView: View {
         VStack(spacing: 6) {
             if let notice = notice {
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
+                    Image(systemName: noticeIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .font(.system(size: 11, weight: .semibold))
                     Text(notice)
                         .font(.system(size: 12, weight: .medium))
                         .lineLimit(1)
                 }
-                .foregroundColor(Theme.primary)
+                .foregroundColor(noticeIsError ? Theme.red : Theme.primary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Capsule(style: .continuous).fill(Theme.primarySoft))
+                .background(Capsule(style: .continuous).fill(noticeIsError ? Theme.red.opacity(0.10) : Theme.primarySoft))
                 .transition(.opacity)
             }
 
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("问点什么…", text: $draft, axis: .vertical)
+                TextField("问点什么…（可让它新增日程、任务或记账）", text: $draft, axis: .vertical)
                     .lineLimit(1...4)
                     .font(.system(size: 14.5))
                     .foregroundColor(Theme.ink)
@@ -412,14 +411,30 @@ struct AssistantView: View {
         }
     }
 
-    private func flash(_ text: String) {
+    private func applyActions(_ message: ChatMessage) {
+        guard !store.aiBusy else {
+            flash("正在生成回复，请稍后再执行操作", isError: true)
+            return
+        }
+        guard let outcome = store.applyAssistantActions(messageId: message.id) else { return }
+        flash(outcome.message, isError: !outcome.ok)
+    }
+
+    private func dismissActions(_ message: ChatMessage) {
+        store.dismissAssistantActions(messageId: message.id)
+        flash("已忽略这些操作")
+    }
+
+    private func flash(_ text: String, isError: Bool = false) {
         withAnimation(.easeOut(duration: 0.15)) {
             notice = text
+            noticeIsError = isError
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             if notice == text {
                 withAnimation(.easeOut(duration: 0.2)) {
                     notice = nil
+                    noticeIsError = false
                 }
             }
         }
@@ -432,6 +447,8 @@ struct MessageBubble: View {
     let message: ChatMessage
     let onCopy: () -> Void
     let onSaveNote: () -> Void
+    let onApplyActions: () -> Void
+    let onDismissActions: () -> Void
 
     private var isUser: Bool { message.role == "user" }
 
@@ -473,17 +490,24 @@ struct MessageBubble: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(Theme.primary)
                 }
-                MarkdownView(message.content)
-                    .padding(11)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.surface)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Theme.line, lineWidth: 1)
-                    )
+                VStack(alignment: .leading, spacing: 8) {
+                    if !message.content.trimmed.isEmpty {
+                        MarkdownView(message.content)
+                            .padding(11)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Theme.surface)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(Theme.line, lineWidth: 1)
+                            )
+                    }
+                    if !message.actions.isEmpty || !message.actionsError.isEmpty {
+                        actionsCard
+                    }
+                }
             }
             HStack(spacing: 8) {
                 Spacer()
@@ -495,6 +519,151 @@ struct MessageBubble: View {
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.muted2)
             }
+        }
+    }
+
+    private var actionsCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Theme.primary)
+                Text("可执行操作")
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundColor(Theme.ink)
+                Spacer(minLength: 4)
+                if !actionsStateTitle.isEmpty {
+                    Text(actionsStateTitle)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(actionsStateColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule(style: .continuous).fill(actionsStateColor.opacity(0.12)))
+                }
+            }
+
+            ForEach(Array(message.actions.enumerated()), id: \.offset) { index, action in
+                actionRow(index: index, action: action)
+            }
+
+            if !message.actionsError.isEmpty {
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(message.actionsError)
+                        .font(.system(size: 11.5))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundColor(Theme.red)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Theme.red.opacity(0.08))
+                )
+            }
+
+            if !message.actions.isEmpty && message.actionsState == "pending" {
+                HStack(spacing: 8) {
+                    Button(action: onApplyActions) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                            Text("确认执行")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundColor(Theme.primaryInk)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule(style: .continuous).fill(Theme.primary))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onDismissActions) {
+                        Text("忽略")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(Theme.inkSoft)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule(style: .continuous).fill(Theme.surface))
+                            .overlay(Capsule(style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Theme.bgSoft.opacity(0.55))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Theme.line, lineWidth: 1)
+        )
+    }
+
+    private func actionRow(index: Int, action: AssistantAction) -> some View {
+        let result = index < message.actionResults.count ? message.actionResults[index] : nil
+        return HStack(alignment: .top, spacing: 7) {
+            Image(systemName: actionResultSymbol(result))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(actionResultColor(result))
+                .frame(width: 16, height: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(AssistantActionProtocol.summary(action))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let result = result {
+                    Text(result.text)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(result.ok ? Theme.green : Theme.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func actionResultSymbol(_ result: AssistantActionResult?) -> String {
+        guard let result = result else { return "clock" }
+        return result.ok ? "checkmark.circle.fill" : "xmark.circle.fill"
+    }
+
+    private func actionResultColor(_ result: AssistantActionResult?) -> Color {
+        guard let result = result else { return Theme.primary }
+        return result.ok ? Theme.green : Theme.red
+    }
+
+    private var actionsStateTitle: String {
+        switch message.actionsState {
+        case "applied":
+            return "已执行"
+        case "dismissed":
+            return "已忽略"
+        case "failed":
+            return "执行失败"
+        case "pending":
+            return "待确认"
+        default:
+            return ""
+        }
+    }
+
+    private var actionsStateColor: Color {
+        switch message.actionsState {
+        case "applied":
+            return Theme.green
+        case "failed":
+            return Theme.red
+        case "dismissed":
+            return Theme.muted
+        default:
+            return Theme.primary
         }
     }
 

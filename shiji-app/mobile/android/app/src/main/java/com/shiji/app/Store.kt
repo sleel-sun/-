@@ -37,6 +37,10 @@ data class ChatMessage(
     val error: String = "",
     val status: String = "done",
     val createdAt: Long = System.currentTimeMillis(),
+    val actions: List<AssistantAction> = emptyList(),
+    val actionsError: String = "",
+    val actionsState: String = "",
+    val actionResults: List<ActionResult> = emptyList(),
 )
 
 /**
@@ -287,25 +291,61 @@ class AppStore(context: Context) {
         val raw = prefs.getString(KEY_CHAT, null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val role = o.optString("role")
-                if (role != "user" && role != "assistant") return@mapNotNull null
-                val content = o.optString("content").take(40000)
-                val error = o.optString("error").take(300)
-                if (content.isBlank() && error.isBlank()) return@mapNotNull null
-                ChatMessage(
-                    id = o.optString("id").ifBlank { "c_" + uid("m") },
-                    role = role,
-                    content = content,
-                    error = error,
-                    status = if (o.optString("status") == "error") "error" else "done",
-                    createdAt = o.optLong("createdAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
-                )
-            }.takeLast(CHAT_MAX)
+            (0 until arr.length()).mapNotNull { i -> normalizeChatMessage(arr.optJSONObject(i)) }.takeLast(CHAT_MAX)
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    private fun normalizeChatMessage(o: JSONObject?): ChatMessage? {
+        if (o == null) return null
+        val role = o.optString("role")
+        if (role != "user" && role != "assistant") return null
+        val content = o.optString("content").take(40000)
+        val error = o.optString("error").take(300)
+        val actionsRaw = o.optJSONArray("actions")
+        val actions = if (role == "assistant" && actionsRaw != null) {
+            (0 until actionsRaw.length()).mapNotNull { i ->
+                assistantActionFromJson(actionsRaw.optJSONObject(i))
+            }.take(AI_ACTION_MAX)
+        } else {
+            emptyList()
+        }
+        val actionsError = if (role == "assistant") o.optString("actionsError").take(300) else ""
+        val rawState = o.optString("actionsState")
+        val actionsState = if (role == "assistant" && (actions.isNotEmpty() || actionsError.isNotEmpty())) {
+            if (rawState in setOf("pending", "applied", "dismissed", "failed")) {
+                rawState
+            } else if (actions.isNotEmpty()) {
+                "pending"
+            } else {
+                ""
+            }
+        } else {
+            ""
+        }
+        val resultsRaw = o.optJSONArray("actionResults")
+        val actionResults = if (role == "assistant" && resultsRaw != null) {
+            (0 until resultsRaw.length()).mapNotNull { i ->
+                val item = resultsRaw.optJSONObject(i) ?: return@mapNotNull null
+                ActionResult(ok = item.optBoolean("ok", false), text = item.optString("text").take(300))
+            }.take(AI_ACTION_MAX)
+        } else {
+            emptyList()
+        }
+        if (content.isBlank() && error.isBlank() && actions.isEmpty() && actionsError.isBlank()) return null
+        return ChatMessage(
+            id = o.optString("id").ifBlank { "c_" + uid("m") },
+            role = role,
+            content = content,
+            error = error,
+            status = if (o.optString("status") == "error") "error" else "done",
+            createdAt = o.optLong("createdAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
+            actions = actions,
+            actionsError = actionsError,
+            actionsState = actionsState,
+            actionResults = actionResults,
+        )
     }
 
     private fun saveChat(list: List<ChatMessage>) {
@@ -313,24 +353,45 @@ class AppStore(context: Context) {
         _chat.value = trimmed
         val arr = JSONArray()
         trimmed.forEach { m ->
-            arr.put(
-                JSONObject()
-                    .put("id", m.id)
-                    .put("role", m.role)
-                    .put("content", m.content)
-                    .put("error", m.error)
-                    .put("status", m.status)
-                    .put("createdAt", m.createdAt),
-            )
+            val o = JSONObject()
+                .put("id", m.id)
+                .put("role", m.role)
+                .put("content", m.content)
+                .put("error", m.error)
+                .put("status", m.status)
+                .put("createdAt", m.createdAt)
+            if (m.role == "assistant") {
+                val actions = JSONArray()
+                m.actions.forEach { actions.put(assistantActionToJson(it)) }
+                o.put("actions", actions)
+                if (m.actionsError.isNotEmpty()) o.put("actionsError", m.actionsError)
+                if (m.actionsState.isNotEmpty()) o.put("actionsState", m.actionsState)
+                if (m.actionResults.isNotEmpty()) {
+                    val results = JSONArray()
+                    m.actionResults.forEach { r ->
+                        results.put(JSONObject().put("ok", r.ok).put("text", r.text.take(300)))
+                    }
+                    o.put("actionResults", results)
+                }
+            }
+            arr.put(o)
         }
         prefs.edit().putString(KEY_CHAT, arr.toString()).apply()
     }
 
-    fun appendChat(role: String, content: String, error: String = ""): ChatMessage? {
+    fun appendChat(
+        role: String,
+        content: String,
+        error: String = "",
+        actions: List<AssistantAction> = emptyList(),
+        actionsError: String = "",
+    ): ChatMessage? {
         val roleValue = if (role == "assistant") "assistant" else "user"
         val text = content.take(40000)
         val err = error.take(300)
-        if (text.isBlank() && err.isBlank()) return null
+        val nextActions = if (roleValue == "assistant") actions.take(AI_ACTION_MAX) else emptyList()
+        val nextActionsError = if (roleValue == "assistant") actionsError.take(300) else ""
+        if (text.isBlank() && err.isBlank() && nextActions.isEmpty() && nextActionsError.isBlank()) return null
         val message = ChatMessage(
             id = "c_" + uid("m"),
             role = roleValue,
@@ -338,9 +399,47 @@ class AppStore(context: Context) {
             error = err,
             status = if (err.isNotBlank() && text.isBlank()) "error" else "done",
             createdAt = System.currentTimeMillis(),
+            actions = nextActions,
+            actionsError = nextActionsError,
+            actionsState = if (roleValue == "assistant" && nextActions.isNotEmpty()) "pending" else "",
         )
         saveChat(_chat.value + message)
         return message
+    }
+
+    /** 执行某条助手消息中的操作：整批原子写入；失败时状态不写入并保留失败说明。 */
+    fun applyAssistantActions(messageId: String): OpResult {
+        val list = _chat.value
+        val index = list.indexOfLast { it.id == messageId }
+        if (index < 0) return OpResult(false, "找不到这条对话。")
+        val message = list[index]
+        if (message.role != "assistant" || message.actions.isEmpty()) {
+            return OpResult(false, "这条消息没有可执行的操作。")
+        }
+        if (message.actionsState != "pending") return OpResult(false, "这些操作已经处理过了。")
+        val outcome = executeAssistantActions(_state.value, message.actions, now = System.currentTimeMillis(), today = todayStr())
+        val nextState = outcome.state
+        if (nextState != null) update { nextState }
+        val updated = message.copy(
+            actionsState = if (outcome.submitted) "applied" else "failed",
+            actionResults = outcome.results,
+        )
+        saveChat(list.toMutableList().apply { set(index, updated) })
+        if (!outcome.submitted || nextState == null) {
+            return OpResult(false, outcome.results.firstOrNull { !it.ok }?.text ?: "操作没有执行成功，数据未变更")
+        }
+        return OpResult(true, "已执行 ${message.actions.size} 项操作")
+    }
+
+    /** 忽略某条助手消息中的操作。 */
+    fun dismissAssistantActions(messageId: String): OpResult {
+        val list = _chat.value
+        val index = list.indexOfLast { it.id == messageId }
+        if (index < 0) return OpResult(false, "找不到这条对话。")
+        val message = list[index]
+        if (message.actionsState != "pending") return OpResult(false, "这些操作已经处理过了。")
+        saveChat(list.toMutableList().apply { set(index, message.copy(actionsState = "dismissed")) })
+        return OpResult(true, "已忽略这些操作")
     }
 
     fun clearChat() = saveChat(emptyList())
