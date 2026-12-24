@@ -11,7 +11,7 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.5.0）
+│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.5.1）
 │  ├─ Shared/WidgetSnapshot.swift    App Group 共享快照（组件展示用，App 与扩展都编译）
 │  ├─ ShijiWidget/               WidgetKit 桌面组件（ShijiWidget.swift / Info.plist / entitlements）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
@@ -29,7 +29,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.5.0 (12)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.5.1 (13)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
