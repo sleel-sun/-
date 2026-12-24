@@ -245,11 +245,9 @@ struct ReimbursementExportView: View {
             errorText = "导出失败，请稍后重试。"
             return
         }
-        dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            SharePresenter.present(url: url)
-        }
+        // 不要在分享前先 dismiss 本页：SwiftUI 的关页动画还没结束就 present 会静默失败。
+        // 直接在当前 sheet 之上弹出系统分享，关闭分享面板后再收起本页。
+        SharePresenter.present(url: url) { dismiss() }
         store.showToast("报销明细表已导出，共 \(list.count) 笔支出", kind: .success)
     }
 

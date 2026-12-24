@@ -507,9 +507,17 @@ enum CategoryIcon {
 // MARK: - 系统分享（导出备份）
 
 enum SharePresenter {
+    /// 在当前可见的最顶层控制器上打开系统分享面板；completion 在用户关闭面板后回调。
+    /// 注意：调用方不要在 present 前 dismiss 自己的页面——等切页动画期间顶层控制器被dismiss，
+    /// UIKit 会拒绝展示分享面板（表现为「只提示导出成功、分享面板不出现」）。
     @MainActor
-    static func present(url: URL) {
+    static func present(url: URL, completion: (() -> Void)? = nil) {
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let completion {
+            activity.completionWithItemsHandler = { _, _, _, _ in
+                DispatchQueue.main.async { completion() }
+            }
+        }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         guard let window = scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first else { return }
