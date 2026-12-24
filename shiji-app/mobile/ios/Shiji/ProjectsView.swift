@@ -22,55 +22,62 @@ struct ProjectsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                PageTopBar(
-                    title: "项目",
-                    subtitle: "\(activeCount) 个进行中 · 共 \(store.state.projects.count) 个项目",
-                    showsAdd: true,
-                    addAccessibilityLabel: "新建项目"
-                ) {
-                    router.sheet = .projectEditor(nil)
-                }
+        NavigationStack(path: $router.projectPath) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    PageTopBar(
+                        title: "项目",
+                        subtitle: "\(activeCount) 个进行中 · 共 \(store.state.projects.count) 个项目",
+                        showsAdd: true,
+                        addAccessibilityLabel: "新建项目"
+                    ) {
+                        router.sheet = .projectEditor(nil)
+                    }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    if store.state.projects.isEmpty {
-                        EmptyHint(
-                            symbol: "folder.badge.plus",
-                            title: "还没有项目",
-                            message: "把正在进行的事情建成一个项目，任务、账目和笔记都能挂进去。",
-                            actionTitle: "新建项目"
-                        ) {
-                            router.sheet = .projectEditor(nil)
-                        }
-                        .cardStyle(padding: 8)
-                    } else {
-                        ForEach(grouped, id: \.status) { group in
-                            VStack(alignment: .leading, spacing: 10) {
-                                SectionHeader(
-                                    title: ShijiConst.statusLabel(group.status),
-                                    trailing: "\(group.projects.count) 个"
-                                )
-                                ForEach(group.projects) { project in
-                                    ProjectCard(
-                                        project: project,
-                                        transactions: store.state.transactions
-                                    ) {
-                                        router.projectPath.append(project.id)
+                    VStack(alignment: .leading, spacing: 14) {
+                        if store.state.projects.isEmpty {
+                            EmptyHint(
+                                symbol: "folder.badge.plus",
+                                title: "还没有项目",
+                                message: "把正在进行的事情建成一个项目，任务、账目和笔记都能挂进去。",
+                                actionTitle: "新建项目"
+                            ) {
+                                router.sheet = .projectEditor(nil)
+                            }
+                            .cardStyle(padding: 8)
+                        } else {
+                            ForEach(grouped, id: \.status) { group in
+                                VStack(alignment: .leading, spacing: 10) {
+                                    SectionHeader(
+                                        title: ShijiConst.statusLabel(group.status),
+                                        trailing: "\(group.projects.count) 个"
+                                    )
+                                    ForEach(group.projects) { project in
+                                        ProjectCard(
+                                            project: project,
+                                            transactions: store.state.transactions
+                                        ) {
+                                            router.projectPath.append(project.id)
+                                        }
+                                        .id(project.id)
                                     }
-                                    .id(project.id)
                                 }
                             }
                         }
                     }
+                    .padding(.top, 8)
+                    .pageContentPadding(bottom: 112)
                 }
-                .padding(.top, 8)
-                .pageContentPadding(bottom: 112)
+            }
+            .background(Theme.bg)
+            .navigationBarBackButtonHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: String.self) { id in
+                ProjectDetailView(projectId: id)
+                    .environmentObject(store)
+                    .environmentObject(router)
             }
         }
-        .background(Theme.bg)
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

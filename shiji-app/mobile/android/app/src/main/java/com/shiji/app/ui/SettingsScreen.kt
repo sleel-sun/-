@@ -148,7 +148,7 @@ fun SettingsScreen(
                     SealMark(size = 22.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "时迹 2.0.0 · 把日子过成自己的样子",
+                        text = "时迹 2.0.1 · 把日子过成自己的样子",
                         fontSize = 11.sp,
                         color = c.muted2,
                         letterSpacing = 0.3.sp,
