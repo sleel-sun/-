@@ -31,17 +31,17 @@ struct OverviewView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                PageTopBar(
-                    title: "总览",
-                    subtitle: DateUtils.fullDateLabel(today),
-                    showsAdd: true,
-                    addAccessibilityLabel: "新建日程"
-                ) {
-                    router.newEvent()
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            PageTopBar(
+                title: "总览",
+                subtitle: DateUtils.fullDateLabel(today),
+                showsAdd: true,
+                addAccessibilityLabel: "新建日程"
+            ) {
+                router.newEvent()
+            }
 
+            ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     WeatherHeroCard()
                     statsGrid
@@ -53,11 +53,11 @@ struct OverviewView: View {
                 }
                 .pageContentPadding()
             }
+            .refreshable {
+                await store.refreshWeatherIfNeeded(force: true)
+            }
         }
         .background(Theme.bg)
-        .refreshable {
-            await store.refreshWeatherIfNeeded(force: true)
-        }
         .task {
             await store.refreshWeatherIfNeeded()
         }
