@@ -421,8 +421,8 @@ private fun ScheduleSection(state: AppState, store: AppStore) {
         }
 
         SwitchRow(
-            title = "提示音",
-            subtitle = if (state.settings.desktopNotify) "提醒通知到达时播放提示音。" else "开启系统通知后可设置提示音。",
+            title = "「落印」提示音",
+            subtitle = if (state.settings.desktopNotify) "提醒通知到达时播放品牌提示音。" else "开启系统通知后可设置品牌提示音。",
             checked = state.settings.reminderSound,
             enabled = state.settings.desktopNotify,
             onCheckedChange = { checked ->

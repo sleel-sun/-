@@ -7,13 +7,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import org.json.JSONArray
 
 /** 提醒的 AlarmManager 重排与通知渠道常量（渠道在 ShijiApplication 里创建）。 */
 object Reminders {
     const val ACTION_REMINDER = "com.shiji.app.action.REMINDER"
-    const val CHANNEL_SOUND = "shiji_reminders_sound"
+    // 渠道 id 换新：Android 的提示音只在首次创建渠道时生效，沿用旧 id 会让升级用户听不到新声音。
+    const val CHANNEL_SOUND = "shiji_reminders_chime"
     const val CHANNEL_SILENT = "shiji_reminders_silent"
 
     const val EXTRA_EVENT_ID = "eventId"
@@ -36,6 +39,13 @@ object Reminders {
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = "日程与任务的提醒通知"
+            setSound(
+                Uri.parse("android.resource://${context.packageName}/${R.raw.shiji_reminder}"),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
             enableVibration(true)
         }
         val silent = NotificationChannel(

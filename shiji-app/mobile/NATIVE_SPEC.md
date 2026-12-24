@@ -136,7 +136,7 @@
 ## 6. 日程提醒
 
 - `reminderAt(event) = 事件基准时间 - reminder 分钟`；全天事件基准为当天 09:00，否则为 `start`；`reminder == null` 不提醒。
-- iOS：`UNUserNotificationCenter` 本地通知；Android：`AlarmManager` + `BroadcastReceiver` + `NotificationChannel`（POST_NOTIFICATIONS 运行时权限，API 33+）。每次启动、状态变更后重排全部提醒（先取消旧的再按 upcoming/全部事件排）。权限未授予时设置里开关提示去系统设置；iOS/Android 均用 `desktopNotify` 作为「系统通知」开关、`reminderSound` 控制声音。
+- iOS：`UNUserNotificationCenter` 本地通知；Android：`AlarmManager` + `BroadcastReceiver` + `NotificationChannel`（POST_NOTIFICATIONS 运行时权限，API 33+）。每次启动、状态变更后重排全部提醒（先取消旧的再按 upcoming/全部事件排）。权限未授予时设置里开关提示去系统设置；iOS/Android 均用 `desktopNotify` 作为「系统通知」开关、`reminderSound` 控制声音。提醒音默认是品牌音「落印」：iOS 引用 Bundle 内的 `shiji-reminder.wav`，Android 用独立渠道 `shiji_reminders_chime` + `R.raw.shiji_reminder`；`reminderSound=false` 时不播放品牌音，通知仍照常弹出。规范见 `brand/sound/README.md`。
 
 ## 7. 页面与功能
 

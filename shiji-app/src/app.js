@@ -111,6 +111,7 @@ import {
   reimbursementTags,
 } from './reimbursement.js';
 import { renderMobileNav, syncNavDroplet } from './nav.js';
+import { createReminderChime } from './reminder-sound.js';
 import {
   DEFAULT_PLACE,
   fetchForecast,
@@ -190,7 +191,7 @@ let lastRenderedView = null;
 let reminderLog = loadReminderLog();
 let reminderQueue = [];
 let reminderTimer = null;
-let reminderAudio = null;
+let reminderChime = null;
 
 const weather = {
   status: 'idle',
@@ -316,37 +317,25 @@ function refreshNotifyControl() {
   }
 }
 
+function ensureReminderChime() {
+  if (!reminderChime) reminderChime = createReminderChime();
+  return reminderChime;
+}
+
 function unlockReminderAudio() {
   try {
-    const AudioCtor = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AudioCtor) return;
-    reminderAudio = reminderAudio || new AudioCtor();
-    if (reminderAudio.state === 'suspended') reminderAudio.resume().catch(() => {});
+    ensureReminderChime().unlock();
   } catch {
     // Audio is an optional enhancement.
   }
 }
 
-function playReminderChime() {
-  if (state.settings.reminderSound === false) return;
+function playReminderChime(force = false) {
+  if (!force && state.settings.reminderSound === false) return;
   try {
-    unlockReminderAudio();
-    if (!reminderAudio) return;
-    const ctx = reminderAudio;
-    const base = ctx.currentTime + 0.02;
-    [880, 1174.66, 1318.51].forEach((frequency, index) => {
-      const start = base + index * 0.16;
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
-      oscillator.connect(gain).connect(ctx.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.5);
-    });
+    ensureReminderChime()
+      .play()
+      .catch(() => {});
   } catch {
     // Ignore audio failures (autoplay policy, missing output device).
   }
@@ -361,6 +350,7 @@ function sendSystemNotification(event) {
       body: `${event.title}\n${eventTimeText(event)}${project ? ` · ${project.name}` : ''}`,
       tag: `shiji-${event.id}`,
       icon: './icon.svg',
+      silent: true,
     });
     note.onclick = () => {
       try {
@@ -5107,7 +5097,7 @@ function openSettingsModal() {
           </section>
           <section class="settings-section">
             <h3 class="settings-heading">${icon('bell', 17)} 日程提醒</h3>
-            <p class="settings-desc">到点后弹出应用内提醒，并可按设置发送系统通知、播放提示音。提醒在应用运行时生效。</p>
+            <p class="settings-desc">到点后弹出应用内提醒，并可按设置发送系统通知、播放品牌提示音「落印」。提醒在应用运行时生效。</p>
             <div class="field" data-field="defaultReminder">
               <label for="defaultReminder">新日程默认提醒</label>
               <select class="select" id="defaultReminder" name="defaultReminder">${reminderOptionsHtml(
@@ -5121,7 +5111,7 @@ function openSettingsModal() {
               }> 发送系统通知</label>
               <label class="checkbox-line"><input type="checkbox" id="reminderSound" name="reminderSound" ${
                 state.settings.reminderSound !== false ? 'checked' : ''
-              }> 播放提醒提示音</label>
+              }> 播放「落印」提示音</label>
             </div>
             <div class="data-actions">
               <button class="btn subtle" type="button" data-action="request-notify">${icon(
@@ -5132,6 +5122,10 @@ function openSettingsModal() {
                 'play',
                 16,
               )} 测试提醒</button>
+              <button class="btn subtle" type="button" data-action="test-chime">${icon(
+                'play',
+                16,
+              )} 试听提示音</button>
             </div>
           </section>
           <section class="settings-section">
@@ -5800,6 +5794,9 @@ const actions = {
   },
   'test-reminder'() {
     sendTestReminder();
+  },
+  'test-chime'() {
+    playReminderChime(true);
   },
   'open-palette'() {
     openPalette();

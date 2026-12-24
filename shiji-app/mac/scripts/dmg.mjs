@@ -3,7 +3,8 @@
 // 流程：
 //   1. hdiutil 把 stage（Shiji.app + Applications 链接）打成可读写 UDRW 镜像并挂载
 //   2. 写入 .background/background.png（2x 图按 144 dpi 存放，Retina 上按 660×420 点绘制）与 .VolumeIcon.icns
-//   3. Finder AppleScript 设图标视图、窗口 bounds、图标尺寸、背景图与两个图标位置 —— 偶发超时，重试 3 次
+//   3. Finder AppleScript 设图标视图、窗口 bounds、图标尺寸、背景图与两个图标位置 —— 偶发超时，重试 3 次；
+//      无 Finder 自动化（CI）时改用 mac/scripts/write-dsstore.py（ds_store + mac_alias）程序化写 .DS_Store
 //   4. hdiutil detach 后 convert 成 UDZO
 // Finder 自动化失败时回退为普通 DMG（无背景/无布局，安装仍可用），不阻断发布。
 
@@ -18,6 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const macDir = path.resolve(here, '..');
 const assetsDir = path.join(macDir, 'dmg');
 const iconPath = path.join(macDir, 'assets', 'icon.icns');
+const dsstoreWriter = path.join(macDir, 'scripts', 'write-dsstore.py');
 
 // 版式常量：与 mac/dmg/background.html 里的位置一一对应（图标中心 y=210，左右中心 168 / 492）。
 export const DMG_BRAND = {
@@ -76,6 +78,11 @@ function runCmd(cmd, args, { capture = false, timeout } = {}) {
   return execFileSync(cmd, args, { stdio: capture ? 'pipe' : 'inherit', timeout });
 }
 
+function firstErrorLine(error) {
+  const text = String((error && error.stderr) || (error && error.message) || error);
+  return text.split('\n').find((line) => line.trim()) || text;
+}
+
 // 准备 Finder 背景图：把 2x 图标记为 144 dpi 存成 .background/background.png，Retina 屏上按 660×420 点绘制；
 // sips 不可用或失败时退回 1x 图。
 async function prepareBackground({ run, log, bg1x, bg2x, dest }) {
@@ -117,6 +124,7 @@ export async function buildDmg({
   assetsDir: assets = assetsDir,
   iconPath: icon = iconPath,
   retries = 3,
+  python = 'python3',
 } = {}) {
   if (platform !== 'darwin') throw new Error('DMG 只能在 macOS 上构建（Linux 交叉打包只产出 zip）');
   if (!appPath || !dmgPath) throw new Error('buildDmg 需要 appPath 与 dmgPath');
@@ -145,32 +153,51 @@ export async function buildDmg({
     // 1) 背景图
     const bgDir = path.join(mountDir, DMG_BRAND.backgroundFolder);
     await mkdir(bgDir, { recursive: true });
-    const background = await prepareBackground({
-      run,
-      log,
-      bg1x,
-      bg2x,
-      dest: path.join(bgDir, DMG_BRAND.backgroundFile),
-    });
+    const backgroundPath = path.join(bgDir, DMG_BRAND.backgroundFile);
+    const background = await prepareBackground({ run, log, bg1x, bg2x, dest: backgroundPath });
 
     // 2) 卷图标
     await copyFile(icon, path.join(mountDir, DMG_BRAND.volumeIcon));
     const volumeIcon = applyVolumeIcon({ run, mountDir });
     if (!volumeIcon) log('[dmg] 未能设置卷图标标志（SetFile 不可用），继续生成 DMG');
 
-    // 3) Finder 布局：成功判据 = 退出码 0 且 .DS_Store 真的写到卷根
+    // 3) Finder 布局：成功判据 = 退出码 0 且 .DS_Store 真的写到卷根。
+    //    CI 的 macOS runner 常没有 Finder 自动化权限，osascript 写不出 .DS_Store，
+    //    所以失败后走程序化兜底（ds_store + mac_alias，不依赖 Finder）。
+    const dsstoreFile = path.join(mountDir, '.DS_Store');
     const script = dmgLayoutScript(DMG_BRAND);
     let layout = false;
     for (let attempt = 1; attempt <= retries && !layout; attempt += 1) {
       try {
         run('osascript', ['-e', script], { capture: true, timeout: 240000 });
-        if (existsSync(path.join(mountDir, '.DS_Store'))) layout = true;
-      } catch {
-        // Finder 偶发 -1712 超时，重试
+        if (existsSync(dsstoreFile)) layout = true;
+      } catch (error) {
+        if (attempt === retries) log(`[dmg] Finder 自动化不可用（${firstErrorLine(error)}）`);
       }
       if (!layout && attempt < retries) log(`[dmg] Finder 布局第 ${attempt} 次未生效，重试…`);
     }
-    if (!layout) log('[dmg] Finder 布局全部未生效：回退为普通 DMG（无窗口背景与图标位置，安装仍可用）');
+    if (!layout) {
+      const config = {
+        mountDir,
+        backgroundPath,
+        appName: DMG_BRAND.appName,
+        applicationsName: DMG_BRAND.applicationsName,
+        positions: DMG_BRAND.positions,
+        window: DMG_BRAND.window,
+        iconSize: DMG_BRAND.iconSize,
+        textSize: DMG_BRAND.textSize,
+      };
+      try {
+        run(python, [dsstoreWriter, JSON.stringify(config)], { capture: true, timeout: 60000 });
+        if (existsSync(dsstoreFile)) {
+          layout = true;
+          log('[dmg] 窗口布局改为程序化写入 .DS_Store（不依赖 Finder）');
+        }
+      } catch (error) {
+        log(`[dmg] 程序化写入 .DS_Store 失败（${firstErrorLine(error)}）`);
+      }
+    }
+    if (!layout) log('[dmg] 布局全部未生效：回退为普通 DMG（无窗口背景与图标位置，安装仍可用）');
 
     run('hdiutil', ['detach', mountDir], { timeout: 120000 });
     mounted = false;

@@ -1,9 +1,10 @@
-const CACHE_NAME = 'shiji-shell-v17';
+const CACHE_NAME = 'shiji-shell-v18';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './assets/fonts/shiji-serif-600.woff2',
+  './assets/sounds/shiji-reminder.wav',
   './manifest.webmanifest',
   './icon.svg',
   './icon-maskable.svg',
@@ -21,6 +22,7 @@ const SHELL = [
   './src/sync.js',
   './src/sync-merge.js',
   './src/reimbursement.js',
+  './src/reminder-sound.js',
 ];
 
 self.addEventListener('install', (event) => {

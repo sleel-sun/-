@@ -51,7 +51,10 @@ final class ReminderScheduler {
         guard settings.desktopNotify else { return }
 
         let now = DateUtils.nowMs()
-        let sound: UNNotificationSound? = settings.reminderSound ? .default : nil
+        // 品牌提示音「时印 · 落印」：与网页端、Android 端共用同一份 WAV。
+        let sound: UNNotificationSound? = settings.reminderSound
+            ? UNNotificationSound(named: UNNotificationSoundName("shiji-reminder.wav"))
+            : nil
         var fired = Self.loadFiredLog(now: now)
         var firedChanged = false
         var catchUps: [UNNotificationRequest] = []

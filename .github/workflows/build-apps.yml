@@ -121,6 +121,10 @@ jobs:
           cache-dependency-path: shiji-app/mac/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Install .DS_Store writer (Finder automation fallback)
+        run: |
+          python3 -m pip install --disable-pip-version-check ds_store mac_alias \
+            || python3 -m pip install --user --break-system-packages --disable-pip-version-check ds_store mac_alias
       - name: Package macOS apps
         run: |
           set -o pipefail
@@ -295,9 +299,11 @@ jobs:
           把日程、项目、账目、笔记、知识库与 AI 助手放在一起的本地优先日程应用。
 
           ### 本次更新
+          - 品牌提醒音「落印」上线：1.55 秒 D–A–D 开放五度三音（时 → 迹 → 点，0.00 秒先落印面闷响），网页 / macOS / iOS / Android 共用同一份 WAV；设置里可开关并试听，Android 启用独立通知渠道 `shiji_reminders_chime`，iOS 以 `UNNotificationSound(named:)` 引用；配套品牌声音卡与说明归档至 `brand/sound/` 与 `docs/brand/sound-card.png`。
           - 全新品牌识别「时印」：从汉字「时」生长的松墨绿方印，右下一点朱砂既是「寸」的末点，也是每一次记录留下的痕迹。网页开屏（方印先至、朱砂点后落、再出字标）、PWA 图标、macOS 应用图标与菜单栏图标、iOS / Android 图标与启动背景全部按新母版统一重绘。
-          - macOS 安装器以「时印」重构：DMG 打开后是宣纸底色的品牌盘面，横向时印字标居中、细箭头指向 Applications，卷图标与应用图标同源，图标按固定网格排好，拖入即可安装。盘面背景按 660×420 设计并同时提供 2x 渲染图，Finder 布局失败时会自动回退为普通 DMG。
-          - 手机端保持真原生应用：iOS 端使用 SwiftUI，Android 端使用 Kotlin + Jetpack Compose；原生实现日程、项目（含甘特图与导出）、账本（含标签与报销导出）、知识库、AI 助手、天气、提醒与账号同步，版本号 2.2.0。
+          - macOS 安装器以「时印」重构：DMG 打开后是宣纸底色的品牌盘面，横向时印字标居中、细箭头指向 Applications，卷图标与应用图标同源，图标按固定网格排好，拖入即可安装。盘面背景按 660×420 设计并同时提供 2x 渲染图。
+          - 修复 2.2.0 的 DMG 版式问题：GitHub Actions 的 macOS runner 没有 Finder 自动化权限，osascript 写不出 `.DS_Store`，导致 2.2.0 的 DMG 回退成普通盘；本版本在 Finder 不可用时改用 `ds_store` + `mac_alias` 程序化写入 `.DS_Store`，并把 `.DS_Store` / `.background` / `.VolumeIcon.icns` / Applications 链接纳入构建校验。
+          - 手机端保持真原生应用：iOS 端使用 SwiftUI，Android 端使用 Kotlin + Jetpack Compose；原生实现日程、项目（含甘特图与导出）、账本（含标签与报销导出）、知识库、AI 助手、天气、提醒与账号同步，版本号 2.3.0。
           - 2.1 的体验修复继续保留：iOS 报销明细表导出直接弹出系统分享、总览页顶栏按钮恢复响应、日程提醒前台横幅与逾期补发、甘特图 PNG 导出等。
 
           ### 下载

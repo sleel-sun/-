@@ -11,7 +11,7 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.2.0）
+│  ├─ project.yml                工程定义（Shiji scheme/target，iOS 16.0+，com.shiji.app，2.3.0）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
 │     ├─ Models.swift DateUtils.swift Seed.swift     数据模型、规范化、日期、示例数据
 │     ├─ Store.swift SyncClient.swift SyncEngine.swift  状态持久化、同步接口与合并
@@ -26,7 +26,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.2.0 (8)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.3.0 (10)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
@@ -71,7 +71,7 @@ gradle :app:assembleDebug      # 首次会下载 AGP / Kotlin / Compose 依赖�
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
 
-本机验证用（无 Android Studio）：`JDK 17` + `ANDROID_HOME`（platforms;android-35、build-tools;35.0.0、platform-tools）+ `Gradle 8.11.1`。装到设备：`adb install -r app/build/outputs/apk/debug/app-debug.apk`。应用图标与启动画面来自 `brand/android/` 生成的资源；提醒通过 AlarmManager + 系统通知（Android 13+ 首次会请求通知权限，无精确闹钟权限时自动降级为非精确）。状态保存在 `filesDir/state.json`。
+本机验证用（无 Android Studio）：`JDK 17` + `ANDROID_HOME`（platforms;android-35、build-tools;35.0.0、platform-tools）+ `Gradle 8.11.1`。装到设备：`adb install -r app/build/outputs/apk/debug/app-debug.apk`。应用图标与启动画面来自 `brand/android/` 生成的资源；提醒通过 AlarmManager + 系统通知（Android 13+ 首次会请求通知权限，无精确闹钟权限时自动降级为非精确），默认播放品牌提示音「落印」。状态保存在 `filesDir/state.json`。
 
 ### 远端构建（GitHub Actions）
 
@@ -82,6 +82,8 @@ gradle :app:assembleDebug      # 首次会下载 AGP / Kotlin / Compose 依赖�
 品牌规范、标识几何、配色、字体与组合规则见根目录 [`brand/README.md`](../brand/README.md)，总览板见 [`docs/brand/brand-board.png`](../docs/brand/brand-board.png)。图标与启动图母版在根目录 `brand/`（`shiji-mark.svg` 等）与 `icon.svg` / `icon-maskable.svg`；`npm run brand:assets`（在 `shiji-app/` 下）改写 `mobile/brand/` 与根目录 `apple-touch-icon.png`。
 
 两端工程里的图标文件是 `brand/` 的拷贝：iOS 的 AppIcon 单尺寸 1024 来自 `AppIcon-512@2x.png`（满版方印，系统切圆角）；Android mipmap 由 `brand/android/res/` 复制并带 adaptive icon XML（`monochrome` 层复用前景字形）。iOS 启动背景仍取 `LaunchBackground` 的亮/暗纸色，`brand/ios/Splash.imageset/` 里的 2732² 带标识启动图母版供后续系统启动图使用，当前 Xcode 工程未引用。换图标后需要重新拷入两端工程。
+
+提醒音同样来自品牌母版 `brand/sound/shiji-reminder.wav`：iOS 副本在 `mobile/ios/Shiji/shiji-reminder.wav`（随 Bundle 打包，`UNNotificationSound(named:)` 引用）；Android 副本在 `mobile/android/app/src/main/res/raw/shiji_reminder.wav`（独立通知渠道 `shiji_reminders_chime`）。改声音后运行 `npm run sound:build` 会同时更新三端副本与波形；说明见 [`brand/sound/README.md`](../brand/sound/README.md)。Android 渠道声音创建后不可变，改音时需同步更换渠道 id。
 
 ## 已知边界
 

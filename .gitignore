@@ -7,3 +7,7 @@ shiji-app/mac/renderer/
 shiji-app/mac/release/
 shiji-app/release/
 shiji-app/sync-data/
+
+# Python bytecode
+__pycache__/
+*.pyc

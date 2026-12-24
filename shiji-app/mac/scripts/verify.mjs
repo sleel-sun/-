@@ -5,8 +5,9 @@
 import { createRequire } from 'node:module';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +20,7 @@ const rootDir = path.resolve(macDir, '..');
 const releaseDir = path.join(rootDir, 'release', 'mac');
 const ARCHES = ['arm64', 'x64'];
 const macVersion = JSON.parse(readFileSync(path.join(macDir, 'package.json'), 'utf8')).version;
-const RENDERER_FILES = ['index.html', 'styles.css', 'icon.svg', 'icon-maskable.svg', 'apple-touch-icon.png', 'manifest.webmanifest', 'sw.js', 'assets/fonts/shiji-serif-600.woff2', 'src/app.js', 'src/icons.js', 'src/nav.js', 'src/model.js', 'src/weather.js', 'src/markdown.js', 'src/ai.js', 'src/attachments.js', 'src/speech.js', 'src/sync.js', 'src/sync-merge.js', 'src/gantt-export.js', 'src/reimbursement.js'];
+const RENDERER_FILES = ['index.html', 'styles.css', 'icon.svg', 'icon-maskable.svg', 'apple-touch-icon.png', 'manifest.webmanifest', 'sw.js', 'assets/fonts/shiji-serif-600.woff2', 'src/app.js', 'src/icons.js', 'src/nav.js', 'src/model.js', 'src/weather.js', 'src/markdown.js', 'src/ai.js', 'src/attachments.js', 'src/speech.js', 'src/sync.js', 'src/sync-merge.js', 'src/gantt-export.js', 'src/reimbursement.js', 'src/reminder-sound.js', 'assets/sounds/shiji-reminder.wav'];
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const rel = (p) => path.relative(rootDir, p);
@@ -138,6 +139,27 @@ for (const arch of ARCHES) {
       const dmgOk = dmgRun.status === 0 && /is VALID/i.test(dmgOut);
       const dmgDetail = dmgOut.split('\n').filter((line) => /VALID|CRC32/.test(line)).join(' | ') || dmgOut.split('\n').pop();
       check('dmg 完整性 hdiutil verify', dmgOk, dmgDetail);
+      // 挂载后检查 DMG 里的品牌安装界面素材（`.DS_Store` 布局 + 背景图 + 卷图标），确保 CI 产物真的有时印版式。
+      const mountPoint = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-verify-'));
+      const attach = spawnSync('hdiutil', ['attach', dmgPath, '-nobrowse', '-readonly', '-noverify', '-noautoopen', '-mountpoint', mountPoint], { encoding: 'utf8' });
+      let mounted = attach.status === 0;
+      const attachOut = `${attach.stdout || ''}\n${attach.stderr || ''}`.trim().split('\n').pop();
+      check('dmg 可只读挂载', mounted, attachOut);
+      try {
+        if (mounted) {
+          check('dmg 含 Finder 布局 .DS_Store', existsSync(path.join(mountPoint, '.DS_Store')));
+          check('dmg 含品牌背景 .background/background.png', existsSync(path.join(mountPoint, '.background', 'background.png')));
+          check('dmg 含卷图标 .VolumeIcon.icns', existsSync(path.join(mountPoint, '.VolumeIcon.icns')));
+          const appName = `Shiji-macOS-${arch}.app`;
+          check('dmg 含 Shiji.app 与 Applications 链接', existsSync(path.join(mountPoint, 'Shiji.app', 'Contents', 'Info.plist')) && existsSync(path.join(mountPoint, 'Applications')));
+        }
+      } finally {
+        if (mounted) {
+          const detach = spawnSync('hdiutil', ['detach', mountPoint], { encoding: 'utf8' });
+          if (detach.status !== 0) spawnSync('hdiutil', ['detach', mountPoint, '-force'], { encoding: 'utf8' });
+        }
+        await rm(mountPoint, { recursive: true, force: true });
+      }
     }
   }
 }

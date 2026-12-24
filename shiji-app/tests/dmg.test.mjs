@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DMG_BRAND, buildDmg, dmgLayoutScript } from '../mac/scripts/dmg.mjs';
 
@@ -108,7 +109,7 @@ test('buildDmg (fake run): UDRW → background → volume icon → Finder layout
   }
 });
 
-test('buildDmg falls back gracefully when Finder layout and sips fail', async () => {
+test('buildDmg falls back gracefully when Finder layout, sips and python writer all fail', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-test-'));
   try {
     const appPath = path.join(tmp, 'Shiji.app');
@@ -123,6 +124,7 @@ test('buildDmg falls back gracefully when Finder layout and sips fail', async ()
         osascriptCalls += 1;
         throw new Error('AppleScript failed (-1712)');
       }
+      if (cmd === 'python3') throw new Error("ModuleNotFoundError: No module named 'ds_store'");
     };
     const logs = [];
     const result = await buildDmg({
@@ -135,9 +137,89 @@ test('buildDmg falls back gracefully when Finder layout and sips fail', async ()
     assert.equal(result.layout, false);
     assert.equal(result.background, '1x');
     assert.equal(osascriptCalls, 3);
+    assert.ok(logs.some((m) => m.includes('程序化写入 .DS_Store 失败')));
     assert.ok(logs.some((m) => m.includes('回退为普通 DMG')));
     assert.ok(existsSync(dmgPath));
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
+});
+
+// CI 的 macOS runner 没有 Finder 自动化权限：osascript 失败后改由 python3 + write-dsstore.py
+// （ds_store + mac_alias）程序化写 .DS_Store，布局照样能写进 DMG。
+test('buildDmg falls back to the python .DS_Store writer when Finder automation fails', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-test-'));
+  try {
+    const appPath = path.join(tmp, 'Shiji.app');
+    await mkdir(appPath);
+    await writeFile(path.join(appPath, 'Info.plist'), 'plist');
+    const dmgPath = path.join(tmp, 'out.dmg');
+    const calls = [];
+    let pythonConfig = null;
+    const fakeRun = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd === 'hdiutil' && args[0] === 'convert') writeFileSync(args[args.indexOf('-o') + 1], 'dmg');
+      if (cmd === 'osascript') throw new Error('Not authorized to send Apple events to Finder (-1743)');
+      if (cmd === 'python3') {
+        pythonConfig = JSON.parse(args[1]);
+        writeFileSync(path.join(pythonConfig.mountDir, '.DS_Store'), 'ds-store');
+      }
+    };
+    const logs = [];
+    const result = await buildDmg({
+      appPath,
+      dmgPath,
+      platform: 'darwin',
+      run: fakeRun,
+      log: (m) => logs.push(m),
+    });
+    assert.equal(result.layout, true);
+    assert.ok(pythonConfig, 'python writer must be invoked with a JSON config');
+    assert.ok(pythonConfig.mountDir.endsWith(path.sep + 'mnt'));
+    assert.equal(pythonConfig.appName, 'Shiji.app');
+    assert.equal(pythonConfig.applicationsName, 'Applications');
+    assert.deepEqual(pythonConfig.positions, { app: { x: 168, y: 210 }, applications: { x: 492, y: 210 } });
+    assert.deepEqual(pythonConfig.window, { x: 280, y: 180, width: 660, height: 420 });
+    assert.equal(pythonConfig.iconSize, 128);
+    assert.equal(pythonConfig.textSize, 13);
+    assert.ok(pythonConfig.backgroundPath.endsWith(path.join('.background', 'background.png')));
+    assert.ok(calls.some((c) => c[0] === 'python3' && c[1].endsWith('write-dsstore.py')));
+    assert.ok(logs.some((m) => m.includes('程序化写入 .DS_Store')));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('write-dsstore.py turns the JSON config into Finder layout options', () => {
+  const script = path.join(root, 'mac/scripts/write-dsstore.py');
+  const cfg = {
+    mountDir: '/Volumes/sample-mnt',
+    backgroundPath: '/Volumes/sample-mnt/.background/background.png',
+    appName: 'Shiji.app',
+    applicationsName: 'Applications',
+    positions: { app: { x: 168, y: 210 }, applications: { x: 492, y: 210 } },
+    window: { x: 280, y: 180, width: 660, height: 420 },
+    iconSize: 128,
+    textSize: 13,
+  };
+  const probe = [
+    'import importlib.util, json, sys',
+    `spec = importlib.util.spec_from_file_location('write_dsstore', ${JSON.stringify(script)})`,
+    'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
+    `cfg = json.loads(${JSON.stringify(JSON.stringify(cfg))})`,
+    'opts = mod.build_options(cfg)',
+    'print(json.dumps({',
+    "  'dsstore': opts['dsstore'], 'background': opts['background'],",
+    "  'icon_locations': opts['icon_locations'], 'window_rect': opts['window_rect'],",
+    "  'icon_size': opts['icon_size'], 'text_size': opts['text_size'],",
+    '}))',
+  ].join('\n');
+  const out = execFileSync('python3', ['-c', probe], { encoding: 'utf8' });
+  const opts = JSON.parse(out);
+  assert.equal(opts.dsstore, '/Volumes/sample-mnt/.DS_Store');
+  assert.equal(opts.background, '/Volumes/sample-mnt/.background/background.png');
+  assert.deepEqual(opts.icon_locations, { 'Shiji.app': [168, 210], Applications: [492, 210] });
+  assert.deepEqual(opts.window_rect, [280, 180, 660, 420]);
+  assert.equal(opts.icon_size, 128);
+  assert.equal(opts.text_size, 13);
 });

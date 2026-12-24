@@ -209,8 +209,8 @@ struct SettingsView: View {
                 }
 
                 toggleRow(
-                    title: "提醒提示音",
-                    subtitle: "关闭后提醒仍会弹出，但不播放提示音。",
+                    title: "「落印」提示音",
+                    subtitle: "关闭后提醒仍会弹出，但不播放品牌提示音。",
                     isOn: Binding(
                         get: { store.state.settings.reminderSound },
                         set: { on in store.setReminderSound(on) }
@@ -604,7 +604,7 @@ struct SettingsView: View {
 
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
-        let short = (info?["CFBundleShortVersionString"] as? String) ?? "2.2.0"
+        let short = (info?["CFBundleShortVersionString"] as? String) ?? "2.3.0"
         let build = (info?["CFBundleVersion"] as? String) ?? "1"
         return "\(short) (\(build))"
     }

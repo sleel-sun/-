@@ -115,6 +115,14 @@
 - 开屏的顺序是固定的：方印 → 朱砂点落定 → 字标。不要反过来先出字、或让红点与方印同时出现。
 - 品牌总览板 `docs/brand/brand-board.png` 为 1920×1500；它是规范与排版的共同来源。修改 `brand/brand-board.html` 后重新生成，不要手工修图。
 
+## 声音 · 落印
+
+- 品牌提醒音名为「落印」，1.55 秒：0.00 秒印面先落下（D3 闷响），0.10 / 0.29 / 0.49 秒依次浮起 D5「时」、A5「迹」、D6「点」，D–A–D 开放五度没有三度，不站大调或小调；D7 余辉收在朱砂点后。
+- 母版是三端共用的 44.1 kHz / 16-bit / mono WAV：`brand/sound/shiji-reminder.wav`（−16 LUFS，峰值 0.62）；网页、iOS、Android 各自引用同一份文件的副本，**不要**在某一端单独换音效。
+- 网页用 Web Audio 播放同一份 WAV（`src/reminder-sound.js`），首次手势解锁、到点只响一次；系统通知保持静音，避免与品牌音叠响。iOS 用 `UNNotificationSound(named: "shiji-reminder.wav")`；Android 用独立渠道 `shiji_reminders_chime` + `R.raw.shiji_reminder`，改声音时必须换渠道 id。
+- 只用于提醒与设置里的「试听」；不用于成功、完成、点击或开屏。没有第三方采样，全部由 `scripts/build-reminder-sound.mjs` 合成。
+- 声音品牌卡 `docs/brand/sound-card.png`（1600×960）与规范全文见 [`brand/sound/README.md`](sound/README.md)；改 `brand/sound.html` 后重新生成，不要手工修图。
+
 ## 边界
 
 - 不旋转、不倾斜、不拉伸、不重新排字。
@@ -138,7 +146,13 @@
 | `brand/shiji-wordmark.svg` / `-dot.svg` | 独立字标 |
 | `brand/brand-board.html` | 可编辑品牌总览板（内嵌完整字库子集） |
 | `docs/brand/brand-board.png` | 品牌总览板渲染图（1920×1500） |
+| `brand/sound/shiji-reminder.wav` | 品牌提醒音「落印」母版（1.55s，44.1kHz/16-bit mono） |
+| `brand/sound/shiji-reminder-wave*.svg` | 纸面 / 深绿试听卡用波形图（由声音生成） |
+| `brand/sound.html` | 可试听、可编辑的声音品牌卡（1600×960） |
+| `docs/brand/sound-card.png` | 声音品牌卡渲染图（1600×960） |
+| `brand/sound/README.md` | 声音规范：时间线、参数、三端播放与使用边界 |
 | `assets/fonts/shiji-serif-600.woff2` | 界面用「时迹」两字子集；`OFL.txt` 为授权 |
+| `assets/sounds/shiji-reminder.wav` | 网页 / 桌面网页播放副本（与母版同字节） |
 | `apple-touch-icon.png` | iOS 添加到主屏（180） |
 | `mobile/brand/` | iOS AppIcon 与启动图母版、Android mipmap / values / adaptive 资源 |
 | `mac/assets/` | macOS `icon.icns`、`icon.png` 与菜单栏托盘图 |
@@ -163,10 +177,16 @@ PLAYWRIGHT_MODULE=/path/to/playwright npm run dmg:background
 # 品牌总览板 PNG（读取 brand/brand-board.html）
 PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:board
 
+# 声音品牌卡 PNG（读取 brand/sound.html）
+PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:sound
+
+# 重新合成「落印」并同步三端 WAV 副本与波形
+npm run sound:build
+
 # 模型与品牌一致性回归
 npm test
 ```
 
-代码入口：`styles.css` 的 `@font-face` 与 `--brand-*` tokens；`src/icons.js` 的 `brandMark()`；`index.html` 的 preload 与 boot-critical 开屏；`sw.js` 预缓存字体；`scripts/build-brand-assets.mjs`、`mac/scripts/build-icons.mjs`、`scripts/build-brand-board.mjs`。字体文件同时被 macOS 打包白名单（`mac/scripts/prepare-renderer.mjs`）、`mac/scripts/verify.mjs` 与同步服务器静态托管（`sync-server.mjs`）收录；改字体路径时这几处与 `sw.js` 要一起改。
+代码入口：`styles.css` 的 `@font-face` 与 `--brand-*` tokens；`src/icons.js` 的 `brandMark()`；`index.html` 的 preload 与 boot-critical 开屏；`sw.js` 预缓存字体与 WAV；`scripts/build-brand-assets.mjs`、`mac/scripts/build-icons.mjs`、`scripts/build-brand-board.mjs`、`scripts/build-reminder-sound.mjs`、`scripts/build-sound-card.mjs`；声音播放见 `src/reminder-sound.js` 与 `src/app.js` 的 `playReminderChime()`。字体文件同时被 macOS 打包白名单（`mac/scripts/prepare-renderer.mjs`）、`mac/scripts/verify.mjs` 与同步服务器静态托管（`sync-server.mjs`）收录；改字体或声音路径时这几处与 `sw.js` 要一起改。
 
 品牌母版只保存在 `brand/` 与 `icon.svg` / `icon-maskable.svg`；不要从原生工程里的 PNG 反推母版，也不要直接在 PNG 上改字。
