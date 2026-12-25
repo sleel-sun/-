@@ -1,7 +1,17 @@
 package com.shiji.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Looper
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,6 +20,7 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.coroutines.resume
 
 /* ---------- 天气数据模型（WMO 代码 → 中文描述与图标名） ---------- */
 
@@ -126,6 +137,87 @@ object WeatherService {
     }
 
     fun weatherPlace(settings: Settings): Place = settings.weather ?: DEFAULT_PLACE
+
+    /* ---------- 设备定位（天气栏「当前位置」） ---------- */
+
+    const val CURRENT_PLACE_NAME = "当前位置"
+    private const val AUTO_ASKED_KEY = "shiji.weather.auto.v1"
+    private const val LAST_KNOWN_MAX_AGE_MS = 10 * 60 * 1000L
+    private const val LOCATE_TIMEOUT_MS = 8_000L
+
+    fun hasLocationPermission(context: Context): Boolean {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
+    }
+
+    /** 首次自动申请定位权限只做一次，避免每次开 App 都弹权限框。 */
+    fun autoLocateAsked(context: Context): Boolean = prefs(context).getBoolean(AUTO_ASKED_KEY, false)
+
+    fun markAutoLocateAsked(context: Context) {
+        prefs(context).edit().putBoolean(AUTO_ASKED_KEY, true).apply()
+    }
+
+    fun placeFromLocation(location: Location?): Place? {
+        if (location == null) return null
+        val lat = location.latitude
+        val lng = location.longitude
+        if (lat.isNaN() || lng.isNaN() || kotlin.math.abs(lat) > 90 || kotlin.math.abs(lng) > 180) return null
+        return Place(CURRENT_PLACE_NAME, lat, lng)
+    }
+
+    /**
+     * 取一次设备位置；无权限、系统定位关闭或超时返回 null。
+     * 权限请求由界面层负责（ActivityResultContracts.RequestMultiplePermissions）。
+     */
+    suspend fun locate(context: Context): Place? = withContext(Dispatchers.IO) {
+        if (!hasLocationPermission(context)) return@withContext null
+        val manager = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return@withContext null
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { p -> runCatching { manager.isProviderEnabled(p) }.getOrDefault(false) }
+        if (providers.isEmpty()) return@withContext null
+        val lastKnown = providers
+            .mapNotNull { p -> runCatching { manager.getLastKnownLocation(p) }.getOrNull() }
+            .maxByOrNull { it.time }
+        if (lastKnown != null && System.currentTimeMillis() - lastKnown.time <= LAST_KNOWN_MAX_AGE_MS) {
+            return@withContext placeFromLocation(lastKnown)
+        }
+        val fresh = withTimeoutOrNull(LOCATE_TIMEOUT_MS) {
+            requestSingleLocation(manager, providers.first())
+        }
+        placeFromLocation(fresh) ?: placeFromLocation(lastKnown)
+    }
+
+    private suspend fun requestSingleLocation(
+        manager: LocationManager,
+        provider: String,
+    ): Location? = suspendCancellableCoroutine { cont ->
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                runCatching { manager.removeUpdates(this) }
+                if (cont.isActive) cont.resume(location)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+            override fun onProviderEnabled(provider: String) {}
+
+            override fun onProviderDisabled(provider: String) {
+                runCatching { manager.removeUpdates(this) }
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+        cont.invokeOnCancellation { runCatching { manager.removeUpdates(listener) } }
+        try {
+            manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+            if (cont.isActive) cont.resume(null)
+        } catch (_: Exception) {
+            if (cont.isActive) cont.resume(null)
+        }
+    }
 
     fun forecastWindow(forecast: WeatherForecast, today: String, count: Int = FORECAST_DAYS): List<WeatherDay> {
         val start = forecast.days.indexOfFirst { it.date >= today }

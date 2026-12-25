@@ -101,13 +101,14 @@ fun ProjectEditorSheet(
             endDate = endDate,
             tasks = existing?.tasks ?: emptyList(),
             createdAt = existing?.createdAt ?: now,
+            location = existing?.location,
         )
         store.update { current ->
             if (existing != null) {
                 val idx = current.projects.indexOfFirst { it.id == existing.id }
                 if (idx < 0) return@update current
                 val list = current.projects.toMutableList()
-                list[idx] = record.copy(tasks = list[idx].tasks, createdAt = list[idx].createdAt)
+                list[idx] = record.copy(tasks = list[idx].tasks, createdAt = list[idx].createdAt, location = list[idx].location)
                 current.copy(projects = list)
             } else {
                 current.copy(projects = current.projects + record)

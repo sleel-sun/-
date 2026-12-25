@@ -73,6 +73,32 @@ export function samePlace(a, b) {
   return Math.abs(a.latitude - b.latitude) < 0.01 && Math.abs(a.longitude - b.longitude) < 0.01;
 }
 
+export const CURRENT_PLACE_NAME = '当前位置';
+
+// 浏览器 GeolocationCoordinates → 可保存的地点；坐标无效时返回 null。
+export function placeFromCoords(coords) {
+  if (!coords || typeof coords !== 'object') return null;
+  return normalizePlace({
+    name: CURRENT_PLACE_NAME,
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+  });
+}
+
+// GeolocationPositionError.code → 用户能看懂的中文提示。
+export function geolocationErrorMessage(error) {
+  switch (Number(error?.code)) {
+    case 1:
+      return '定位权限未开启，请在系统设置里允许时迹使用位置';
+    case 2:
+      return '暂时无法获取位置，请检查系统定位服务';
+    case 3:
+      return '定位超时，请稍后重试';
+    default:
+      return '当前位置不可用，请在设置里填写城市';
+  }
+}
+
 export function buildForecastUrl(place) {
   const url = new URL('https://api.open-meteo.com/v1/forecast');
   url.searchParams.set('latitude', String(place.latitude));

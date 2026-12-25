@@ -59,6 +59,7 @@ struct OverviewView: View {
         }
         .background(Theme.bg)
         .task {
+            await store.autoLocateWeatherIfNeeded()
             await store.refreshWeatherIfNeeded()
         }
     }

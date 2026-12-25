@@ -21,6 +21,8 @@ export const PROJECT_STATUS = {
   done: '已完成',
 };
 
+export const PROJECT_LOCATION_MAX_ADDRESS = 120;
+
 export const EXPENSE_CATEGORIES = ['餐饮', '交通', '居住', '购物', '娱乐', '医疗', '学习', '其他'];
 export const INCOME_CATEGORIES = ['工资', '奖金', '理财', '兼职', '其他收入'];
 
@@ -397,6 +399,27 @@ function clampNumber(value, min, fallback) {
   return Math.max(min, number);
 }
 
+export function normalizeProjectLocation(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const coordinate = (value) => {
+    if (typeof value === 'number') return value;
+    if (typeof value === 'string' && value.trim() !== '') return Number(value);
+    return Number.NaN;
+  };
+  const latitude = coordinate(raw.latitude);
+  const longitude = coordinate(raw.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+  const capturedRaw = Number(raw.capturedAt);
+  const capturedAt = Number.isFinite(capturedRaw) && capturedRaw > 0 ? Math.round(capturedRaw) : 0;
+  return {
+    latitude,
+    longitude,
+    address: String(raw.address ?? '').trim().slice(0, PROJECT_LOCATION_MAX_ADDRESS),
+    capturedAt,
+  };
+}
+
 function normalizeTask(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = String(raw.title ?? '').trim().slice(0, 80);
@@ -437,6 +460,7 @@ function normalizeProject(raw) {
     startDate,
     endDate,
     tasks: Array.isArray(raw.tasks) ? raw.tasks.map(normalizeTask).filter(Boolean).slice(0, 80) : [],
+    location: normalizeProjectLocation(raw.location),
     createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
   };
 }

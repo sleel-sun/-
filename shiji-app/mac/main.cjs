@@ -58,6 +58,10 @@ const MIME_TYPES = {
 
 app.setName(APP_NAME);
 
+// 天气栏「自动定位」走 macOS 的 CoreLocation（系统定位），不依赖国内连不上的 Google 网络定位。
+// 系统弹窗所需的用途说明见 package.mjs 写入的 Info.plist（NSLocationUsageDescription 等）。
+app.commandLine.appendSwitch('enable-features', 'MacCoreLocationBackend');
+
 // 自定义协议必须在 ready 之前声明权限：standard + secure 才能启用 localStorage / ES module。
 protocol.registerSchemesAsPrivileged([
   {

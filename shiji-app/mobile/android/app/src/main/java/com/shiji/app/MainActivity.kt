@@ -1,8 +1,11 @@
 package com.shiji.app
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -13,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,6 +40,7 @@ import com.shiji.app.ui.ShijiScaffold
 import com.shiji.app.ui.TaskEditorSheet
 import com.shiji.app.ui.TransactionEditorSheet
 import com.shiji.app.ui.toast
+import kotlinx.coroutines.launch
 
 /**
  * 单 Activity Compose 容器：
@@ -99,6 +104,39 @@ private const val PREFIX_NOTE = "note:"
 @Composable
 private fun AppRoot(state: AppState, store: AppStore) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun refreshCurrentLocation() {
+        scope.launch {
+            val place = WeatherService.locate(context) ?: return@launch
+            store.update { s -> s.copy(settings = s.settings.copy(weather = place)) }
+        }
+    }
+
+    // 首次打开且还没设置城市（或正在跟随「当前位置」）时，用设备定位显示当地天气。
+    // 系统定位权限只自动询问一次；已授权时每次启动静默刷新当前位置。用户已选城市的则不动。
+    val weatherLocationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        if (result.values.any { it }) {
+            refreshCurrentLocation()
+        } else {
+            toast(context, "未允许定位，天气按默认城市显示")
+        }
+    }
+    LaunchedEffect(Unit) {
+        val saved = store.state.value.settings.weather
+        val following = saved == null || saved.name == WeatherService.CURRENT_PLACE_NAME
+        if (!following) return@LaunchedEffect
+        if (WeatherService.hasLocationPermission(context)) {
+            refreshCurrentLocation()
+        } else if (!WeatherService.autoLocateAsked(context)) {
+            WeatherService.markAutoLocateAsked(context)
+            weatherLocationLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        }
+    }
 
     var tab by rememberSaveable { mutableStateOf("overview") }
 

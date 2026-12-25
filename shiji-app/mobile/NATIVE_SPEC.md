@@ -34,6 +34,7 @@
         { "id": "task_...", "title": "梳理介绍文案", "done": false, "completedAt": null,
           "startDate": "2026-12-15", "endDate": "2026-12-17" }
       ],
+      "location": { "latitude": 35.0116, "longitude": 135.7681, "address": "京都站", "capturedAt": 1766500000000 },
       "createdAt": 1766500000000
     }
   ],
@@ -69,7 +70,7 @@
 
 - `id`：任意非空字符串，≤80 字符，前缀 `p_`/`task_`/`e_`/`t_`/`n_`。
 - 日期字符串 `YYYY-MM-DD`（校验是真实日期）；`start`/`end` 为 `HH:MM`；事件 `end <= start` 时改为 `start + 60 分钟`（上限 23:59）；`allDay` 强制 `00:00`–`23:59`。
-- `project`：`name` 必填（≤60），`description` ≤300，`color` 为 `#RRGGBB`（否则 `#146356`），`status` ∈ `active|paused|done`，`budget` ≥0 两位小数，`startDate`/`endDate` 合法且 `endDate >= startDate`，`tasks` ≤80；任务 `title` 必填 ≤80，`startDate`/`endDate` 可空且若只有一个则对齐，`done` 布尔，`done=true` 时 `completedAt`=毫秒时间戳（取消时 null）。
+- `project`：`name` 必填（≤60），`description` ≤300，`color` 为 `#RRGGBB`（否则 `#146356`），`status` ∈ `active|paused|done`，`budget` ≥0 两位小数，`startDate`/`endDate` 合法且 `endDate >= startDate`，`tasks` ≤80；任务 `title` 必填 ≤80，`startDate`/`endDate` 可空且若只有一个则对齐，`done` 布尔，`done=true` 时 `completedAt`=毫秒时间戳（取消时 null）。`location` 可空：`{ latitude, longitude, address, capturedAt }`，`latitude` ∈ [-90,90]、`longitude` ∈ [-180,180]（有限数，WGS84），`address` trim 后 ≤120，`capturedAt` 为毫秒时间戳（非法或 ≤0 时为 0）；坐标缺失/非法时整个 `location` 视为 `null`（项目保留），旧数据缺省按 `null` 处理；详见 4.1。
 - `event`：`title` 必填 ≤80，`date` 合法；`reminder` 为 null 或 0–10080 的分钟整数（0=准时，1440=提前 1 天）；`projectId` 必须是现存项目 id 否则 null；`note` ≤600；`done` + `completedAt`。
 - `transaction`：`type` ∈ `expense|income`，`amount > 0` 两位小数，`category` 必须在对应分类集合内（否则落到最后一个「其他」/「其他收入」），`date` 合法，`projectId` 现存项目或 null，`note` ≤200，`tags` 最多 8 个、每个 ≤24 字符（与笔记标签同规则：空白/逗号/顿号/分号分隔、去前导 #、大小写不敏感去重），缺省 `[]`。
 - `project.status` 中文标签：active=进行中、paused=已暂停、done=已完成。
@@ -125,6 +126,21 @@
 - 显示：当前温度（大号，℃，四舍五入）+ 描述 + 体感/湿度/风速；5 天（今天起）每日：星期、最高/最低温、降水概率、图标。
 - 缓存 30 分钟（本地存储，缓存键 `shiji.weather.v1` 语义）；断网/失败时保留上一次数据并在卡片上提示「离线数据」/错误文案。手动刷新按钮。默认位置北京（39.9042,116.4074）。设置中可输入城市名 → 地理编码 → 保存为 `settings.weather`；可恢复默认北京。
 
+## 4.1 项目位置与地图导航（WGS84）
+
+- 入口：Web 在项目编辑弹层内（项目详情点「编辑项目」进入）；iOS / Android 在项目详情页内（「项目位置」区块）。
+- 采集：用户点「获取当前位置」（Android 文案「获取当前实时位置」）才读取一次实时定位（高精度、不缓存旧坐标；Web 为 `enableHighAccuracy: true, timeout: 15000, maximumAge: 0`；iOS `kCLLocationAccuracyBest` + 15 秒超时；Android 单次实时定位 + 15 秒超时；无权限先请求，被拒提示）。失败文案：权限被拒「定位权限未开启，请在系统设置里允许时迹使用位置」；超时「定位超时，请稍后重试」；其他「暂时无法获取位置，请检查系统定位服务」。Web 不做反地理编码，位置名称由用户手填或留空；iOS / Android 定位成功先保存坐标与采集时间（名称留空），再用系统 Geocoder / CLGeocoder 异步回填位置名称（仅当坐标未变且名称为空时写入，失败或超时留空，不阻塞定位）。
+- 展示与编辑：定位成功后显示位置名称（空则「已记录位置」）/ 6 位小数坐标 / 采集时间（`MM-dd HH:mm`）与位置名称输入（≤120）。名称编辑：原生即时保存；Web 随编辑表单保存。「重新定位」更新坐标与采集时间：Web 保留已填名称；iOS / Android 清空旧名称并尝试用逆地理编码回填。「清除位置」：Web 只改当前草稿、保存才写回；原生立即清除。「选择导航」在已有位置时可用。
+- 定位回调防串：页面/弹层关闭或重新进入后，之前未返回的定位回调必须作废，不能写入新草稿或其他项目；定位进行中按钮禁用并显示「正在定位…」。
+- 导航链接（点「选择导航」弹出五个提供商；iOS 为 Apple 地图 / 高德 / 百度 / 腾讯 / Google；Android 无 Apple 地图，用「系统地图」`geo:{lat},{lng}?q={lat},{lng}({name})` 替代 Apple；Web 为高德 / 百度 / 腾讯 / Apple / Google。坐标一律 WGS84、保留 6 位小数；`name` 取位置名称，空则「项目位置」，并做 URL 编码，名称中的 `,`、`|`、`&` 等不能破坏参数结构）：
+  - 高德：`https://uri.amap.com/navigation?to={lng},{lat},{name}&mode=car&policy=1&coordinate=wgs84&callnative=1&src=shiji`
+  - 百度：`https://api.map.baidu.com/direction?destination=latlng:{lat},{lng}%7Cname:{name}&mode=driving&coord_type=wgs84&output=html&src=webapp.shiji`
+  - 腾讯：`https://apis.map.qq.com/uri/v1/routeplan?type=drive&to={name}&tocoord={lat},{lng}&coord_type=1&policy=0&referer=shiji`（`coord_type=1` 为 GPS/WGS84）
+  - Apple（iOS / Web）：`https://maps.apple.com/?daddr={lat},{lng}&dirflg=d`
+  - Google：`https://www.google.com/maps/dir/?api=1&destination={lat},{lng}&travelmode=driving`
+- 打开方式：iOS `UIApplication.open`，Android `Intent.ACTION_VIEW`（失败提示「未找到可打开的地图应用」），Web 用新标签打开 https，Electron 外壳经 `windowOpenHandler` 交给系统浏览器。非法坐标不打开链接：Web 提示「暂时无法打开导航，请稍后重试。」，原生静默不打开。
+- 参考实现：Web 端 `src/model.js`（`normalizeProjectLocation`）与 `src/navigation.js`（`NAV_PROVIDERS` / `navigationUrl` / `navigationName` / `formatProjectCoords`）；iOS `Models.swift`（`ProjectLocation`）、`ProjectGeo.swift`（`MapProvider` / `ProjectGeo` / `ProjectLocationProvider` / `ProjectReverseGeocoder`）；Android `Data.kt`（`ProjectLocation` / `normalizeProjectLocation`）、`ProjectLocation.kt`（`NaviApp` / `navigationUrl` / `locateCurrentProjectPosition`）。
+
 ## 5. AI 助手
 
 - 配置：`ai.baseUrl`（默认 `https://api.openai.com/v1`）、`ai.model`（默认 `gpt-4o-mini`）、`ai.apiKey`（可选，只存本机）。
@@ -144,7 +160,7 @@
 
 1. **总览**：顶部日期与副标题；天气卡（见 4）；今日日程卡（今日事件列表：时间、标题、项目色点、完成勾选、点开编辑，空态文案，右上 + 新建）；本月账目卡（本月支出/收入、预算进度条，超支用 accent 色；支出分类占比最多 5 类 + 条形）；项目进度卡（项目名、状态、进度条、任务 x/y、已花费/预算），点进项目详情。
 2. **日历**：月视图，周一起始（表头 一 二 三 四 五 六 日），可切换月份、回到今天；有事件的日期显示圆点；选中日期下显示当天日程与当天账目；点日期/「+」在该日新建日程；事件可勾选完成、点开编辑/删除。
-3. **项目**：列表卡片（名称、状态标签、描述摘要、进度条、任务 x/y、已花/预算，超预算变 accent），右上 + 新建；详情：编辑/删除项目、状态、预算、起止日期、进度、任务清单（勾选、显示「完成于 HH:mm」、添加/编辑/删除任务，任务含起止日期）、甘特图（横向可滚动：项目条 + 各任务条 + 今天竖线），甘特图区块可「导出甘特图」为 PNG 图片（文件名 `甘特图_{项目名}_{today}.png`，通过系统分享或保存）。新建/编辑表单：名称、描述、状态、颜色 6 选 1、预算、起止日期。
+3. **项目**：列表卡片（名称、状态标签、描述摘要、进度条、任务 x/y、已花/预算，超预算变 accent），右上 + 新建；详情：编辑/删除项目、状态、预算、起止日期、进度、任务清单（勾选、显示「完成于 HH:mm」、添加/编辑/删除任务，任务含起止日期）、甘特图（横向可滚动：项目条 + 各任务条 + 今天竖线），甘特图区块可「导出甘特图」为 PNG 图片（文件名 `甘特图_{项目名}_{today}.png`，通过系统分享或保存）。新建/编辑表单：名称、描述、状态、颜色 6 选 1、预算、起止日期。项目位置（见 4.1）：Web 在项目编辑表单里提供「项目位置」区；iOS / Android 在项目详情页提供「项目位置」区。均可「获取当前位置」、手填位置名称，定位后「选择导航」/「重新定位」/「清除位置」。
 4. **账本**：月份切换；本月支出/收入/预算剩余汇总；搜索框（备注/分类/项目/标签）与项目筛选；按日期分组的账目列表（分类、备注、标签 chip、金额、项目）；+ 记一笔/编辑/删除：类型（支出/收入）、金额、分类、日期、关联项目、备注、标签；支出构成环形图（自绘 Canvas / SwiftUI Shape）；「报销明细」：按起止日期与标签筛选支出，实时显示笔数与合计，导出 UTF-8 CSV（列：序号,日期,分类,项目,标签,备注,金额（元）；末行合计；文件名 `报销明细表_{from}_{to}[_{tag}].csv`）。
 5. **知识**：搜索框；栏目筛选 chips（全部 + 各栏目）；标签 chips；排序（最近更新 / 最近创建 / 标题排序）；置顶优先；列表项（标题、摘要、栏目、标签、日期）；新建/编辑页：标题、栏目（建议列表 + 自定义）、标签（逗号/空格分隔或 chips）、关联项目、正文、Markdown 预览切换、置顶、删除；简单 Markdown 渲染（标题、无序/有序列表、引用、代码块、行内代码、粗体、斜体、删除线、链接、分隔线）。
 6. **助手**：见 5。
@@ -195,4 +211,5 @@ hero（总览 / 顶部卡片可用）：`#1d5648` 底、`#f7f4ee` 字。
 - 无 WebView/Capacitor/网页资源加载代码。
 - state JSON 结构能被 `sync-server.mjs` 的 `normalizeState` 接受；POST `/api/sync` 后返回内容与本地一致。
 - 核心流程：新建项目 → 加任务 → 新建日程（带提醒）→ 记一笔 → 新建笔记 → 切换深色 → 重启数据仍在。
+- 项目位置：编辑项目 → 获取当前位置（授权/拒绝两种路径都要有中文提示）→ 手填位置名称 → 选择导航能打开对应地图链接 → 保存后重开回显，重启后仍在；旧项目（无 `location`）正常读写。
 - 代码写完后自查编译错误（iOS 无本地 Xcode，CI 会编译；Android 本地有 JDK/Gradle 可用于验证）。

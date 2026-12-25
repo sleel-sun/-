@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -445,8 +446,44 @@ private fun WeatherSection(state: AppState, store: AppStore) {
         mutableStateOf(state.settings.weather?.name ?: DEFAULT_PLACE_NAME)
     }
     var busy by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
+
+    val locateNow: () -> Unit = {
+        if (!busy && !locating) {
+            locating = true
+            error = null
+            saved = false
+            scope.launch {
+                try {
+                    val found = WeatherService.locate(context)
+                    if (found != null) {
+                        store.update { it.copy(settings = it.settings.copy(weather = found)) }
+                        cityInput = found.name
+                        saved = true
+                        toast(context, "已切换到当前位置")
+                    } else {
+                        error = "暂时无法获取当前位置，请检查系统定位服务。"
+                    }
+                } catch (_: Exception) {
+                    error = "暂时无法获取当前位置，请检查系统定位服务。"
+                } finally {
+                    locating = false
+                }
+            }
+        }
+    }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        if (result.values.any { it }) {
+            locateNow()
+        } else {
+            error = "未允许定位权限，可在系统设置里开启后重试。"
+            saved = false
+        }
+    }
 
     SectionHeader(
         index = "03",
@@ -509,9 +546,9 @@ private fun WeatherSection(state: AppState, store: AppStore) {
         PrimaryButton(
             text = if (busy) "正在查询…" else "查询并保存",
             icon = Icons.Rounded.LocationOn,
-            enabled = !busy,
+            enabled = !busy && !locating,
             onClick = {
-                if (busy) return@PrimaryButton
+                if (busy || locating) return@PrimaryButton
                 val name = cityInput.trim()
                 if (name.length > 40) {
                     error = "城市名称最多 40 个字。"
@@ -550,8 +587,28 @@ private fun WeatherSection(state: AppState, store: AppStore) {
                 }
             },
         )
+        Spacer(Modifier.height(8.dp))
+        GhostButton(
+            text = if (locating) "正在定位…" else "使用当前位置",
+            icon = Icons.Rounded.MyLocation,
+            enabled = !busy && !locating,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                if (busy || locating) return@GhostButton
+                if (WeatherService.hasLocationPermission(context)) {
+                    locateNow()
+                } else {
+                    locationLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                        ),
+                    )
+                }
+            },
+        )
         Spacer(Modifier.height(6.dp))
-        HintText("保存后会按城市名查询位置并刷新天气；填「北京」或留空保存即恢复默认。天气数据来自 Open-Meteo。")
+        HintText("保存后会按城市名查询位置并刷新天气；填「北京」或留空保存即恢复默认。「使用当前位置」按设备定位显示当地天气，首次打开且未设置城市时也会自动定位一次。天气数据来自 Open-Meteo。")
     }
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shiji-shell-v19';
+const CACHE_NAME = 'shiji-shell-v21';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   './src/app.js',
   './src/model.js',
   './src/nav.js',
+  './src/navigation.js',
   './src/gantt-export.js',
   './src/icons.js',
   './src/weather.js',

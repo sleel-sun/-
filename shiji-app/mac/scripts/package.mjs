@@ -71,6 +71,9 @@ async function patchPlist(appPath) {
     NSHighResolutionCapable: true,
     NSHumanReadableCopyright: '© 2026 时迹',
     NSRequiresAquaSystemAppearance: false,
+    // 天气栏自动定位：macOS 的 CoreLocation 弹权限前必须先在 Info.plist 里声明用途。
+    NSLocationUsageDescription: '时迹会读取你的位置，仅用于在天气栏显示当地天气。',
+    NSLocationWhenInUseUsageDescription: '时迹会读取你的位置，仅用于在天气栏显示当地天气。',
   };
   let changed = false;
   for (const [key, value] of Object.entries(wanted)) {
@@ -150,6 +153,8 @@ async function packageArch(arch) {
       NSHumanReadableCopyright: '© 2026 时迹',
       NSRequiresAquaSystemAppearance: false,
       CFBundleIconFile: 'icon.icns',
+      NSLocationUsageDescription: '时迹会读取你的位置，仅用于在天气栏显示当地天气。',
+      NSLocationWhenInUseUsageDescription: '时迹会读取你的位置，仅用于在天气栏显示当地天气。',
     },
     ignore: [
       /^\/scripts/,

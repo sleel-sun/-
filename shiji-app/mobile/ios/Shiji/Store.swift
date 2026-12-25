@@ -30,6 +30,7 @@ final class Store: ObservableObject {
     private let sessionKey = "shiji.sync.session.v1"
     private let syncClient: SyncClient
     let weatherService: WeatherService
+    private let locationProvider = LocationProvider()
     private let reminders: ReminderScheduler
     private let aiClient: AIClient
     private var saveTask: Task<Void, Never>? = nil
@@ -225,6 +226,14 @@ final class Store: ObservableObject {
         commit { s in s.projects.removeAll { $0.id == id } }
     }
 
+    /// 更新项目位置（nil 表示清除）。经 commit 落盘并触发同步，归一化时非法坐标会被丢弃。
+    func updateProjectLocation(projectId: String, location: ProjectLocation?) {
+        commit { s in
+            guard let index = s.projects.firstIndex(where: { $0.id == projectId }) else { return }
+            s.projects[index].location = location
+        }
+    }
+
     func upsertTask(projectId: String, task: ProjectTask) {
         let taskId = task.id
         commit { s in
@@ -385,6 +394,39 @@ final class Store: ObservableObject {
         forecast = nil
         weatherError = nil
         await refreshWeatherIfNeeded(force: true)
+    }
+
+    private static let weatherAutoAskedKey = "shiji.weather.auto.v1"
+
+    /// 取一次设备定位并保存为天气地点（名称「当前位置」）。定位失败或未授权返回 false。
+    @discardableResult
+    func setWeatherToCurrentLocation() async -> Bool {
+        guard let location = await locationProvider.requestOnce() else { return false }
+        let place = Place(
+            id: "current",
+            name: WeatherService.currentPlaceName,
+            latitude: location.coordinate.latitude,
+            longitude: location.coordinate.longitude
+        )
+        guard Normalizer.normalizePlace(place) != nil else { return false }
+        await setWeatherPlace(place)
+        return true
+    }
+
+    /// 首次打开且还没设置城市（或一直在跟随「当前位置」）时，用设备定位显示当地天气。
+    /// 用户自己选过城市的不动；系统里拒绝过定位的不再追问；跟随「当前位置」的每次启动静默刷新。
+    func autoLocateWeatherIfNeeded() async {
+        let saved = state.settings.weather
+        let following = saved == nil || saved?.name == WeatherService.currentPlaceName
+        guard following else { return }
+        let status = locationProvider.authorizationStatus
+        if status == .denied || status == .restricted { return }
+        let defaults = UserDefaults.standard
+        if status == .notDetermined {
+            if defaults.bool(forKey: Self.weatherAutoAskedKey) { return }
+            defaults.set(true, forKey: Self.weatherAutoAskedKey)
+        }
+        _ = await setWeatherToCurrentLocation()
     }
 
     // MARK: - AI 助手

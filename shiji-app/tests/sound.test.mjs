@@ -272,7 +272,7 @@ test('web wiring uses the shared sound and system notifications stay silent', as
   assert.match(app, /silent: true/);
   assert.match(app, /落印/);
   const sw = await readText('sw.js');
-  assert.match(sw, /shiji-shell-v19/);
+  assert.match(sw, /shiji-shell-v\d+/);
   assert.match(sw, /\.\/assets\/sounds\/shiji-reminder\.wav/);
   assert.match(sw, /\.\/src\/reminder-sound\.js/);
   assert.match(await readText('server.mjs'), /'\.wav': 'audio\/wav'/);

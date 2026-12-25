@@ -27,6 +27,8 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>时迹会读取你的位置，用于在天气栏显示当地天气，以及在项目详情中记录当前位置并选择导航。</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

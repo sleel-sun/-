@@ -35,12 +35,12 @@
 
 ## 下载
 
-最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.5.3）：
+最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.6.0）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 14 / 2.5.2 |
-| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.5.2（build 9），真机需用 AltStore / Sideloadly / TrollStore 重签 |
+| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 15 / 2.6.0 |
+| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.6.0（build 10），真机需用 AltStore / Sideloadly / TrollStore 重签 |
 | `Shiji-macOS-arm64.dmg` | macOS Apple Silicon 磁盘映像（ad-hoc 签名，「时印」品牌安装器） |
 | `Shiji-macOS-x64.dmg` | macOS Intel 磁盘映像 |
 | `Shiji-macOS-arm64.zip` / `Shiji-macOS-x64.zip` | macOS 直接解压版 |

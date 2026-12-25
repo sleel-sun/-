@@ -1,5 +1,6 @@
 package com.shiji.app.ui
 
+import android.Manifest
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,10 +34,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,19 +68,31 @@ import androidx.compose.ui.unit.sp
 import com.shiji.app.AppState
 import com.shiji.app.AppStore
 import com.shiji.app.GanttLayout
+import com.shiji.app.NaviApp
+import com.shiji.app.PROJECT_LOCATION_NAME_MAX
 import com.shiji.app.Project
+import com.shiji.app.ProjectLocateResult
+import com.shiji.app.ProjectLocation
+import com.shiji.app.ProjectLocationMessages
 import com.shiji.app.ShijiType
 import com.shiji.app.Task
 import com.shiji.app.buildGanttLayout
+import com.shiji.app.capturedTimeText
+import com.shiji.app.coordinateText
 import com.shiji.app.diffDays
+import com.shiji.app.displayTitle
 import com.shiji.app.formatDateRange
 import com.shiji.app.formatMoney
 import com.shiji.app.ganttExportFilename
 import com.shiji.app.ganttPngBytes
 import com.shiji.app.hasGanttSchedule
+import com.shiji.app.hasProjectLocationPermission
+import com.shiji.app.locateCurrentProjectPosition
+import com.shiji.app.openNavigation
 import com.shiji.app.projectProgress
 import com.shiji.app.projectSpent
 import com.shiji.app.relativeDayLabel
+import com.shiji.app.reverseGeocodeProjectLocation
 import com.shiji.app.shijiColors
 import com.shiji.app.todayStr
 import kotlinx.coroutines.Dispatchers
@@ -241,6 +257,14 @@ fun ProjectDetailScreen(
                     }
                 }
                 item {
+                    SectionHeader(index = "04", title = "项目位置")
+                }
+                item {
+                    SectionCard(padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                        ProjectLocationSection(project = project, store = store)
+                    }
+                }
+                item {
                     Spacer(Modifier.height(18.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GhostButton(
@@ -299,6 +323,249 @@ fun ProjectDetailScreen(
                 }
             },
             onDismiss = { pendingDeleteTask = null },
+        )
+    }
+}
+
+/**
+ * 项目详情「项目位置」：获取当前实时位置、编辑位置名称、选择地图导航、重新定位与清除。
+ * 所有修改立即写回 store（项目详情即时保存）；回写前按项目 id 重新定位，避免写入已删除/已切换的项目。
+ */
+@Composable
+private fun ProjectLocationSection(project: Project, store: AppStore) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val c = shijiColors()
+    val location = project.location
+    var locating by remember(project.id) { mutableStateOf(false) }
+    var showNaviPicker by remember(project.id) { mutableStateOf(false) }
+    var nameInput by remember(project.id, location?.capturedAt, location?.longitude) {
+        mutableStateOf(location?.address ?: "")
+    }
+
+    // 逆地理编码异步回填后同步输入框；用户已手填名称时不覆盖。
+    LaunchedEffect(project.id, location?.latitude, location?.longitude, location?.address) {
+        val stored = location?.address.orEmpty()
+        if (stored.isNotEmpty() && nameInput.isBlank()) nameInput = stored
+    }
+
+    fun storedLocation(): ProjectLocation? =
+        store.state.value.projects.firstOrNull { it.id == project.id }?.location
+
+    fun updateLocation(next: ProjectLocation?) {
+        store.update { s ->
+            s.copy(projects = s.projects.map { p -> if (p.id == project.id) p.copy(location = next) else p })
+        }
+    }
+
+    fun saveName(): Boolean {
+        val current = storedLocation() ?: return false
+        val clean = nameInput.trim().take(PROJECT_LOCATION_NAME_MAX)
+        if (clean == current.address) return false
+        updateLocation(current.copy(address = clean))
+        if (nameInput != clean) nameInput = clean
+        return true
+    }
+
+    fun beginLocate() {
+        if (locating) return
+        locating = true
+        scope.launch {
+            when (val result = locateCurrentProjectPosition(context)) {
+                is ProjectLocateResult.Success -> {
+                    updateLocation(
+                        ProjectLocation(
+                            latitude = result.latitude,
+                            longitude = result.longitude,
+                            address = "",
+                            capturedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                    locating = false
+                    // 逆地理编码在 IO 线程，失败留空，不阻塞定位结果展示。
+                    val address = reverseGeocodeProjectLocation(context, result.latitude, result.longitude)
+                    if (address.isNotBlank()) {
+                        val latest = storedLocation()
+                        if (latest != null &&
+                            latest.latitude == result.latitude &&
+                            latest.longitude == result.longitude &&
+                            latest.address.isBlank()
+                        ) {
+                            updateLocation(latest.copy(address = address))
+                        }
+                    }
+                }
+                is ProjectLocateResult.Failure -> {
+                    locating = false
+                    toast(context, result.message)
+                }
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            hasProjectLocationPermission(context)
+        if (granted) beginLocate() else toast(context, ProjectLocationMessages.PERMISSION_DENIED)
+    }
+
+    fun requestLocate() {
+        if (locating) return
+        if (hasProjectLocationPermission(context)) {
+            beginLocate()
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        if (location == null) {
+            Text(
+                text = "记录项目所在地，之后可以直接选择地图应用导航前往。",
+                fontSize = 12.5.sp,
+                lineHeight = 19.sp,
+                color = c.muted,
+            )
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = if (locating) "正在定位…" else "获取当前实时位置",
+                onClick = { requestLocate() },
+                enabled = !locating,
+            )
+        } else {
+            Text(
+                text = location.displayTitle(),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "坐标 ${location.coordinateText()}",
+                fontSize = 12.sp,
+                color = c.muted,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            )
+            val timeText = location.capturedTimeText()
+            if (timeText.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "定位时间 $timeText",
+                    fontSize = 12.sp,
+                    color = c.muted2,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                FieldLabel("位置名称（可选）", modifier = Modifier.weight(1f))
+                TextAction(
+                    text = "保存名称",
+                    onClick = {
+                        if (saveName()) toast(context, "位置名称已保存")
+                    },
+                )
+            }
+            ShijiInput(
+                value = nameInput,
+                onValueChange = { value -> nameInput = value.take(PROJECT_LOCATION_NAME_MAX) },
+                placeholder = "例如：客户公司、施工现场",
+                modifier = Modifier.onFocusChanged { state -> if (!state.isFocused) saveName() },
+                singleLine = true,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrimaryButton(
+                    text = "选择导航",
+                    onClick = {
+                        saveName()
+                        showNaviPicker = true
+                    },
+                    modifier = Modifier.weight(1.15f),
+                )
+                GhostButton(
+                    text = if (locating) "正在定位…" else "重新定位",
+                    onClick = { requestLocate() },
+                    enabled = !locating,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = "清除",
+                onClick = {
+                    updateLocation(null)
+                    nameInput = ""
+                    showNaviPicker = false
+                    toast(context, "已清除项目位置")
+                },
+                enabled = !locating,
+                danger = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    if (showNaviPicker && location != null) {
+        AlertDialog(
+            onDismissRequest = { showNaviPicker = false },
+            containerColor = c.surface,
+            titleContentColor = c.ink,
+            textContentColor = c.inkSoft,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text("选择导航", style = MaterialTheme.typography.titleLarge, color = c.ink) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "将前往：${location.displayTitle()}",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = c.muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    NaviApp.values().forEachIndexed { index, app ->
+                        if (index > 0) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                        }
+                        Text(
+                            text = app.label,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = c.ink,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    showNaviPicker = false
+                                    val target = storedLocation() ?: return@clickable
+                                    if (!openNavigation(context, app, target)) {
+                                        toast(context, ProjectLocationMessages.NO_MAP_APP)
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 13.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNaviPicker = false }) {
+                    Text("取消", color = c.muted)
+                }
+            },
         )
     }
 }

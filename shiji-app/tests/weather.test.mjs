@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CURRENT_PLACE_NAME,
   DEFAULT_PLACE,
   FORECAST_DAYS,
   WEATHER_CACHE_KEY,
@@ -11,9 +12,11 @@ import {
   fetchForecast,
   forecastWindow,
   geocodePlace,
+  geolocationErrorMessage,
   loadWeatherCache,
   normalizeForecast,
   normalizePlace,
+  placeFromCoords,
   samePlace,
   saveWeatherCache,
   weatherCacheFresh,
@@ -188,4 +191,24 @@ test('weather cache round-trips and respects the TTL', () => {
   assert.equal(loadWeatherCache(fakeStorage({ [WEATHER_CACHE_KEY]: '{broken' })), null);
   assert.equal(loadWeatherCache(fakeStorage({ [WEATHER_CACHE_KEY]: '{"place":{}}' })), null);
   assert.equal(saveWeatherCache({ place: null, forecast, fetchedAt: 1 }, storage), false);
+});
+
+test('browser coordinates map to the current-location place', () => {
+  assert.deepEqual(placeFromCoords({ latitude: 31.2304, longitude: 121.4737 }), {
+    name: CURRENT_PLACE_NAME,
+    latitude: 31.2304,
+    longitude: 121.4737,
+  });
+  assert.equal(placeFromCoords({ latitude: 91, longitude: 0 }), null);
+  assert.equal(placeFromCoords({ latitude: 'x', longitude: 121.4 }), null);
+  assert.equal(placeFromCoords(null), null);
+  assert.equal(placeFromCoords(undefined), null);
+});
+
+test('geolocation errors explain how to recover', () => {
+  assert.match(geolocationErrorMessage({ code: 1 }), /定位权限/);
+  assert.match(geolocationErrorMessage({ code: 2 }), /定位服务/);
+  assert.match(geolocationErrorMessage({ code: 3 }), /超时/);
+  assert.match(geolocationErrorMessage({ code: 0 }), /设置里填写城市/);
+  assert.match(geolocationErrorMessage(null), /设置里填写城市/);
 });

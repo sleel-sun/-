@@ -51,6 +51,14 @@ data class Task(
     val endDate: String? = null,
 )
 
+/** 项目位置（WGS84 坐标）。address 为用户可编辑的位置名称，可为空；capturedAt 为 0 表示未知。 */
+data class ProjectLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val address: String = "",
+    val capturedAt: Long = 0L,
+)
+
 data class Project(
     val id: String,
     val name: String,
@@ -62,6 +70,7 @@ data class Project(
     val endDate: String = addDays(todayStr(), 30),
     val tasks: List<Task> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
+    val location: ProjectLocation? = null,
 )
 
 data class Event(
@@ -503,6 +512,23 @@ fun normalizeTask(raw: Any?): Task? {
     )
 }
 
+/** 读取项目位置：坐标必须有限且在经纬度范围内，否则整体丢弃为 null；旧数据无此字段同样为 null。 */
+fun normalizeProjectLocation(raw: Any?): ProjectLocation? {
+    val source = raw as? JSONObject ?: return null
+    val latitude = nullableDouble(source.rawValue("latitude")) ?: return null
+    val longitude = nullableDouble(source.rawValue("longitude")) ?: return null
+    if (!latitude.isFinite() || !longitude.isFinite()) return null
+    if (latitude < -90.0 || latitude > 90.0 || longitude < -180.0 || longitude > 180.0) return null
+    val address = source.text("address").trim().take(120)
+    val capturedAt = (nullableLong(source.rawValue("capturedAt")) ?: 0L).coerceAtLeast(0L)
+    return ProjectLocation(
+        latitude = latitude,
+        longitude = longitude,
+        address = address,
+        capturedAt = capturedAt,
+    )
+}
+
 fun normalizeProject(raw: Any?): Project? {
     val source = raw as? JSONObject ?: return null
     val name = source.text("name").trim().take(60)
@@ -517,6 +543,7 @@ fun normalizeProject(raw: Any?): Project? {
     }
     val createdAt = source.num("createdAt").let { if (it.isFinite()) it.toLong() else System.currentTimeMillis() }
     val budget = roundMoney(clampNumber(source.num("budget"), 0.0, 0.0))
+    val location = normalizeProjectLocation(source.opt("location"))
     return Project(
         id = source.text("id").takeIf { it.isNotEmpty() }?.take(80) ?: uid("p"),
         name = name,
@@ -528,6 +555,7 @@ fun normalizeProject(raw: Any?): Project? {
         endDate = endDate,
         tasks = tasks,
         createdAt = createdAt,
+        location = location,
     )
 }
 
@@ -867,6 +895,12 @@ fun taskToJson(task: Task): JSONObject = JSONObject()
     .put("startDate", task.startDate?.let { it as Any } ?: JSONObject.NULL)
     .put("endDate", task.endDate?.let { it as Any } ?: JSONObject.NULL)
 
+fun projectLocationToJson(location: ProjectLocation): JSONObject = JSONObject()
+    .put("latitude", location.latitude)
+    .put("longitude", location.longitude)
+    .put("address", location.address.trim().take(120))
+    .put("capturedAt", location.capturedAt.coerceAtLeast(0L))
+
 fun projectToJson(p: Project): JSONObject {
     val tasks = JSONArray()
     p.tasks.forEach { tasks.put(taskToJson(it)) }
@@ -881,6 +915,7 @@ fun projectToJson(p: Project): JSONObject {
         .put("endDate", p.endDate)
         .put("tasks", tasks)
         .put("createdAt", p.createdAt)
+        .put("location", p.location?.let { projectLocationToJson(it) } ?: JSONObject.NULL)
 }
 
 fun eventToJson(e: Event): JSONObject = JSONObject()

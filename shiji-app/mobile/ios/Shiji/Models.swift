@@ -268,6 +268,46 @@ struct ProjectTask: Codable, Identifiable, Equatable {
     }
 }
 
+/// 项目位置（WGS84），与 Web 端 `project.location` 对齐。
+struct ProjectLocation: Codable, Equatable {
+    var latitude: Double
+    var longitude: Double
+    /// 位置名称 / 地址，可为空，最长 120 字。
+    var address: String
+    /// 记录时刻（毫秒时间戳），可为 0。
+    var capturedAt: Int64
+
+    init(latitude: Double, longitude: Double, address: String = "", capturedAt: Int64 = 0) {
+        self.latitude = latitude
+        self.longitude = longitude
+        self.address = address
+        self.capturedAt = capturedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case latitude, longitude, address, capturedAt
+    }
+
+    /// 宽松解码：address / capturedAt 类型不对时回退默认值；坐标为非有限数或越界时抛错，由 Project 降级为 nil。
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let lat = (try? c.decode(Double.self, forKey: .latitude)) ?? .nan
+        let lng = (try? c.decode(Double.self, forKey: .longitude)) ?? .nan
+        guard lat.isFinite, lng.isFinite, lat >= -90, lat <= 90, lng >= -180, lng <= 180 else {
+            throw DecodingError.dataCorruptedError(forKey: .latitude, in: c, debugDescription: "invalid project location")
+        }
+        latitude = lat
+        longitude = lng
+        address = ((try? c.decode(String.self, forKey: .address)) ?? "").trimmed.truncated(120)
+        let rawTime = (try? c.decode(Double.self, forKey: .capturedAt)) ?? 0
+        if rawTime.isFinite, rawTime > 0, rawTime <= 4_102_444_800_000 {
+            capturedAt = Int64(rawTime.rounded())
+        } else {
+            capturedAt = 0
+        }
+    }
+}
+
 struct Project: Codable, Identifiable, Equatable {
     var id: String
     var name: String
@@ -279,6 +319,8 @@ struct Project: Codable, Identifiable, Equatable {
     var endDate: String
     var tasks: [ProjectTask]
     var createdAt: Int64
+    /// 项目位置；旧数据无此字段时为 nil。
+    var location: ProjectLocation? = nil
 
     init(
         id: String,
@@ -290,7 +332,8 @@ struct Project: Codable, Identifiable, Equatable {
         startDate: String,
         endDate: String,
         tasks: [ProjectTask] = [],
-        createdAt: Int64
+        createdAt: Int64,
+        location: ProjectLocation? = nil
     ) {
         self.id = id
         self.name = name
@@ -302,10 +345,11 @@ struct Project: Codable, Identifiable, Equatable {
         self.endDate = endDate
         self.tasks = tasks
         self.createdAt = createdAt
+        self.location = location
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, color, status, budget, startDate, endDate, tasks, createdAt
+        case id, name, description, color, status, budget, startDate, endDate, tasks, createdAt, location
     }
 
     init(from decoder: Decoder) throws {
@@ -320,6 +364,7 @@ struct Project: Codable, Identifiable, Equatable {
         endDate = (try? c.decode(String.self, forKey: .endDate)) ?? ""
         tasks = decodeLossyArray(ProjectTask.self, from: c, forKey: .tasks)
         createdAt = (try? c.decode(Int64.self, forKey: .createdAt)) ?? 0
+        location = (try? c.decodeIfPresent(ProjectLocation.self, forKey: .location)) ?? nil
     }
 }
 
@@ -649,6 +694,7 @@ enum Normalizer {
         p.startDate = start
         p.endDate = endRaw < start ? start : endRaw
         p.createdAt = raw.createdAt > 0 ? raw.createdAt : now
+        p.location = normalizeProjectLocation(raw.location)
 
         var seenTaskIds = Set<String>()
         var tasks: [ProjectTask] = []
@@ -681,6 +727,21 @@ enum Normalizer {
         }
         p.tasks = tasks
         return p
+    }
+
+    /// 位置归一化：坐标非法（非有限 / 越界）整体丢弃；地址 trim + 截 120 字；时间戳负值归 0。
+    static func normalizeProjectLocation(_ raw: ProjectLocation?) -> ProjectLocation? {
+        guard let loc = raw,
+              loc.latitude.isFinite, loc.longitude.isFinite,
+              loc.latitude >= -90, loc.latitude <= 90,
+              loc.longitude >= -180, loc.longitude <= 180
+        else { return nil }
+        return ProjectLocation(
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            address: loc.address.trimmed.truncated(120),
+            capturedAt: max(0, loc.capturedAt)
+        )
     }
 
     static func normalizeEvent(_ raw: EventItem, validProjectIds: Set<String>, now: Int64) -> EventItem? {

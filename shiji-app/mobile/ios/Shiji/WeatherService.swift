@@ -123,6 +123,9 @@ final class WeatherService {
         String(format: "%.4f,%.4f", place.latitude, place.longitude)
     }
 
+    /// 设备定位保存的天气地点名称；恢复默认 Beijing 时按名区分「用户自己选的城市」。
+    static let currentPlaceName = "当前位置"
+
     static func defaultPlace() -> Place {
         ShijiConst.defaultWeatherPlace
     }

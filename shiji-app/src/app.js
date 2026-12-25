@@ -7,6 +7,7 @@ import {
   NOTE_SORT_OPTIONS,
   NOTE_TAG_MAX,
   PROJECT_COLORS,
+  PROJECT_LOCATION_MAX_ADDRESS,
   PROJECT_STATUS,
   REMINDER_OPTIONS,
   SNOOZE_MINUTES,
@@ -43,6 +44,7 @@ import {
   noteWordCount,
   normalizeNote,
   normalizeNoteTags,
+  normalizeProjectLocation,
   normalizeReminder,
   normalizeState,
   nextTaskRange,
@@ -115,14 +117,24 @@ import {
   reimbursementTags,
 } from './reimbursement.js';
 import { renderMobileNav, syncNavDroplet } from './nav.js';
+import {
+  NAV_PROVIDERS,
+  formatProjectCoords,
+  navigationName,
+  openNavigation,
+  projectLocationErrorMessage,
+} from './navigation.js';
 import { createReminderChime } from './reminder-sound.js';
 import {
+  CURRENT_PLACE_NAME,
   DEFAULT_PLACE,
   fetchForecast,
   forecastWindow,
+  geolocationErrorMessage,
   geocodePlace,
   loadWeatherCache,
   normalizePlace,
+  placeFromCoords,
   samePlace,
   saveWeatherCache,
   weatherCacheFresh,
@@ -187,6 +199,8 @@ let ui = {
   aiIncludeWorkspace: true,
 };
 let projectDraft = null;
+let projectLocating = false;
+let projectLocationToken = 0;
 let ganttScrollLeft = null;
 let ganttResetScroll = false;
 let pendingConfirm = null;
@@ -892,40 +906,84 @@ function initWeather() {
   weatherTimer = globalThis.setInterval(() => {
     if (weatherStale()) refreshWeather();
   }, 10 * 60 * 1000);
+  void autoLocateWeather();
 }
 
-function locateWeather() {
+const WEATHER_AUTO_ASKED_KEY = 'shiji.weather.auto.v1';
+let weatherAutoLocateAttempted = false;
+
+function weatherAutoAsked() {
+  try {
+    return globalThis.localStorage?.getItem(WEATHER_AUTO_ASKED_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markWeatherAutoAsked() {
+  try {
+    globalThis.localStorage?.setItem(WEATHER_AUTO_ASKED_KEY, '1');
+  } catch {
+    /* 存不下就最多再问一次 */
+  }
+}
+
+function currentPosition(geolocation) {
+  return new Promise((resolve, reject) => {
+    geolocation.getCurrentPosition(
+      (position) => {
+        const place = placeFromCoords(position?.coords);
+        if (place) resolve(place);
+        else reject(Object.assign(new Error('invalid position'), { code: 0 }));
+      },
+      (error) => reject(error || Object.assign(new Error('position unavailable'), { code: 0 })),
+      { enableHighAccuracy: false, timeout: 9000, maximumAge: 10 * 60 * 1000 },
+    );
+  });
+}
+
+async function locateWeather({ silent = false, announce = true } = {}) {
   const geolocation = globalThis.navigator?.geolocation;
   if (!geolocation?.getCurrentPosition) {
-    toast('当前环境无法定位，请在设置里填写城市', 'danger');
-    return;
+    if (!silent) toast('当前环境无法定位，请在设置里填写城市', 'danger');
+    return false;
   }
-  getCurrentPosition(geolocation);
+  try {
+    const place = await currentPosition(geolocation);
+    state.settings.weather = place;
+    saveState(state);
+    applyWeatherPlace();
+    renderApp();
+    if (announce) toast('已切换到当前位置');
+    return true;
+  } catch (error) {
+    if (!silent) toast(geolocationErrorMessage(error), 'danger');
+    return false;
+  }
 }
 
-function getCurrentPosition(geolocation) {
-  geolocation.getCurrentPosition(
-    (position) => {
-      const place = normalizePlace({
-        name: '当前位置',
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      });
-      if (!place) {
-        toast('定位失败，请稍后再试', 'danger');
-        return;
-      }
-      state.settings.weather = place;
-      saveState(state);
-      applyWeatherPlace();
-      renderApp();
-      toast('已切换到当前位置');
-    },
-    () => {
-      toast('定位不可用，请在设置里填写城市', 'danger');
-    },
-    { enableHighAccuracy: false, timeout: 9000, maximumAge: 10 * 60 * 1000 },
-  );
+// 首次打开（还没保存城市）或一直跟随「当前位置」时，自动用定位显示当地天气。
+// 系统里已经拒绝定位就不再自动询问；浏览器里只自动弹一次权限请求。
+async function autoLocateWeather() {
+  if (weatherAutoLocateAttempted) return;
+  weatherAutoLocateAttempted = true;
+  const geolocation = globalThis.navigator?.geolocation;
+  if (!geolocation?.getCurrentPosition) return;
+  const saved = normalizePlace(state?.settings?.weather);
+  if (saved && saved.name !== CURRENT_PLACE_NAME) return;
+
+  let permission = 'prompt';
+  try {
+    if (globalThis.navigator?.permissions?.query) {
+      permission = (await globalThis.navigator.permissions.query({ name: 'geolocation' })).state;
+    }
+  } catch {
+    /* 没有 permissions API 时按 prompt 处理 */
+  }
+  if (permission === 'denied') return;
+  if (permission === 'prompt' && weatherAutoAsked()) return;
+  markWeatherAutoAsked();
+  await locateWeather({ silent: true, announce: false });
 }
 
 function renderWeather() {
@@ -3017,6 +3075,152 @@ function addDraftTask() {
   input.focus();
 }
 
+function projectLocationTime(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!Number.isFinite(date.getTime())) return '';
+  return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${completedClock(timestamp)}`;
+}
+
+function renderProjectLocationField() {
+  const location = normalizeProjectLocation(projectDraft?.location);
+  if (!location) {
+    return `<div class="project-location-empty">
+      <p class="project-location-hint">记录项目所在地点，之后可以直接选择地图导航过去。</p>
+      <button class="btn subtle small" type="button" data-action="project-locate" ${
+        projectLocating ? 'disabled' : ''
+      }>${icon('target', 14)}<span>${projectLocating ? '正在定位…' : '获取当前位置'}</span></button>
+    </div>`;
+  }
+  const metaParts = [formatProjectCoords(location)];
+  const time = location.capturedAt ? projectLocationTime(location.capturedAt) : '';
+  if (time) metaParts.push(time);
+  return `<div class="project-location-set">
+    <div class="project-location-current">
+      <span class="project-location-pin" aria-hidden="true">${icon('map-pin', 16)}</span>
+      <div class="project-location-copy">
+        <div class="project-location-address" id="projectLocationAddress">${esc(
+          location.address || '已记录位置',
+        )}</div>
+        <div class="project-location-meta">${esc(metaParts.join(' · '))}</div>
+      </div>
+    </div>
+    <div class="project-location-name">
+      <label for="projectLocationName">位置名称</label>
+      <input class="input" id="projectLocationName" name="locationName" type="text" maxlength="${PROJECT_LOCATION_MAX_ADDRESS}" placeholder="例如：客户公司、活动现场" autocomplete="off" value="${esc(
+        location.address,
+      )}">
+    </div>
+    <div class="project-location-actions">
+      <button class="btn subtle small" type="button" data-action="project-navigate">${icon(
+        'map-pin',
+        14,
+      )}<span>选择导航</span></button>
+      <button class="btn ghost small" type="button" data-action="project-locate" ${
+        projectLocating ? 'disabled' : ''
+      }>${icon('target', 14)}<span>${projectLocating ? '正在定位…' : '重新定位'}</span></button>
+      <button class="btn ghost small" type="button" data-action="project-location-clear">${icon(
+        'x',
+        14,
+      )}<span>清除位置</span></button>
+    </div>
+  </div>`;
+}
+
+function refreshProjectLocationField() {
+  const box = document.querySelector('#projectLocation');
+  if (box) box.innerHTML = renderProjectLocationField();
+}
+
+function locateProjectDraft() {
+  if (!projectDraft || projectLocating) return;
+  const geolocation = globalThis.navigator?.geolocation;
+  if (!geolocation?.getCurrentPosition) {
+    toast(projectLocationErrorMessage({ code: 2 }), 'danger');
+    return;
+  }
+  const token = ++projectLocationToken;
+  projectLocating = true;
+  refreshProjectLocationField();
+  const isStale = () =>
+    token !== projectLocationToken || !projectDraft || !document.querySelector('#projectLocation');
+  try {
+    geolocation.getCurrentPosition(
+      (position) => {
+        if (isStale()) return;
+        projectLocating = false;
+        const previous = normalizeProjectLocation(projectDraft.location);
+        const location = normalizeProjectLocation({
+          latitude: position?.coords?.latitude,
+          longitude: position?.coords?.longitude,
+          address: previous?.address || '',
+          capturedAt: Date.now(),
+        });
+        if (!location) {
+          refreshProjectLocationField();
+          toast(projectLocationErrorMessage({ code: 2 }), 'danger');
+          return;
+        }
+        projectDraft.location = location;
+        refreshProjectLocationField();
+        toast('已获取当前位置');
+      },
+      (error) => {
+        if (isStale()) return;
+        projectLocating = false;
+        refreshProjectLocationField();
+        toast(projectLocationErrorMessage(error), 'danger');
+      },
+      // 实时位置：高精度、不缓存旧坐标、15 秒超时。
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  } catch {
+    projectLocating = false;
+    refreshProjectLocationField();
+    toast(projectLocationErrorMessage({ code: 2 }), 'danger');
+  }
+}
+
+function openProjectNavigationPicker() {
+  const location = normalizeProjectLocation(projectDraft?.location);
+  if (!location) {
+    toast('先获取当前位置，再选择导航。', 'danger');
+    return;
+  }
+  const providers = NAV_PROVIDERS.map(
+    (item) => `<button class="nav-provider" type="button" data-action="project-navigate" data-provider="${
+      item.id
+    }">
+      <span class="nav-provider-icon" aria-hidden="true">${icon('map-pin', 17)}</span>
+      <span class="nav-provider-label">${esc(item.label)}</span>
+      <span class="nav-provider-arrow" aria-hidden="true">${icon('arrow-up-right', 15)}</span>
+    </button>`,
+  ).join('');
+  openDialog(
+    `<div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>选择导航</h2>
+          <p class="modal-sub">用所选地图前往「${esc(navigationName(location))}」</p>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+          'x',
+          19,
+        )}</button>
+      </div>
+      <div class="modal-body">
+        <div class="nav-provider-list">${providers}</div>
+      </div>
+      <div class="modal-foot">
+        <div class="modal-foot-left"></div>
+        <div class="modal-foot-right">
+          <button class="btn subtle" type="button" data-action="close-modal">取消</button>
+        </div>
+      </div>
+    </div>`,
+    'sm',
+  );
+}
+
 function openProjectModal(id) {
   const project = id ? projectById(id) : null;
   if (id && !project) {
@@ -3030,7 +3234,10 @@ function openProjectModal(id) {
     color: project?.color || PROJECT_COLORS[0],
     startDate,
     endDate,
+    location: normalizeProjectLocation(project?.location),
   };
+  projectLocating = false;
+  projectLocationToken += 1;
   const colorSwatches = PROJECT_COLORS.map(
     (color) => `<label class="swatch" title="${color}">
       <input type="radio" name="color" value="${color}" ${
@@ -3103,6 +3310,10 @@ function openProjectModal(id) {
             <span class="field-label" id="colorLabel">项目颜色</span>
             <div class="swatch-grid" role="radiogroup" aria-labelledby="colorLabel">${colorSwatches}</div>
           </div>
+          <div class="field project-location" data-field="location">
+            <span class="field-label">项目位置</span>
+            <div class="project-location-box" id="projectLocation">${renderProjectLocationField()}</div>
+          </div>
           <div class="task-editor">
             <div class="task-editor-head">
               <div class="task-editor-title">
@@ -3141,7 +3352,11 @@ function openProjectModal(id) {
   );
   if (dialog) {
     renderProjectTaskRows();
-    dialog.addEventListener('close', () => syncModalOpenClass());
+    dialog.addEventListener('close', () => {
+      projectLocationToken += 1;
+      projectLocating = false;
+      syncModalOpenClass();
+    });
   }
 }
 
@@ -3207,6 +3422,13 @@ function submitProjectForm(form) {
 
   const index = editingId ? state.projects.findIndex((item) => item.id === editingId) : -1;
   const existing = index >= 0 ? state.projects[index] : null;
+  const draftLocation = normalizeProjectLocation(projectDraft?.location);
+  const location = draftLocation
+    ? normalizeProjectLocation({
+        ...draftLocation,
+        address: String(data.get('locationName') ?? draftLocation.address ?? ''),
+      })
+    : null;
   const record = {
     id: existing?.id || editingId || uid('p'),
     name,
@@ -3217,6 +3439,7 @@ function submitProjectForm(form) {
     startDate,
     endDate,
     tasks,
+    location,
     createdAt: existing?.createdAt ?? Date.now(),
   };
   if (index >= 0) state.projects[index] = record;
@@ -5124,13 +5347,13 @@ function openSettingsModal() {
           </section>
           <section class="settings-section">
             <h3 class="settings-heading">${icon('cloud-sun', 17)} 天气</h3>
-            <p class="settings-desc">总览显示今天和未来几天的天气，数据来自 Open-Meteo。城市留空时默认显示北京。</p>
+            <p class="settings-desc">总览显示今天和未来几天的天气，数据来自 Open-Meteo。城市留空时默认显示北京；首次打开且未设置城市时会先尝试按当前位置显示当地天气。</p>
             <div class="field" data-field="weatherCity">
               <label for="weatherCity">城市</label>
               <input class="input" id="weatherCity" name="weatherCity" type="text" maxlength="40" autocomplete="off" placeholder="例如：杭州" value="${esc(
                 weatherCityInputValue(),
               )}">
-              <p class="field-hint">保存后会按城市名查询位置并刷新天气；也可以在总览的天气栏点「我的位置」使用当前定位。</p>
+              <p class="field-hint">保存后会按城市名查询位置并刷新天气；也可以在总览的天气栏点「我的位置」使用当前定位。留空保存即恢复默认北京。</p>
               <p class="field-error" data-error-for="weatherCity" hidden></p>
             </div>
           </section>
@@ -5925,6 +6148,30 @@ const actions = {
   },
   'edit-project'(el) {
     openProjectModal(el.dataset.id);
+  },
+  'project-locate'() {
+    locateProjectDraft();
+  },
+  'project-navigate'(el) {
+    if (!projectDraft) return;
+    const provider = el?.dataset?.provider;
+    if (!provider) {
+      openProjectNavigationPicker();
+      return;
+    }
+    const url = openNavigation(provider, projectDraft.location);
+    if (!url) {
+      toast('暂时无法打开导航，请稍后重试。', 'danger');
+      return;
+    }
+    const picker = el.closest('dialog.modal');
+    if (picker) closeDialog(picker);
+  },
+  'project-location-clear'() {
+    if (!projectDraft || !projectDraft.location) return;
+    projectDraft.location = null;
+    refreshProjectLocationField();
+    toast('已清除项目位置');
   },
   'delete-project'(el) {
     const project = projectById(el.dataset.id);
@@ -6811,6 +7058,12 @@ function handleInput(event) {
     ui.paletteQuery = target.value;
     renderPaletteResults();
     return;
+  }
+  if (target.id === 'projectLocationName' && projectDraft?.location) {
+    const value = target.value.slice(0, PROJECT_LOCATION_MAX_ADDRESS);
+    projectDraft.location = { ...projectDraft.location, address: value };
+    const title = document.querySelector('#projectLocationAddress');
+    if (title) title.textContent = value.trim() || '已记录位置';
   }
   if (target.matches('.task-title-input') && projectDraft) {
     const row = target.closest('[data-task-id]');

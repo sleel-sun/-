@@ -95,6 +95,16 @@ for (const arch of ARCHES) {
     check(`CFBundleShortVersionString = ${macVersion}`, info.CFBundleShortVersionString === macVersion, String(info.CFBundleShortVersionString));
     check('LSMinimumSystemVersion = 11.0', info.LSMinimumSystemVersion === '11.0', String(info.LSMinimumSystemVersion));
     check('NSHighResolutionCapable = true', info.NSHighResolutionCapable === true || info.NSHighResolutionCapable === 'true', String(info.NSHighResolutionCapable));
+    check(
+      'NSLocationUsageDescription 已声明（定位权限弹窗需要）',
+      typeof info.NSLocationUsageDescription === 'string' && info.NSLocationUsageDescription.length > 0,
+      String(info.NSLocationUsageDescription || '')
+    );
+    check(
+      'NSLocationWhenInUseUsageDescription 已声明',
+      typeof info.NSLocationWhenInUseUsageDescription === 'string' && info.NSLocationWhenInUseUsageDescription.length > 0,
+      String(info.NSLocationWhenInUseUsageDescription || '')
+    );
   }
 
   const iconPath = path.join(appDir, 'Contents', 'Resources', 'icon.icns');
@@ -183,6 +193,14 @@ for (const arch of ARCHES) {
           const dmgAppDir = path.join(mountPoint, 'Shiji.app');
           const dmgFramework = path.join(dmgAppDir, 'Contents', 'Frameworks', 'Electron Framework.framework', 'Electron Framework');
           check('dmg 内 Electron Framework 可加载（符号链接有效）', existsSync(dmgFramework));
+          const dmgPlistPath = path.join(dmgAppDir, 'Contents', 'Info.plist');
+          if (existsSync(dmgPlistPath)) {
+            const dmgInfo = plist.parse(await readFile(dmgPlistPath, 'utf8'));
+            check(
+              'dmg 内 Info.plist 含定位用途说明',
+              typeof dmgInfo.NSLocationUsageDescription === 'string' && dmgInfo.NSLocationUsageDescription.length > 0
+            );
+          }
           check(
             'dmg 内 Shiji Helper (Renderer).app 可定位',
             existsSync(path.join(dmgAppDir, 'Contents', 'Frameworks', 'Shiji Helper (Renderer).app', 'Contents', 'MacOS', 'Shiji Helper (Renderer)'))

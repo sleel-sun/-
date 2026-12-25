@@ -23,6 +23,7 @@ struct SettingsView: View {
     // 天气
     @State private var cityInput = ""
     @State private var citySearching = false
+    @State private var cityLocating = false
     @State private var cityError: String? = nil
 
     // AI
@@ -226,7 +227,7 @@ struct SettingsView: View {
         SettingsSection("天气地点", symbol: "cloud.sun.fill") {
             VStack(alignment: .leading, spacing: 10) {
                 infoRow("当前城市", currentPlaceText)
-                Text("天气默认使用北京；输入城市名（中英文皆可）查询并保存后，总览天气卡会切换到该地点。")
+                Text("天气默认使用北京；可以输入城市名（中英文皆可）查询保存，或点「使用当前位置」按设备定位显示当地天气。首次打开且还没设置城市时也会自动定位一次。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -244,6 +245,13 @@ struct SettingsView: View {
                     }
                     .disabled(citySearching)
                 }
+                Button {
+                    locateCurrentCity()
+                } label: {
+                    Label(cityLocating ? "定位中…" : "使用当前位置", systemImage: "location.fill")
+                }
+                .buttonStyle(TonalButtonStyle())
+                .disabled(cityLocating || citySearching)
                 if let cityError = cityError {
                     NoticeText(text: cityError, isError: true)
                 }
@@ -604,7 +612,7 @@ struct SettingsView: View {
 
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
-        let short = (info?["CFBundleShortVersionString"] as? String) ?? "2.5.2"
+        let short = (info?["CFBundleShortVersionString"] as? String) ?? "2.6.0"
         let build = (info?["CFBundleVersion"] as? String) ?? "1"
         return "\(short) (\(build))"
     }
@@ -707,6 +715,22 @@ struct SettingsView: View {
     }
 
     // MARK: - 天气行为
+
+    private func locateCurrentCity() {
+        guard !cityLocating else { return }
+        cityLocating = true
+        cityError = nil
+        Task { @MainActor in
+            let ok = await store.setWeatherToCurrentLocation()
+            cityLocating = false
+            if ok {
+                cityInput = ""
+                store.showToast("已切换到当前位置", kind: .success)
+            } else {
+                cityError = "定位不可用：请在系统设置里允许时迹使用位置，或直接输入城市名。"
+            }
+        }
+    }
 
     private func searchAndSaveCity() {
         let keyword = cityInput.trimmed

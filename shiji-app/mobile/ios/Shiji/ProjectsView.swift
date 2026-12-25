@@ -170,6 +170,12 @@ struct ProjectDetailView: View {
     let projectId: String
     @State private var taskTarget: TaskEditorTarget?
     @State private var showDeleteConfirm = false
+    @State private var locatingProject = false
+    @State private var geocodingProject = false
+    @State private var locationError: String?
+    @State private var showNavigationOptions = false
+    @State private var locationNameDraft = ""
+    @FocusState private var locationNameFocused: Bool
 
     private var project: Project? { store.project(for: projectId) }
 
@@ -233,6 +239,7 @@ struct ProjectDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 header(project)
                 heroCard(project)
+                locationSection(project)
                 tasksSection(project)
                 ganttSection(project)
                 ledgerSection(project)
@@ -425,6 +432,234 @@ struct ProjectDetailView: View {
                 }
             }
         }
+    }
+
+    // MARK: 项目位置
+
+    @ViewBuilder
+    private func locationSection(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "项目位置")
+            VStack(alignment: .leading, spacing: 12) {
+                if let location = project.location {
+                    locationContent(location, projectId: project.id)
+                } else {
+                    locationEmptyContent(projectId: project.id)
+                }
+                if let error = locationError {
+                    NoticeText(text: error, isError: true)
+                }
+            }
+            .cardStyle(padding: 14)
+        }
+    }
+
+    @ViewBuilder
+    private func locationEmptyContent(projectId: String) -> some View {
+        Text("还没有记录位置。获取当前位置后可以编辑名称，并一键选择地图导航。")
+            .font(.system(size: 12.5))
+            .foregroundColor(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        Button {
+            locateProject(projectId: projectId)
+        } label: {
+            locationActionLabel(locatingProject ? "正在定位…" : "获取当前位置", symbol: "location.fill", spinning: locatingProject)
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .disabled(locatingProject)
+        .opacity(locatingProject ? 0.72 : 1)
+    }
+
+    private func locationContent(_ location: ProjectLocation, projectId: String) -> some View {
+        let name = location.address.trimmed
+        let time = ProjectGeo.timeText(capturedAt: location.capturedAt)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Theme.primary)
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.primarySoft))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name.isEmpty ? "已记录位置" : name)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundColor(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(ProjectGeo.coordinateText(latitude: location.latitude, longitude: location.longitude))
+                        .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(Theme.inkSoft)
+                    if !time.isEmpty {
+                        Text("记录于 \(time)")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 4)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                FieldLabel("位置名称")
+                TextField("", text: $locationNameDraft, prompt: Text("例如：项目现场").foregroundColor(Theme.muted2))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled(true)
+                    .submitLabel(.done)
+                    .focused($locationNameFocused)
+                    .onSubmit { locationNameFocused = false }
+                    .fieldStyle()
+                    .onChange(of: locationNameDraft) { _ in
+                        // 即时保存：每次改名都写回 store，清空即清除名称。
+                        commitLocationName(projectId: projectId)
+                    }
+                Text(geocodingProject ? "正在识别地址…" : "导航时用作目的地名称；留空则显示为「项目位置」。")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.muted2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button {
+                locationNameFocused = false
+                commitLocationName(projectId: projectId)
+                showNavigationOptions = true
+            } label: {
+                locationActionLabel("选择导航", symbol: "arrow.triangle.turn.up.right.diamond.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(locatingProject)
+            .opacity(locatingProject ? 0.72 : 1)
+
+            HStack(spacing: 8) {
+                Button {
+                    locateProject(projectId: projectId)
+                } label: {
+                    locationActionLabel(locatingProject ? "正在定位…" : "重新定位", symbol: "location.fill", spinning: locatingProject)
+                }
+                .buttonStyle(TonalButtonStyle())
+                .disabled(locatingProject)
+                .opacity(locatingProject ? 0.72 : 1)
+
+                Button {
+                    clearProjectLocation(projectId: projectId)
+                } label: {
+                    locationActionLabel("清除", symbol: "trash")
+                }
+                .buttonStyle(DangerButtonStyle())
+                .disabled(locatingProject)
+                .opacity(locatingProject ? 0.72 : 1)
+            }
+        }
+        .onAppear { syncLocationNameDraft(location) }
+        .onChange(of: location) { newLocation in
+            syncLocationNameDraft(newLocation)
+        }
+        .confirmationDialog(
+            "选择导航",
+            isPresented: $showNavigationOptions,
+            titleVisibility: .visible
+        ) {
+            ForEach(MapProvider.allCases) { provider in
+                Button(provider.title) {
+                    locationNameFocused = false
+                    commitLocationName(projectId: projectId)
+                    if let latest = store.project(for: projectId)?.location {
+                        ProjectGeo.openNavigation(provider: provider, location: latest)
+                    }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将用记录的位置打开地图，规划驾车路线。")
+        }
+    }
+
+    @ViewBuilder
+    private func locationActionLabel(_ title: String, symbol: String, spinning: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            if spinning {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(Theme.primaryInk)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            Text(title)
+        }
+    }
+
+    /// 高精度取一次实时位置（15 秒超时）；成功后立即保存坐标，再异步用逆地理编码补全地址。
+    private func locateProject(projectId: String) {
+        guard !locatingProject else { return }
+        locatingProject = true
+        geocodingProject = false
+        locationError = nil
+        locationNameFocused = false
+        Task { @MainActor in
+            let provider = ProjectLocationProvider()
+            let result = await provider.requestOnce(timeout: 15)
+            switch result {
+            case .failure(let failure):
+                locatingProject = false
+                locationError = ProjectGeo.Message.text(for: failure)
+            case .success(let place):
+                let coordinate = place.coordinate
+                guard ProjectGeo.validCoordinate(latitude: coordinate.latitude, longitude: coordinate.longitude) else {
+                    locatingProject = false
+                    locationError = ProjectGeo.Message.failed
+                    return
+                }
+                let location = ProjectLocation(
+                    latitude: coordinate.latitude,
+                    longitude: coordinate.longitude,
+                    address: "",
+                    capturedAt: DateUtils.nowMs()
+                )
+                store.updateProjectLocation(projectId: projectId, location: location)
+                locatingProject = false
+                locationError = nil
+                store.showToast("当前位置已记录", kind: .success)
+
+                // 逆地理编码只用于回填名称：失败 / 超时 / 为空都保留空名称，不影响已经保存的位置。
+                geocodingProject = true
+                let geocoder = ProjectReverseGeocoder()
+                let address = (await geocoder.address(for: place, timeout: 8)).trimmed.truncated(120)
+                geocodingProject = false
+                guard !address.isEmpty,
+                      let current = store.project(for: projectId)?.location,
+                      abs(current.latitude - location.latitude) < 0.000_001,
+                      abs(current.longitude - location.longitude) < 0.000_001,
+                      current.address.trimmed.isEmpty
+                else { return }
+                // 用户已经自己命名了就保留用户的名称。
+                var updated = current
+                updated.address = address
+                store.updateProjectLocation(projectId: projectId, location: updated)
+            }
+        }
+    }
+
+    private func clearProjectLocation(projectId: String) {
+        locationNameFocused = false
+        locationNameDraft = ""
+        locationError = nil
+        showNavigationOptions = false
+        store.updateProjectLocation(projectId: projectId, location: nil)
+        store.showToast("已清除项目位置", kind: .info)
+    }
+
+    /// 把位置名称草稿写回 store（即时保存）；空值即清除名称。
+    private func commitLocationName(projectId: String) {
+        guard let current = store.project(for: projectId)?.location else { return }
+        let name = locationNameDraft.trimmed.truncated(120)
+        guard name != current.address else { return }
+        var updated = current
+        updated.address = name
+        store.updateProjectLocation(projectId: projectId, location: updated)
+    }
+
+    /// 位置变化（首次出现 / 重新定位 / 逆地理编码 / 同步更新）时同步名称草稿；正在输入时不打断光标与输入法。
+    private func syncLocationNameDraft(_ location: ProjectLocation) {
+        guard !locationNameFocused else { return }
+        if locationNameDraft != location.address { locationNameDraft = location.address }
     }
 
     // MARK: 任务
@@ -1314,7 +1549,8 @@ struct ProjectEditorView: View {
             startDate: startStr,
             endDate: endStr,
             tasks: original?.tasks ?? [],
-            createdAt: original?.createdAt ?? now
+            createdAt: original?.createdAt ?? now,
+            location: original?.location
         )
         store.upsertProject(project)
         store.showToast(isEditing ? "项目已保存" : "项目已创建", kind: .success)
