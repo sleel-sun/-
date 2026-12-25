@@ -1,6 +1,6 @@
 {
   "name": "shiji-app",
-  "version": "2.5.2",
+  "version": "2.5.3",
   "private": true,
   "type": "module",
   "description": "时迹：把日程、项目和费用放在一起的日程管理应用，支持本地存储与可选的账号云同步。",

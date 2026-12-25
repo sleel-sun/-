@@ -13,7 +13,7 @@
 | `../release/mac/arm64/Shiji.app` | 未压缩 bundle（arm64） |
 | `../release/mac/x64/Shiji.app` | 未压缩 bundle（x64） |
 
-- Electron 45.8.2，ad-hoc 签名（identity `-`），bundle id `com.shiji.app`，版本 2.5.2。
+- Electron 45.8.2，ad-hoc 签名（identity `-`），bundle id `com.shiji.app`，版本 2.5.3。
 - zip 根目录就是 `Shiji.app`，拖进「应用程序」即可；dmg 内含 `Shiji.app` 与 `Applications` 快捷方式，打开后拖入即可（UDZO 压缩、卷名「时迹」；盘面背景与卷图标按「时印」品牌母版生成，见 `mac/dmg/`）。
 - 首次打开：Finder 右键 `Shiji.app` → 打开 → 再点「打开」，或终端执行 `xattr -dr com.apple.quarantine "/Applications/Shiji.app"`。
 

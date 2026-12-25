@@ -35,7 +35,7 @@
 
 ## 下载
 
-最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.5.2）：
+最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.5.3）：
 
 | 文件 | 说明 |
 | --- | --- |

@@ -59,7 +59,10 @@ async function patchPlist(appPath) {
   };
   const wanted = {
     CFBundleDisplayName: APP_NAME,
-    CFBundleName: APP_NAME,
+    // Electron 用 CFBundleName 拼 helper 路径（<CFBundleName> Helper.app），
+    // 而 @electron/packager 的 name 选项（EXECUTABLE_NAME）决定 helper 的实际名字。
+    // 两者必须一致，否则启动时 Electron 会 LOG(FATAL) "Unable to find helper app"。
+    CFBundleName: EXECUTABLE_NAME,
     CFBundleIdentifier: BUNDLE_ID,
     CFBundleIconFile: 'icon.icns',
     CFBundleShortVersionString: appPkg.version,
@@ -98,6 +101,21 @@ async function verifyAsar(appPath) {
   return { asarPath, entries, hasNodeModules, asarSize: (await stat(asarPath)).size };
 }
 
+// Electron 启动时用 CFBundleName 拼 helper 路径（<name> Helper[ (X)].app/Contents/MacOS/<name> Helper[ (X)]），
+// 名字对不上会直接 LOG(FATAL) "Unable to find helper app"（SIGTRAP 崩溃）。
+function verifyHelperNames(appPath, info) {
+  const name = info.CFBundleName;
+  const frameworksDir = path.join(appPath, 'Contents', 'Frameworks');
+  const suffixes = ['', ' (Renderer)', ' (GPU)', ' (Plugin)'];
+  for (const suffix of suffixes) {
+    const helper = path.join(frameworksDir, `${name} Helper${suffix}.app`, 'Contents', 'MacOS', `${name} Helper${suffix}`);
+    if (!existsSync(helper)) {
+      throw new Error(`helper 与 CFBundleName 不一致：缺少 ${helper}`);
+    }
+  }
+  return { name, helpers: suffixes.map((s) => `${name} Helper${s}.app`) };
+}
+
 async function packageArch(arch) {
   console.log(`\n[package] ==== darwin ${arch} (Electron ${electronVersion}) ====`);
   const out = path.join(buildDir);
@@ -123,7 +141,7 @@ async function packageArch(arch) {
     appCategoryType: 'public.app-category.productivity',
     extendInfo: {
       CFBundleDisplayName: APP_NAME,
-      CFBundleName: APP_NAME,
+      CFBundleName: EXECUTABLE_NAME,
       CFBundleIdentifier: BUNDLE_ID,
       CFBundleShortVersionString: appPkg.version,
       CFBundleVersion: '1',
@@ -155,6 +173,8 @@ async function packageArch(arch) {
   console.log(
     `[package] Info.plist ${plistInfo.changed ? '已校正' : '已符合要求'}：CFBundleDisplayName=${plistInfo.after.CFBundleDisplayName} CFBundleName=${plistInfo.after.CFBundleName} CFBundleIdentifier=${plistInfo.after.CFBundleIdentifier} CFBundleIconFile=${plistInfo.after.CFBundleIconFile}`
   );
+  const helperInfo = verifyHelperNames(builtApp, plistInfo.after);
+  console.log(`[package] helper 命名与 CFBundleName 一致：${helperInfo.helpers.join(' / ')}`);
 
   const iconTarget = path.join(builtApp, 'Contents', 'Resources', 'icon.icns');
   if (!existsSync(iconTarget)) {

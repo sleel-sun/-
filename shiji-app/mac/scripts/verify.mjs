@@ -84,7 +84,12 @@ for (const arch of ARCHES) {
   if (existsSync(plistPath)) {
     const info = plist.parse(await readFile(plistPath, 'utf8'));
     check('CFBundleDisplayName = 时迹', info.CFBundleDisplayName === '时迹', String(info.CFBundleDisplayName));
-    check('CFBundleName = 时迹', info.CFBundleName === '时迹', String(info.CFBundleName));
+    // Electron 用 CFBundleName 定位 helper（<CFBundleName> Helper.app），必须与 packager 生成的 helper 名一致。
+    check('CFBundleName = Shiji（与 helper 名一致）', info.CFBundleName === 'Shiji', String(info.CFBundleName));
+    const helperMissing = ['', ' (Renderer)', ' (GPU)', ' (Plugin)'].filter(
+      (suffix) => !existsSync(path.join(appDir, 'Contents', 'Frameworks', `${info.CFBundleName} Helper${suffix}.app`, 'Contents', 'MacOS', `${info.CFBundleName} Helper${suffix}`))
+    );
+    check('Electron 可定位全部 helper app', helperMissing.length === 0, helperMissing.length ? `缺少后缀：${helperMissing.join(' / ') || '(主)'}` : 'Helper / (Renderer) / (GPU) / (Plugin)');
     check('CFBundleIdentifier = com.shiji.app', info.CFBundleIdentifier === 'com.shiji.app', String(info.CFBundleIdentifier));
     check('CFBundleIconFile = icon.icns', info.CFBundleIconFile === 'icon.icns', String(info.CFBundleIconFile));
     check(`CFBundleShortVersionString = ${macVersion}`, info.CFBundleShortVersionString === macVersion, String(info.CFBundleShortVersionString));
@@ -178,6 +183,10 @@ for (const arch of ARCHES) {
           const dmgAppDir = path.join(mountPoint, 'Shiji.app');
           const dmgFramework = path.join(dmgAppDir, 'Contents', 'Frameworks', 'Electron Framework.framework', 'Electron Framework');
           check('dmg 内 Electron Framework 可加载（符号链接有效）', existsSync(dmgFramework));
+          check(
+            'dmg 内 Shiji Helper (Renderer).app 可定位',
+            existsSync(path.join(dmgAppDir, 'Contents', 'Frameworks', 'Shiji Helper (Renderer).app', 'Contents', 'MacOS', 'Shiji Helper (Renderer)'))
+          );
           const brokenLinks = danglingSymlinks(dmgAppDir);
           check('dmg 内无悬空符号链接', brokenLinks.length === 0, brokenLinks.slice(0, 5).join(', '));
         }
