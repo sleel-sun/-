@@ -92,7 +92,7 @@ npm run verify               # 校验 renderer 一致性、asar 内容、Info.pl
 ```
 
 - 在 Linux 上交叉打包可行：`@electron/packager` 从 npmmirror 下载 darwin Electron zip，`--asar` 打包，不签名；但 Linux 没有 `hdiutil`，只会生成 zip，dmg 需在 macOS 上打包（CI 的 `macos-latest` 会生成）。dmg 由 `mac/scripts/dmg.mjs` 生成：`hdiutil create` 先建可读写映像，挂载后写入品牌背景、卷图标与 Finder 图标布局，再 `hdiutil convert` 为 UDZO；支持回退为普通 DMG，不破坏 `Shiji.app`。
-- 打包后由 `scripts/package.mjs` 用 `plist` 库校正 `Info.plist`（`CFBundleDisplayName`/`CFBundleName` 为 `时迹`、`CFBundleIdentifier` 为 `com.shiji.app`、`CFBundleIconFile` 为 `icon.icns` 等），并兜底复制 `icon.icns` 到 `Contents/Resources/`。
+- 打包后由 `scripts/package.mjs` 用 `plist` 库校正 `Info.plist`：`CFBundleDisplayName` 为 `时迹`，`CFBundleName` 必须与 packager 的 `name` 一致（`Shiji`，Electron 用它定位 `Shiji Helper.app` 等 helper，写成 `时迹` 会 `LOG(FATAL) Unable to find helper app` 启动崩溃），`CFBundleIdentifier` 为 `com.shiji.app`、`CFBundleIconFile` 为 `icon.icns` 等，并兜底复制 `icon.icns` 到 `Contents/Resources/`；打包与 `verify.mjs` 都会检查 helper 命名一致性。
 - `asarIntegrityDigest: false`（仅 macOS 宿主打包时生效），因为打包后改了 Info.plist，避免 asar 完整性摘要不一致。
 - 产物中 `app.asar` 只含 `main.cjs`、`preload.cjs`、`package.json`、`renderer/`、`assets/`，不含 `node_modules`（仅 `plist` 是生产依赖，运行时不需要，被有意裁剪）。
 
