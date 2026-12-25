@@ -65,6 +65,13 @@ xcodebuild -project Shiji.xcodeproj -scheme Shiji -configuration Release -sdk ip
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 ```
 
+一条命令完成同样流程并打成未签名 IPA（校验 `Shiji.app` 与 `ShijiWidget.appex` 的 bundle id / 可执行文件后 zip `Payload`，默认输出到仓库根 `Shiji-iOS-unsigned.ipa`，可用 `OUT_IPA=...` 改路径）：
+
+```bash
+cd mobile/ios
+./build-ipa.sh
+```
+
 要真机安装需在 Xcode 里配置 Team（或自签重签）。iOS 端最低 16.0，图标与启动背景来自 `brand/ios/` 与 `Assets.xcassets/LaunchBackground`（浅 #f7f4ee / 深 #161513），启动屏由系统 `UILaunchScreen` 生成。首次运行会在本机生成示例数据，状态保存在应用沙盒的 JSON 文件里。
 
 ### Android（需要 JDK 17 + Android SDK + Gradle）
