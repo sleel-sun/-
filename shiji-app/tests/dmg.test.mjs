@@ -223,3 +223,38 @@ test('write-dsstore.py turns the JSON config into Finder layout options', () => 
   assert.equal(opts.icon_size, 128);
   assert.equal(opts.text_size, 13);
 });
+
+test('buildDmg retries hdiutil create after transient Resource busy', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-retry-'));
+  try {
+    const appPath = path.join(tmp, 'Shiji.app');
+    await mkdir(appPath);
+    await writeFile(path.join(appPath, 'Info.plist'), 'plist');
+    const dmgPath = path.join(tmp, 'Shiji-macOS-x64.dmg');
+    const createCalls = [];
+    let mountDir = null;
+    const fakeRun = (cmd, args) => {
+      if (cmd === 'hdiutil' && args[0] === 'create') {
+        createCalls.push(args);
+        if (createCalls.length === 1) throw new Error('hdiutil: create failed - Resource busy');
+      }
+      if (cmd === 'hdiutil' && args[0] === 'attach') mountDir = args[args.indexOf('-mountpoint') + 1];
+      if (cmd === 'osascript') writeFileSync(path.join(mountDir, '.DS_Store'), 'ds-store');
+      if (cmd === 'hdiutil' && args[0] === 'convert') writeFileSync(args[args.indexOf('-o') + 1], 'dmg-bytes');
+    };
+    const result = await buildDmg({
+      appPath,
+      dmgPath,
+      platform: 'darwin',
+      run: fakeRun,
+      log: () => {},
+      createRetryDelayMs: 1,
+    });
+    assert.equal(result.layout, true);
+    assert.equal(createCalls.length, 2);
+    assert.ok(createCalls[1].includes('-srcfolder'));
+    assert.equal((await stat(dmgPath)).size, 9);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});

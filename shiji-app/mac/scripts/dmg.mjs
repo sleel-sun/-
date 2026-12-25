@@ -139,6 +139,44 @@ export async function findAbsoluteSymlinks(root) {
   return found;
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// hdiutil create -srcfolder 在 CI runner 上偶发 "Resource busy"（Spotlight / diskimages-helper 占用），
+// 先重试几次；仍失败就退回「建空白 UDRW 镜像 → attach → ditto 拷入 stage → detach」的等价路径。
+async function createReadWriteImage({ run, log, stageDir, rwPath, mountDir, retryDelayMs = 3000 }) {
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      await rm(rwPath, { force: true });
+      run('hdiutil', ['create', '-volname', DMG_BRAND.volumeName, '-srcfolder', stageDir, '-ov', '-format', 'UDRW', '-fs', 'HFS+', rwPath], {
+        capture: true,
+        timeout: 300000,
+      });
+      return 'srcfolder';
+    } catch (error) {
+      lastError = error;
+      log(`[dmg] hdiutil create 第 ${attempt} 次失败（${firstErrorLine(error)}）${attempt < 4 ? '，稍后重试…' : '，改用空白镜像拷贝'}`);
+      if (attempt < 4) await sleep(retryDelayMs * attempt);
+    }
+  }
+  await rm(rwPath, { force: true });
+  try {
+    run('hdiutil', ['create', '-size', '900m', '-fs', 'HFS+', '-volname', DMG_BRAND.volumeName, '-ov', '-format', 'UDRW', rwPath], {
+      capture: true,
+      timeout: 300000,
+    });
+    run('hdiutil', ['attach', rwPath, '-mountpoint', mountDir, '-noverify', '-noautoopen'], { capture: true, timeout: 120000 });
+    try {
+      run('ditto', [stageDir, mountDir], { capture: true, timeout: 300000 });
+    } finally {
+      run('hdiutil', ['detach', mountDir, '-force'], { capture: true, timeout: 120000 });
+    }
+  } catch (error) {
+    throw lastError || error;
+  }
+  return 'blank';
+}
+
 export async function buildDmg({
   appPath,
   dmgPath,
@@ -149,6 +187,7 @@ export async function buildDmg({
   iconPath: icon = iconPath,
   retries = 3,
   python = 'python3',
+  createRetryDelayMs = 3000,
 } = {}) {
   if (platform !== 'darwin') throw new Error('DMG 只能在 macOS 上构建（Linux 交叉打包只产出 zip）');
   if (!appPath || !dmgPath) throw new Error('buildDmg 需要 appPath 与 dmgPath');
@@ -180,7 +219,8 @@ export async function buildDmg({
     }
     await symlink('/Applications', path.join(stageDir, DMG_BRAND.applicationsName));
 
-    run('hdiutil', ['create', '-volname', DMG_BRAND.volumeName, '-srcfolder', stageDir, '-ov', '-format', 'UDRW', '-fs', 'HFS+', rwPath]);
+    const imageMode = await createReadWriteImage({ run, log, stageDir, rwPath, mountDir, retryDelayMs: createRetryDelayMs });
+    if (imageMode === 'blank') log('[dmg] 已用空白镜像 + ditto 拷贝生成可读写镜像');
     run('hdiutil', ['attach', rwPath, '-mountpoint', mountDir, '-noverify', '-noautoopen']);
     mounted = true;
 
