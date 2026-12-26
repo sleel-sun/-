@@ -14,13 +14,13 @@ final class ShijiAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         return true
     }
 
-    /// App 在前台时系统默认吞掉本地通知，这里让横幅、通知中心和声音照常出现。
+    /// App 在前台时系统默认吞掉本地通知，这里让横幅、通知中心、角标和声音照常出现。
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .list, .sound])
+        completionHandler([.banner, .list, .sound, .badge])
     }
 
     /// 点开通知：记下日程 id 并广播，RootView 收到后打开对应日程。
@@ -35,6 +35,10 @@ final class ShijiAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
             DispatchQueue.main.async {
                 NotificationCenter.default.post(name: .shijiOpenEvent, object: eventId)
             }
+        }
+        // 点开通知即视为已读：App 已在前台时 scenePhase 不变，这里单独广播一次清角标。
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .shijiRemindersRead, object: nil)
         }
         completionHandler()
     }
@@ -54,6 +58,7 @@ final class ShijiAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
 extension Notification.Name {
     static let shijiOpenEvent = Notification.Name("shiji.openEvent")
     static let shijiShortcut = Notification.Name("shiji.shortcut")
+    static let shijiRemindersRead = Notification.Name("shiji.remindersRead")
 }
 
 // MARK: - 桌面长按快捷方式（Home Screen Quick Actions）
@@ -124,9 +129,9 @@ struct ShijiApp: App {
                 .onChange(of: scenePhase) { phase in
                     switch phase {
                     case .active:
-                        // 回到前台：重排本地提醒，让通知与当前日程保持一致。
+                        // 回到前台：提醒视为已读（角标清零），再重排本地提醒，让通知与当前日程保持一致。
                         Task { @MainActor in
-                            store.refreshReminders()
+                            store.markRemindersRead()
                         }
                     case .inactive, .background:
                         store.saveNow()

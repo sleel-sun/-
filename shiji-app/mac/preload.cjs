@@ -85,4 +85,8 @@ contextBridge.exposeInMainWorld('ShijiDesktop', {
   showWindow() {
     return ipcRenderer.invoke('shiji:show');
   },
+  // 桌面图标角标：未处理的提醒数量（0 清除）
+  setBadge(count) {
+    return ipcRenderer.invoke('shiji:badge', count);
+  },
 });

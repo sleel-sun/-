@@ -182,6 +182,13 @@ final class Store: ObservableObject {
         }
     }
 
+    /// 打开 App：提醒视为已读（清掉已送达通知与图标角标），完成后重排。
+    func markRemindersRead() {
+        ReminderScheduler.markAllRead { [weak self] in
+            Task { @MainActor in self?.refreshReminders() }
+        }
+    }
+
     // MARK: - 日程
 
     func upsertEvent(_ event: EventItem) {

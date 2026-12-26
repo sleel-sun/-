@@ -98,6 +98,9 @@ import { executeAssistantActions } from './assistant-actions.js';
 import {
   ATTACHMENT_ACCEPT,
   NOTE_ATTACHMENT_MAX,
+  NOTE_ATTACHMENT_MAX_BYTES,
+  TRANSACTION_ATTACHMENT_MAX,
+  TRANSACTION_ATTACHMENT_MAX_BYTES,
   blobToDataUrl,
   clearAttachmentBlobs,
   dataUrlToBlob,
@@ -396,7 +399,7 @@ function presentReminder(event) {
   sendSystemNotification(event);
   const project = event.projectId ? projectById(event.projectId) : null;
   const at = reminderAt(event);
-  openDialog(
+  const dialog = openDialog(
     `<div class="modal-card reminder-card">
       <div class="modal-head">
         <div>
@@ -441,6 +444,29 @@ function presentReminder(event) {
     </div>`,
     'sm',
   );
+  if (dialog) dialog.dataset.reminder = '1';
+  syncReminderBadge();
+}
+
+/**
+ * 桌面 / PWA 图标角标：已到点但还没处理的提醒数（队列里待弹出的 + 正在弹出的提醒弹窗）。
+ * 浏览器里 setAppBadge 只在安装为 PWA 时生效；Electron 里走 ShijiDesktop.setBadge 写 Dock 角标。
+ */
+function syncReminderBadge() {
+  const open = document.querySelectorAll('dialog.modal[data-reminder]').length;
+  const count = reminderQueue.length + open;
+  try {
+    const nav = globalThis.navigator;
+    const task = count > 0 ? nav?.setAppBadge?.(count) : nav?.clearAppBadge?.();
+    task?.catch?.(() => {});
+  } catch {
+    // 不支持 App Badging API（未安装为 PWA 或非安全上下文）时忽略。
+  }
+  try {
+    globalThis.ShijiDesktop?.setBadge?.(count);
+  } catch {
+    // 浏览器环境忽略。
+  }
 }
 
 function showNextReminder() {
@@ -470,6 +496,7 @@ function checkReminders() {
     renderChrome();
   }
   showNextReminder();
+  syncReminderBadge();
 }
 
 function openReminderCenter() {
@@ -2179,9 +2206,13 @@ function ledgerFiltered() {
   if (query) {
     list = list.filter((transaction) => {
       const project = transaction.projectId ? projectById(transaction.projectId) : null;
+      const attachmentNames = (transaction.attachments || [])
+        .map((attachment) => attachment?.name || '')
+        .filter(Boolean)
+        .join(' ');
       return `${transaction.note} ${transaction.category} ${project?.name || ''} ${transaction.amount} ${(
         transaction.tags || []
-      ).join(' ')}`
+      ).join(' ')} ${attachmentNames}`
         .toLowerCase()
         .includes(query);
     });
@@ -2208,6 +2239,13 @@ function ledgerRowHtml(transaction) {
   const tags = (transaction.tags || [])
     .map((tag) => `<span class="tx-tag">#${esc(tag)}</span>`)
     .join('');
+  const attachments = Array.isArray(transaction.attachments) ? transaction.attachments : [];
+  const attachmentNames = attachments.map((attachment) => attachment?.name || '').filter(Boolean).join('、');
+  const attachmentBadge = attachments.length
+    ? `<span class="tx-attach-count" title="附件：${esc(attachmentNames)}" aria-label="附件：${esc(
+        attachmentNames,
+      )}">${icon('paperclip', 12)} ${attachments.length}</span>`
+    : '';
   const sign = transaction.type === 'income' ? '+' : '-';
   return `<div class="tx-row">
     <span class="cat-icon" style="--cat-color:${meta.color}">${icon(meta.icon, 18)}</span>
@@ -2215,7 +2253,7 @@ function ledgerRowHtml(transaction) {
       transaction.id,
     )}" aria-label="编辑账目：${esc(title)}">
       <span class="tx-title">${esc(title)}</span>
-      <span class="tx-meta">${esc(metaText)}</span>
+      <span class="tx-meta"><span class="tx-meta-text">${esc(metaText)}</span>${attachmentBadge}</span>
       ${tags ? `<span class="tx-tags">${tags}</span>` : ''}
     </button>
     <span class="tx-amount ${transaction.type}">${sign}${moneySmart(transaction.amount)}</span>
@@ -2378,7 +2416,7 @@ function renderLedger() {
           <select id="txProject" class="select-sm" aria-label="按项目筛选">${projectFilterOptions}</select>
           <div class="search-field">
             ${icon('search', 16)}
-            <input id="txSearch" type="search" placeholder="搜索备注、分类、项目" aria-label="搜索账目" autocomplete="off" value="${esc(
+            <input id="txSearch" type="search" placeholder="搜索备注、分类、项目、标签、附件" aria-label="搜索账目" autocomplete="off" value="${esc(
               ui.ledgerQuery,
             )}">
             <button class="icon-btn small search-clear" type="button" data-action="clear-ledger-search" aria-label="清除搜索" ${
@@ -2850,6 +2888,56 @@ function revokeDialogBlobUrls(dialog) {
     }
   }
   dialogBlobUrls.delete(dialog);
+}
+
+async function openAttachmentImage(id, meta) {
+  let record = null;
+  try {
+    record = await getAttachmentBlob(id);
+  } catch {
+    record = null;
+  }
+  if (!record?.blob) {
+    toast('图片文件缺失，可能没有随备份导入。', 'danger');
+    return;
+  }
+  const url = URL.createObjectURL(record.blob);
+  const title = meta?.name || '附件图片';
+  const dialog = openDialog(
+    `<div class="modal-card kb-lightbox-card">
+      <div class="modal-head">
+        <div><p class="modal-sub">附件图片</p><h2>${esc(title)}</h2></div>
+        <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
+          'x',
+          19,
+        )}</button>
+      </div>
+      <div class="modal-body kb-lightbox-body"><img src="${url}" alt="${esc(title)}"></div>
+    </div>`,
+    'lg',
+  );
+  if (dialog) dialog.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+}
+
+async function downloadAttachmentBlob(id, name = '') {
+  let record = null;
+  try {
+    record = await getAttachmentBlob(id);
+  } catch {
+    record = null;
+  }
+  if (!record?.blob) {
+    toast('附件文件缺失，可能没有随备份导入。', 'danger');
+    return;
+  }
+  const url = URL.createObjectURL(record.blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name || record.name || '附件';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function cleanupDialogSession(dialog) {
@@ -3768,6 +3856,21 @@ function openTransactionModal(id, options = {}) {
               .join('')}</datalist>
             <p class="field-hint">给账目加标签后，可以在账本页按标签生成报销明细表。</p>
           </div>
+          <div class="field" data-field="attachments">
+            <div class="kb-editor-bar">
+              <span class="kb-field-label">附件</span>
+              <button class="btn ghost small" type="button" data-action="pick-transaction-attachments">${icon(
+                'paperclip',
+                14,
+              )}<span>添加照片或文档</span></button>
+            </div>
+            <input id="txAttachmentInput" type="file" multiple accept="${ATTACHMENT_ACCEPT}" hidden>
+            <div class="kb-attach-editor" id="txAttachmentList"></div>
+            <p class="field-hint">单个文件不超过 ${fileSizeLabel(
+              TRANSACTION_ATTACHMENT_MAX_BYTES,
+            )}，最多 ${TRANSACTION_ATTACHMENT_MAX} 个，只保存在本机；导出报销明细时会写入对应明细行的「附件」列。</p>
+            <p class="field-error" data-error-for="attachments" hidden></p>
+          </div>
         </div>
         <div class="modal-foot">
           <div class="modal-foot-left">${
@@ -3785,7 +3888,10 @@ function openTransactionModal(id, options = {}) {
       </div>
     </form>`,
   );
-  if (dialog) dialog.addEventListener('close', () => syncModalOpenClass());
+  if (dialog) {
+    dialog.addEventListener('close', () => syncModalOpenClass());
+    initTransactionEditorExtras(dialog, transaction);
+  }
 }
 
 function fillCategoryOptions(form, type) {
@@ -3810,7 +3916,7 @@ function ensureLedgerTransactionVisible(transaction) {
   }
 }
 
-function submitTransactionForm(form) {
+async function submitTransactionForm(form) {
   clearFormErrors(form);
   const data = new FormData(form);
   const fromRect = form.querySelector('button[type="submit"]')?.getBoundingClientRect();
@@ -3824,6 +3930,10 @@ function submitTransactionForm(form) {
   const projectId = projectValue && projectById(projectValue) ? projectValue : null;
   const note = String(data.get('note') || '').trim().slice(0, 200);
   const tags = normalizeNoteTags(data.get('tags') || '');
+  const tx = form._tx || { existing: [], pending: [], removed: new Set() };
+  const keptAttachments = (tx.existing || []).filter((item) => !tx.removed.has(item.id));
+  const pendingAttachments = tx.pending || [];
+  const attachments = [...keptAttachments, ...pendingAttachments.map((item) => item.meta)];
   const allowed = categoriesFor(type);
   let firstInvalid = null;
   const addError = (nameKey, message) => {
@@ -3836,9 +3946,32 @@ function submitTransactionForm(form) {
   }
   if (!allowed.includes(category)) addError('category', '请选择有效的分类。');
   if (!isDateStr(date)) addError('date', '请选择有效日期。');
+  if (attachments.length > TRANSACTION_ATTACHMENT_MAX) {
+    addError('attachments', `每笔账目最多 ${TRANSACTION_ATTACHMENT_MAX} 个附件。`);
+  }
   if (firstInvalid) {
     focusInvalidField(firstInvalid);
     return;
+  }
+
+  for (const item of pendingAttachments) {
+    try {
+      await putAttachmentBlob({
+        id: item.meta.id,
+        name: item.meta.name,
+        type: item.meta.type,
+        size: item.meta.size,
+        blob: item.file,
+        createdAt: item.meta.createdAt,
+      });
+    } catch (error) {
+      addError(
+        'attachments',
+        `附件写入本机失败：${error?.message || '存储不可用'}。请重试，或移除附件后再保存。`,
+      );
+      if (firstInvalid) focusInvalidField(firstInvalid);
+      return;
+    }
   }
 
   const index = editingId ? state.transactions.findIndex((item) => item.id === editingId) : -1;
@@ -3852,6 +3985,7 @@ function submitTransactionForm(form) {
     date,
     note,
     tags,
+    attachments,
     createdAt: existing?.createdAt ?? Date.now(),
   };
   if (index >= 0) state.transactions[index] = record;
@@ -3859,6 +3993,7 @@ function submitTransactionForm(form) {
   ensureLedgerTransactionVisible(record);
   closeDialog(form.closest('dialog'));
   commit(existing ? '账目已更新' : type === 'income' ? '收入已记录' : '支出已记录');
+  if (tx.removed.size) deleteAttachmentBlobs([...tx.removed]).catch(() => {});
   launchDroplet(fromRect, '[data-fx="expense"]');
 }
 
@@ -4436,7 +4571,41 @@ async function submitNoteForm(form) {
   commit('笔记已保存');
 }
 
-/* ---------- Note attachments in the editor ---------- */
+/* ---------- Attachments in the editor (notes & transactions) ---------- */
+const ATTACHMENT_EDITOR_CONFIG = {
+  note: {
+    stateKey: '_kb',
+    listId: 'noteAttachmentList',
+    removeAction: 'remove-note-attachment',
+    pendingHint: '保存笔记后写入',
+    maxCount: NOTE_ATTACHMENT_MAX,
+    maxBytes: NOTE_ATTACHMENT_MAX_BYTES,
+    label: '篇笔记',
+    existingActions: false,
+  },
+  transaction: {
+    stateKey: '_tx',
+    listId: 'txAttachmentList',
+    removeAction: 'remove-transaction-attachment',
+    pendingHint: '保存账目后写入',
+    maxCount: TRANSACTION_ATTACHMENT_MAX,
+    maxBytes: TRANSACTION_ATTACHMENT_MAX_BYTES,
+    label: '笔账目',
+    existingActions: true,
+  },
+};
+
+function attachmentEditorConfig(form) {
+  return form?.dataset?.form === 'transaction'
+    ? ATTACHMENT_EDITOR_CONFIG.transaction
+    : ATTACHMENT_EDITOR_CONFIG.note;
+}
+
+function attachmentEditorState(form) {
+  const config = attachmentEditorConfig(form);
+  return form?.[config.stateKey] || null;
+}
+
 function initNoteEditorExtras(dialog, note) {
   const form = dialog?.querySelector('form[data-form="note"]');
   if (!form) return;
@@ -4445,44 +4614,73 @@ function initNoteEditorExtras(dialog, note) {
     pending: [],
     removed: new Set(),
   };
-  renderNoteAttachments(form);
+  renderFormAttachments(form);
 }
 
-function attachmentEditorRow(meta, dialog, pending) {
+function initTransactionEditorExtras(dialog, transaction) {
+  const form = dialog?.querySelector('form[data-form="transaction"]');
+  if (!form) return;
+  form._tx = {
+    existing: (transaction?.attachments || []).map((item) => ({ ...item })),
+    pending: [],
+    removed: new Set(),
+  };
+  renderFormAttachments(form);
+}
+
+function attachmentEditorRow(meta, dialog, pending, config = ATTACHMENT_EDITOR_CONFIG.note) {
   const thumb =
     meta.kind === 'image'
       ? `<span class="kb-att-item-thumb" data-thumb-for="${esc(meta.id)}">${icon('image', 16)}<img alt="" hidden></span>`
       : `<span class="kb-att-item-icon">${icon('file-text', 18)}</span>`;
+  const actions = [];
+  if (!pending && config.existingActions) {
+    if (meta.kind === 'image') {
+      actions.push(`<button class="icon-btn small" type="button" data-action="preview-transaction-image" data-id="${esc(
+        meta.id,
+      )}" aria-label="查看图片：${esc(meta.name)}">${icon('eye', 15)}</button>`);
+    }
+    actions.push(`<button class="icon-btn small" type="button" data-action="download-transaction-attachment" data-id="${esc(
+      meta.id,
+    )}" data-name="${esc(meta.name)}" aria-label="下载附件：${esc(meta.name)}">${icon(
+      'download',
+      15,
+    )}</button>`);
+  }
+  actions.push(`<button class="icon-btn small danger-ghost" type="button" data-action="${
+    config.removeAction
+  }" data-id="${esc(meta.id)}" aria-label="移除附件：${esc(meta.name)}">${icon('x', 15)}</button>`);
   return `<div class="kb-att-item${pending ? ' is-pending' : ''}" data-att-item="${esc(meta.id)}">
     ${thumb}
     <span class="kb-att-item-body"><span class="kb-att-item-name">${esc(
       meta.name,
-    )}</span><span class="kb-att-item-meta">${fileSizeLabel(meta.size)}${pending ? ' · 保存笔记后写入' : ''}</span></span>
-    <button class="icon-btn small danger-ghost" type="button" data-action="remove-note-attachment" data-id="${esc(
-      meta.id,
-    )}" aria-label="移除附件：${esc(meta.name)}">${icon('x', 15)}</button>
+    )}</span><span class="kb-att-item-meta">${fileSizeLabel(meta.size)}${
+      pending ? ` · ${config.pendingHint}` : ''
+    }</span></span>
+    <span class="kb-att-item-actions">${actions.join('')}</span>
   </div>`;
 }
 
-function renderNoteAttachments(form) {
-  const listEl = form.querySelector('#noteAttachmentList');
-  const kb = form._kb;
-  if (!listEl || !kb) return;
+function renderFormAttachments(form) {
+  const config = attachmentEditorConfig(form);
+  const listEl = form.querySelector(`#${config.listId}`);
+  const state = attachmentEditorState(form);
+  if (!listEl || !state) return;
   const dialog = form.closest('dialog');
-  const existing = kb.existing.filter((item) => !kb.removed.has(item.id));
-  if (!existing.length && !kb.pending.length) {
+  const existing = state.existing.filter((item) => !state.removed.has(item.id));
+  if (!existing.length && !state.pending.length) {
     listEl.innerHTML = `<p class="kb-attach-empty">还没有附件。</p>`;
     return;
   }
   listEl.innerHTML = [
-    ...existing.map((item) => attachmentEditorRow(item, dialog, false)),
-    ...kb.pending.map((item) => attachmentEditorRow(item.meta, dialog, true)),
+    ...existing.map((item) => attachmentEditorRow(item, dialog, false, config)),
+    ...state.pending.map((item) => attachmentEditorRow(item.meta, dialog, true, config)),
   ].join('');
   requestAnimationFrame(() => hydrateEditorThumbs(form));
 }
 
 async function hydrateEditorThumbs(form) {
-  const kb = form._kb;
+  const kb = attachmentEditorState(form);
   const dialog = form.closest('dialog');
   if (!kb || !dialog) return;
   for (const item of kb.pending) {
@@ -4526,14 +4724,17 @@ async function hydrateEditorThumbs(form) {
 }
 
 function addAttachmentsToForm(form, files) {
-  const kb = form._kb;
+  const config = attachmentEditorConfig(form);
+  const kb = attachmentEditorState(form);
   if (!kb || !files.length) return;
   const kept = kb.existing.filter((item) => !kb.removed.has(item.id)).length;
   let firstError = '';
   for (const file of files) {
     const result = validateAttachmentFile(file, {
       existingCount: kept + kb.pending.length,
-      maxCount: NOTE_ATTACHMENT_MAX,
+      maxCount: config.maxCount,
+      maxBytes: config.maxBytes,
+      label: config.label,
     });
     if (!result.ok) {
       if (!firstError) firstError = result.error;
@@ -4556,7 +4757,7 @@ function addAttachmentsToForm(form, files) {
       }
     }
   }
-  renderNoteAttachments(form);
+  renderFormAttachments(form);
 }
 
 function handlePaste(event) {
@@ -6689,6 +6890,9 @@ const actions = {
   'pick-note-attachments'(el) {
     el.closest('form[data-form="note"]')?.querySelector('#noteAttachmentInput')?.click();
   },
+  'pick-transaction-attachments'(el) {
+    el.closest('form[data-form="transaction"]')?.querySelector('#txAttachmentInput')?.click();
+  },
   'remove-note-attachment'(el) {
     const form = el.closest('form[data-form="note"]');
     const kb = form?._kb;
@@ -6697,60 +6901,41 @@ const actions = {
     const pendingIndex = kb.pending.findIndex((item) => item.meta.id === id);
     if (pendingIndex >= 0) kb.pending.splice(pendingIndex, 1);
     else if (kb.existing.some((item) => item.id === id)) kb.removed.add(id);
-    renderNoteAttachments(form);
+    renderFormAttachments(form);
+  },
+  'remove-transaction-attachment'(el) {
+    const form = el.closest('form[data-form="transaction"]');
+    const tx = form?._tx;
+    if (!form || !tx) return;
+    const id = el.dataset.id || '';
+    const pendingIndex = tx.pending.findIndex((item) => item.meta.id === id);
+    if (pendingIndex >= 0) tx.pending.splice(pendingIndex, 1);
+    else if (tx.existing.some((item) => item.id === id)) tx.removed.add(id);
+    renderFormAttachments(form);
   },
   async 'preview-note-image'(el) {
     const id = el.dataset.id || '';
     const note = state.notes.find((item) => item.id === el.dataset.note);
     const meta = note?.attachments?.find((item) => item.id === id);
-    let record = null;
-    try {
-      record = await getAttachmentBlob(id);
-    } catch {
-      record = null;
+    await openAttachmentImage(id, meta);
+  },
+  async 'preview-transaction-image'(el) {
+    const id = el.dataset.id || '';
+    let meta = null;
+    for (const transaction of state.transactions) {
+      const found = (transaction.attachments || []).find((item) => item.id === id);
+      if (found) {
+        meta = found;
+        break;
+      }
     }
-    if (!record?.blob) {
-      toast('图片文件缺失，可能没有随备份导入。', 'danger');
-      return;
-    }
-    const url = URL.createObjectURL(record.blob);
-    const title = meta?.name || '附件图片';
-    const dialog = openDialog(
-      `<div class="modal-card kb-lightbox-card">
-        <div class="modal-head">
-          <div><p class="modal-sub">附件图片</p><h2>${esc(title)}</h2></div>
-          <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
-            'x',
-            19,
-          )}</button>
-        </div>
-        <div class="modal-body kb-lightbox-body"><img src="${url}" alt="${esc(title)}"></div>
-      </div>`,
-      'lg',
-    );
-    if (dialog) dialog.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+    await openAttachmentImage(id, meta);
   },
   async 'download-note-attachment'(el) {
-    const id = el.dataset.id || '';
-    const name = el.dataset.name || '';
-    let record = null;
-    try {
-      record = await getAttachmentBlob(id);
-    } catch {
-      record = null;
-    }
-    if (!record?.blob) {
-      toast('附件文件缺失，可能没有随备份导入。', 'danger');
-      return;
-    }
-    const url = URL.createObjectURL(record.blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = name || record.name || '附件';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await downloadAttachmentBlob(el.dataset.id || '', el.dataset.name || '');
+  },
+  async 'download-transaction-attachment'(el) {
+    await downloadAttachmentBlob(el.dataset.id || '', el.dataset.name || '');
   },
   'note-ai-action'(el) {
     const form = el.closest('form[data-form="note"]');
@@ -7343,6 +7528,12 @@ function handleChange(event) {
   }
   if (target.id === 'noteAttachmentInput') {
     const form = target.closest('form[data-form="note"]');
+    if (form) addAttachmentsToForm(form, Array.from(target.files || []));
+    target.value = '';
+    return;
+  }
+  if (target.id === 'txAttachmentInput') {
+    const form = target.closest('form[data-form="transaction"]');
     if (form) addAttachmentsToForm(form, Array.from(target.files || []));
     target.value = '';
     return;

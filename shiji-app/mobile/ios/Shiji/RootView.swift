@@ -276,6 +276,9 @@ struct RootView: View {
                 router.sheet = .eventEditor(id)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .shijiRemindersRead)) { _ in
+            store.markRemindersRead()
+        }
         .sheet(item: $router.sheet) { sheet in
             sheetContent(sheet)
                 .environmentObject(store)

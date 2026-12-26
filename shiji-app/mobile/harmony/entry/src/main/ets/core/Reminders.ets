@@ -405,15 +405,48 @@ export class Reminders {
     if (soundOn && published > 0) {
       await Reminders.playSoundAsync(context);
     }
+    // 桌面图标角标 = 通知栏里仍然存在的提醒通知数（未读提醒数）
+    await Reminders.setBadge(await Reminders.activeCount());
     Reminders.armTimer(context);
     return published;
   }
 
-  /** 取消全部提醒：清掉定时器并清除本应用已发布的通知。 */
+  /** 取消全部提醒：清掉定时器、清除本应用已发布的通知并清零桌面图标角标。 */
   static cancelAll(context: common.UIAbilityContext): void {
     Reminders.appContext = context;
     Reminders.clearTimer();
     Reminders.cancelNotifications();
+    Reminders.setBadge(0);
+  }
+
+  /**
+   * 打开 App 即视为已读：清掉通知栏里的提醒通知并清零桌面图标角标。
+   * 回前台时先调用它，再 refresh() 补发到点未提醒的通知。
+   */
+  static async markAllRead(context: common.UIAbilityContext): Promise<void> {
+    Reminders.appContext = context;
+    Reminders.clearTimer();
+    Reminders.cancelNotifications();
+    await Reminders.setBadge(0);
+  }
+
+  /** 通知栏里仍然存在的提醒通知数量（未读提醒数）。 */
+  static async activeCount(): Promise<number> {
+    try {
+      const list: notificationManager.NotificationRequest[] = await notificationManager.getActiveNotifications();
+      return list.length;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  /** 设置桌面图标角标数量（0 清除；大于 99 显示 99+）。未开启桌面角标或不支持时静默忽略。 */
+  static async setBadge(count: number): Promise<void> {
+    try {
+      await notificationManager.setBadgeNumber(count);
+    } catch (e) {
+      // 未授予通知权限、未开启桌面角标或设备不支持时忽略
+    }
   }
 
   /** 播放品牌提示音（rawfile/shiji-reminder.wav），同步签名（契约要求）；失败静默忽略。 */

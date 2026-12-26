@@ -25,6 +25,7 @@ object Reminders {
     const val EXTRA_TIME = "time"
     const val EXTRA_NOTE = "note"
     const val EXTRA_SOUND = "sound"
+    const val EXTRA_AT = "at"
 
     private const val PREFS = "shiji_reminders"
     private const val KEY_CODES = "scheduled_codes"
@@ -104,6 +105,51 @@ object Reminders {
         for ((k, v) in fired) obj.put(k, v)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_FIRED, obj.toString()).apply()
+    }
+
+    private fun isReminderChannel(channelId: String?): Boolean =
+        channelId == CHANNEL_SOUND || channelId == CHANNEL_SILENT
+
+    /**
+     * 通知栏里仍然存在的提醒通知数量（= 未读提醒数，桌面图标角标按它显示）。
+     * excludeId 用于排除即将被同 id 覆盖的那一条。
+     */
+    fun activeCount(context: Context, excludeId: Int? = null): Int {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return 0
+        return try {
+            manager.activeNotifications.count { sbn ->
+                isReminderChannel(sbn.notification.channelId) && sbn.id != excludeId
+            }
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    /**
+     * 打开 App 即视为已读：清掉通知栏里的提醒通知，桌面图标角标随之清零。
+     * 只动提醒渠道的通知，不碰其他通知。
+     */
+    fun cancelActiveNotifications(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        try {
+            manager.activeNotifications
+                .filter { isReminderChannel(it.notification.channelId) }
+                .forEach { manager.cancel(it.id) }
+        } catch (_: Exception) {
+            // 读取活动通知失败时忽略（角标保持原样）。
+        }
+    }
+
+    /**
+     * 记录闹钟已经触发过的提醒：AlarmManager 触发的通知不经过 reschedule，
+     * 不记的话下次重排会把同一条提醒再补发一遍，角标也会多数一条。
+     */
+    fun markFired(context: Context, eventId: String, at: Long) {
+        if (eventId.isBlank() || at <= 0L) return
+        val app = context.applicationContext
+        val fired = readFired(app)
+        fired["$eventId|$at"] = System.currentTimeMillis()
+        writeFired(app, fired)
     }
 
     private fun eventEndAt(event: Event): Long? {
@@ -209,6 +255,7 @@ object Reminders {
                     putExtra(EXTRA_TIME, eventTimeText(event))
                     putExtra(EXTRA_NOTE, event.note.take(160))
                     putExtra(EXTRA_SOUND, sound)
+                    putExtra(EXTRA_AT, at)
                 }
                 val pendingIntent = PendingIntent.getBroadcast(
                     app,
@@ -269,6 +316,8 @@ object ReminderNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val text = if (note.isNotBlank()) "$timeText · $note" else timeText
+        // 桌面图标角标：这一条加上通知栏里已有的提醒 = 当前未读提醒数。
+        val unread = Reminders.activeCount(context, notificationId) + 1
         val builder = androidx.core.app.NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_shiji)
             .setColor(0xFF1D5648.toInt())
@@ -278,6 +327,8 @@ object ReminderNotifier {
             .setSubText("时迹")
             .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+            .setNumber(unread)
+            .setBadgeIconType(androidx.core.app.NotificationCompat.BADGE_ICON_SMALL)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setSilent(!sound)

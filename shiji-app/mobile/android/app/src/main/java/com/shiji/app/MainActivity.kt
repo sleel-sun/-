@@ -91,6 +91,19 @@ class MainActivity : ComponentActivity() {
         // 热启动：App 已在后台/前台时点桌面快捷方式，系统走 onNewIntent（launchMode=singleTask）。
         Shortcuts.parse(intent)?.let { pendingShortcut.value = it }
         setIntent(Intent(Intent.ACTION_MAIN))
+        // 点通知或桌面入口回到 App：提醒视为已读，角标清零。
+        Reminders.cancelActiveNotifications(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // 从后台回到前台：提醒视为已读，角标清零。冷启动已在 Application 里清过，这次跳过。
+        val app = application as ShijiApplication
+        if (app.remindersClearedAtLaunch) {
+            app.remindersClearedAtLaunch = false
+        } else {
+            Reminders.cancelActiveNotifications(this)
+        }
     }
 
     override fun onRequestPermissionsResult(

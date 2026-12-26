@@ -15,6 +15,9 @@ final class ReminderScheduler {
     /// 最近一次查到的系统通知授权状态，用来决定逾期补发要不要记入已触发。
     nonisolated(unsafe) static var isAuthorized = false
 
+    /// 排程代次（只在主线程读写）：多次 rebuild 的异步回调交错时，只有最后一次生效。
+    nonisolated(unsafe) private static var generation = 0
+
     func authorizationStatus(completion: @escaping (UNAuthorizationStatus) -> Void) {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             DispatchQueue.main.async {
@@ -45,10 +48,52 @@ final class ReminderScheduler {
     }
 
     /// 重排全部提醒。desktopNotify 关闭时不排任何通知；reminderSound 控制提示音；已完成的日程不提醒。
+    /// 角标：已送达的提醒数 + 之后每条提醒按触发顺序累加（本地通知的 badge 在排程时写死）。
     func rebuild(events: [EventItem], settings: AppSettings) {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
-        guard settings.desktopNotify else { return }
+        Self.generation += 1
+        let current = Self.generation
+        guard settings.desktopNotify else {
+            Self.markAllRead()
+            return
+        }
+        // 先读通知中心里已送达的提醒：它们是当前未读数，也要记入已触发，否则打开 App 后会重复补发。
+        center.getDeliveredNotifications { delivered in
+            DispatchQueue.main.async {
+                guard Self.generation == current else { return }
+                Self.schedule(events: events, settings: settings, delivered: delivered)
+            }
+        }
+    }
+
+    /// 打开 App 即视为已读：已送达的提醒先记入已触发（避免随后重排时重复补发），
+    /// 再从通知中心移除并清零图标角标。
+    static func markAllRead(completion: (() -> Void)? = nil) {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            DispatchQueue.main.async {
+                let now = DateUtils.nowMs()
+                var fired = Self.loadFiredLog(now: now)
+                var changed = false
+                for item in delivered where item.request.identifier.hasPrefix(Self.identifierPrefix) {
+                    if let key = Self.firedKey(for: item.request.identifier), fired[key] == nil {
+                        fired[key] = now
+                        changed = true
+                    }
+                }
+                if changed { Self.saveFiredLog(fired) }
+                center.removeAllDeliveredNotifications()
+                center.setBadgeCount(0, withCompletionHandler: nil)
+                completion?()
+            }
+        }
+    }
+
+    /// 按当前事件排程；delivered 是通知中心里已送达的提醒。
+    private static func schedule(events: [EventItem], settings: AppSettings, delivered: [UNNotification]) {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
 
         let now = DateUtils.nowMs()
         // 品牌提示音「时印 · 落印」：与网页端、Android 端共用同一份 WAV。
@@ -57,8 +102,20 @@ final class ReminderScheduler {
             : nil
         var fired = Self.loadFiredLog(now: now)
         var firedChanged = false
-        var catchUps: [UNNotificationRequest] = []
-        var upcoming: [(fireAt: Int64, request: UNNotificationRequest)] = []
+
+        // 已送达的提醒 = 当前未读数；同步角标，并把它们的键记入已触发。
+        var unread = 0
+        for item in delivered where item.request.identifier.hasPrefix(Self.identifierPrefix) {
+            unread += 1
+            if let key = Self.firedKey(for: item.request.identifier), fired[key] == nil {
+                fired[key] = now
+                firedChanged = true
+            }
+        }
+        center.setBadgeCount(unread, withCompletionHandler: nil)
+
+        var catchUps: [(fireAt: Int64, event: EventItem)] = []
+        var upcoming: [(fireAt: Int64, event: EventItem)] = []
 
         for event in events {
             guard !event.done else { continue }
@@ -70,16 +127,9 @@ final class ReminderScheduler {
             ) else { continue }
             guard let endAt = Self.eventEndAt(event), now <= endAt else { continue }
 
-            let content = Self.makeContent(event: event, sound: sound)
-            let identifier = Self.identifierPrefix + event.id + "@" + String(fireAt)
-
             // 2 秒内的提醒直接走补发，避免日历触发组件在边界上错过。
             if fireAt - now > 2000 {
-                let trigger = UNCalendarNotificationTrigger(
-                    dateMatching: Self.calendarComponents(fireAt),
-                    repeats: false
-                )
-                upcoming.append((fireAt, UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)))
+                upcoming.append((fireAt, event))
                 continue
             }
 
@@ -90,21 +140,37 @@ final class ReminderScheduler {
                 fired[key] = now
                 firedChanged = true
             }
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
-            catchUps.append(
-                UNNotificationRequest(identifier: identifier + ".due", content: content, trigger: trigger)
-            )
+            catchUps.append((fireAt, event))
         }
 
         if firedChanged { Self.saveFiredLog(fired) }
 
         // 逾期补发优先；iOS 每个 App 最多挂 64 条待发本地通知，其余按时间取最近的一批。
-        for request in catchUps {
+        // 角标按触发顺序累加：通知送达时系统用排程时写死的值覆盖图标角标。
+        var badge = unread
+        for item in catchUps {
+            badge += 1
+            let identifier = Self.identifierPrefix + item.event.id + "@" + String(item.fireAt) + ".due"
+            let request = UNNotificationRequest(
+                identifier: identifier,
+                content: Self.makeContent(event: item.event, sound: sound, badge: badge),
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+            )
             center.add(request, withCompletionHandler: nil)
         }
         let room = max(0, Self.maxPendingRequests - catchUps.count)
         for item in upcoming.sorted(by: { $0.fireAt < $1.fireAt }).prefix(room) {
-            center.add(item.request, withCompletionHandler: nil)
+            badge += 1
+            let identifier = Self.identifierPrefix + item.event.id + "@" + String(item.fireAt)
+            let request = UNNotificationRequest(
+                identifier: identifier,
+                content: Self.makeContent(event: item.event, sound: sound, badge: badge),
+                trigger: UNCalendarNotificationTrigger(
+                    dateMatching: Self.calendarComponents(item.fireAt),
+                    repeats: false
+                )
+            )
+            center.add(request, withCompletionHandler: nil)
         }
     }
 
@@ -114,7 +180,7 @@ final class ReminderScheduler {
         status == .authorized || status == .provisional
     }
 
-    private static func makeContent(event: EventItem, sound: UNNotificationSound?) -> UNMutableNotificationContent {
+    private static func makeContent(event: EventItem, sound: UNNotificationSound?, badge: Int) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = event.title
         let relative = DateUtils.relativeDayLabel(event.date)
@@ -122,9 +188,23 @@ final class ReminderScheduler {
         content.subtitle = "\(dayText) \(DateUtils.timeRangeLabel(start: event.start, end: event.end, allDay: event.allDay))"
         content.body = event.note.isEmpty ? "日程提醒" : event.note
         content.sound = sound
+        // 送达时图标角标显示的未读提醒数（打开 App 视为已读后清零）。
+        content.badge = NSNumber(value: max(0, badge))
         content.userInfo = ["eventId": event.id]
         content.threadIdentifier = "shiji.reminders"
         return content
+    }
+
+    /// 把通知 identifier（shiji.reminder.<eventId>@<fireAt>[.due]）还原成已触发记录键 "<eventId>|<fireAt>"。
+    private static func firedKey(for identifier: String) -> String? {
+        guard identifier.hasPrefix(identifierPrefix) else { return nil }
+        var body = String(identifier.dropFirst(identifierPrefix.count))
+        if body.hasSuffix(".due") { body.removeLast(4) }
+        guard let at = body.lastIndex(of: "@") else { return nil }
+        let eventId = String(body[body.startIndex..<at])
+        let fireAt = String(body[body.index(after: at)...])
+        guard !eventId.isEmpty, !fireAt.isEmpty else { return nil }
+        return "\(eventId)|\(fireAt)"
     }
 
     private static func calendarComponents(_ fireAt: Int64) -> DateComponents {

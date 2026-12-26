@@ -62,14 +62,18 @@ export default class EntryAbility extends UIAbility {
   }
 
   onForeground(): void {
-    // 回到前台时重排提醒，把已经到点的提醒补发出来
-    Reminders.refresh(this.context).catch((e: Error) => {
+    // 回到前台：先把提醒视为已读（清通知 + 清角标），再重排提醒并把已经到点的补发出来
+    Reminders.markAllRead(this.context).then(() => Reminders.refresh(this.context)).catch((e: Error) => {
       hilog.warn(DOMAIN, TAG, 'Reminders.refresh failed: %{public}s', e.message);
     });
   }
 
   onBackground(): void {
     Store.saveNow();
+    // 退到后台：图标角标对齐通知栏里实际还在的提醒数（前台点掉/划掉的通知不再计入）
+    Reminders.activeCount().then((count: number) => Reminders.setBadge(count)).catch((e: Error) => {
+      hilog.warn(DOMAIN, TAG, 'Reminders.syncBadge failed: %{public}s', e.message);
+    });
   }
 
   onDestroy(): void {

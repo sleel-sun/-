@@ -709,6 +709,16 @@ async function onReady() {
     showWindowToFront();
     return true;
   });
+  ipcMain.handle('shiji:badge', (_event, count) => {
+    const n = Number.isFinite(Number(count)) ? Math.max(0, Math.floor(Number(count))) : 0;
+    try {
+      // macOS 写 Dock 角标，Windows 写任务栏角标；0 清除。
+      app.setBadgeCount(n);
+    } catch (err) {
+      console.error('[shiji] setBadgeCount 失败：', err);
+    }
+    return n;
+  });
   buildAppMenu();
   createWindow();
   createTray();

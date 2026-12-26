@@ -14,10 +14,13 @@ class ReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra(Reminders.EXTRA_TITLE).orEmpty()
         val note = intent.getStringExtra(Reminders.EXTRA_NOTE).orEmpty()
         val sound = intent.getBooleanExtra(Reminders.EXTRA_SOUND, true)
+        val at = intent.getLongExtra(Reminders.EXTRA_AT, 0L)
 
         val dateText = if (isValidDate(rawDate)) dayLabel(rawDate) else rawDate
         val timeLine = listOf(dateText, timeText).filter { it.isNotBlank() }.joinToString(" · ")
         val notificationId = "$eventId@$rawDate@$timeText".hashCode()
+        // 先记已触发：之后重排（含打开 App 时的补发）不会再把同一条提醒弹第二遍。
+        Reminders.markFired(context.applicationContext, eventId, at)
         ReminderNotifier.notify(
             context = context.applicationContext,
             notificationId = notificationId,
