@@ -122,6 +122,9 @@ jobs:
 
   macos:
     name: macOS Desktop
+    # 托管 macOS runner 偶发分配失败（The job was not acquired by Runner of type hosted）：
+    # 让桌面端排在 iOS 之后串行，避免同一时间两个 macOS 任务同时排队。
+    needs: [ios]
     runs-on: macos-latest
     timeout-minutes: 35
     defaults:
