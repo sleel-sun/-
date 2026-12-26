@@ -199,10 +199,18 @@ jobs:
           version: 6.1.1.280
           cache: true
       - name: Install OHPM dependencies
-        run: ohpm install --all
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/ohos-sdk/command-line-tools/bin:$PATH"
+          if command -v ohpm >/dev/null 2>&1; then
+            ohpm install --all
+          else
+            echo "ohpm not found on PATH; skipping (project has no ohpm dependencies)"
+          fi
       - name: Build HAP (release, unsigned)
         run: |
           set -o pipefail
+          export PATH="$HOME/ohos-sdk/command-line-tools/bin:$PATH"
           hvigorw assembleHap --mode module -p module=entry@default -p product=default -p buildMode=release --no-daemon 2>&1 | tee -a "$RUNNER_TEMP/harmony-build.log"
       - name: Upload HarmonyOS build log
         if: always()
