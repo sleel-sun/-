@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "时迹鸿蒙端入口模块",
+  "main": "",
+  "author": "时迹",
+  "license": "MIT",
+  "dependencies": {}
+}

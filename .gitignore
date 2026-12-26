@@ -11,3 +11,13 @@ shiji-app/sync-data/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# HarmonyOS build outputs
+shiji-app/mobile/harmony/build/
+shiji-app/mobile/harmony/entry/build/
+shiji-app/mobile/harmony/.hvigor/
+shiji-app/mobile/harmony/oh_modules/
+shiji-app/mobile/harmony/entry/oh_modules/
+shiji-app/mobile/harmony/local.properties
+shiji-app/mobile/harmony/.cxx/
+shiji-app/mobile/harmony/.idea/

@@ -251,6 +251,7 @@ test('移动端数据与网页端同源', async () => {
   const targets = [
     new URL('../mobile/ios/Shiji/LunarData.json', import.meta.url),
     new URL('../mobile/android/app/src/main/assets/lunar_data.json', import.meta.url),
+    new URL('../mobile/harmony/entry/src/main/resources/rawfile/lunar_data.json', import.meta.url),
   ];
   for (const target of targets) {
     const parsed = JSON.parse(await readFile(target, 'utf8'));

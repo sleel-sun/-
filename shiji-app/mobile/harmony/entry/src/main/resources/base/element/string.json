@@ -1,0 +1,8 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "时迹：日程、项目与费用" },
+    { "name": "EntryAbility_desc", "value": "时迹主界面" },
+    { "name": "EntryAbility_label", "value": "时迹" },
+    { "name": "perm_location_reason", "value": "用于在项目位置中记录当前地点并获取当地天气" }
+  ]
+}

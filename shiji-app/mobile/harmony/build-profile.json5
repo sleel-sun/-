@@ -1,0 +1,34 @@
+{
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        "bundleName": "com.shiji.app",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "targetSdkVersion": "6.1.1(24)",
+        "runtimeOS": "HarmonyOS",
+        "bundleType": "app",
+        "versionCode": 2070000,
+        "versionName": "2.7.0"
+      }
+    ],
+    "buildModeSet": [
+      { "name": "debug" },
+      { "name": "release" },
+      { "name": "test" }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": ["default"]
+        }
+      ]
+    }
+  ]
+}

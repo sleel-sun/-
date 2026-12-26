@@ -9,7 +9,7 @@
 - **总览**：今天要做什么、近 7 天支出、本月预算、分类占比、项目进度，一页看完。
 - **日历**：按月 / 按周查看安排，点选日期查看当天日程与支出，点空白处直接在该日新建日程。月历每天同时显示农历、节气与节日，法定节假日带「休 / 班」徽标；右侧日面板与周视图附黄历卡，列出宜忌、冲煞、值神（黄道 / 黑道）、建除十二神、纳音、星宿、彭祖百忌、吉神方位、胎神与太岁方位。农历与黄历覆盖 1900–2101 年，节假日按 2001–2027 年安排，超出范围的日期会提示且不影响日程。
 - **项目**：为项目设置周期、状态、预算和任务清单；任务可勾选，自动汇总进度；点“查看账目”带着项目筛选跳到账本。任务可设置起止日期，默认按项目周期自动建议日期；项目页可在「清单 / 甘特图」之间切换，甘特图按日或按周展示每个项目的周期条、各任务条与“今天”位置，支持按状态筛选、点击名称或色条直接编辑，未排期任务可一键「自动排期」；项目清单卡片和甘特图的每个项目行右侧都有下载按钮，可以把该项目单独导出为一张 PNG 甘特图（自动选用日 / 周刻度，空项目和未排期任务也会如实标注）。项目编辑弹窗里还可以「获取当前位置」记录项目地点（实时高精度定位，不缓存旧坐标），可手填位置名称；定位后点「选择导航」即可用高德 / 百度 / 腾讯 / Apple / Google 地图前往，也可重新定位或清除位置。
-- **账本**：记收入 / 支出，支持分类、关联项目、标签、搜索与按项目筛选；预算超支会变色提醒；右侧是支出构成环图。记账时可给账目加标签（空格或逗号分隔，输入时提示已有标签），账本列表显示标签并可按标签搜索；账本页的「报销明细」按起止日期与标签筛选支出，实时显示笔数和合计金额，并导出 UTF-8 CSV 明细表（序号、日期、分类、项目、标签、备注、金额与合计行，四端一致）。
+- **账本**：记收入 / 支出，支持分类、关联项目、标签、搜索与按项目筛选；预算超支会变色提醒；右侧是支出构成环图。记账时可给账目加标签（空格或逗号分隔，输入时提示已有标签），账本列表显示标签并可按标签搜索；账本页的「报销明细」按起止日期与标签筛选支出，实时显示笔数和合计金额，并导出 UTF-8 CSV 明细表（序号、日期、分类、项目、标签、备注、金额与合计行，五端一致）。
 - **日程提醒**：每个日程可设提前提醒（准时 / 提前 5、15、30 分钟 / 1 小时 / 1 天 / 不提醒）。到点后弹出应用内提醒，可「稍后提醒 10 分钟」「标记完成」或「编辑日程」；设置里可开启系统通知和「落印」品牌提示音（可点「试听提示音」），并配置新日程的默认提醒。全天日程以当天 09:00 为提醒基准。
 - **提醒中心**：顶栏铃铛显示未来 7 天待触发提醒数量，点开可查看每个提醒的触发时间，并直接跳到对应日程。
 - **知识库**：按「栏目」和「标签」整理笔记，支持标题 / 正文 / 标签搜索与「最近更新 / 最近创建 / 标题排序」，可置顶、编辑、删除，还可把笔记关联到项目并按项目筛选。编辑器支持 Markdown（标题、列表、引用、代码块、加粗 / 斜体 / 删除线、行内代码与链接）并带预览；可以给笔记添加照片和文档附件（每篇最多 8 个、单个不超过 10 MB，存于本机 IndexedDB，阅读时可放大图片或下载文件），标题和正文都支持浏览器语音输入（Web Speech API，Chrome / Edge 可用），笔记与附件随备份一起导出导入。
@@ -59,7 +59,7 @@
 - 月历单元格自左至右依次为公历日期、农历日 / 节气 / 节日、休班徽标与日程条目；「休」表示法定放假日，「班」表示调休上班日。选中日期的右侧面板显示当天黄历卡，周视图在日期下方显示农历并附当天黄历摘要。
 - 农历、节气、干支与黄历算法由 `src/lunar.js` 在本地计算，数据来自 `src/lunar-data.js`（由 `scripts/build-lunar-data.mjs` 从 `lunar-javascript` 1.7.9 抽取的静态表，不依赖网络或运行时第三方库）。覆盖公历 1900-01-01 至 2101-12-31 的农历、节气与黄历；节假日采用 2001–2027 年安排表。
 - 年干支按立春切换，月干支按节气切换，日干支按儒略日（JDN）计算；宜忌、神煞、星宿、胎神、方位等均按传统历法表查询。黄历内容仅作传统民俗参考。
-- 数据表同时输出到 `mobile/ios/Shiji/LunarData.json` 与 `mobile/android/app/src/main/assets/lunar_data.json`，iOS / Android 原生端用各自的 Swift / Kotlin 引擎读取同一份数据，保证四端显示一致；`tests/lunar.test.mjs` 会校验三端数据同源。
+- 数据表同时输出到 `mobile/ios/Shiji/LunarData.json`、`mobile/android/app/src/main/assets/lunar_data.json` 与 `mobile/harmony/entry/src/main/resources/rawfile/lunar_data.json`，iOS / Android / HarmonyOS 原生端用各自的 Swift / Kotlin / ArkTS 引擎读取同一份数据，保证五端显示一致；`tests/lunar.test.mjs` 会校验四端数据同源。
 - 重新生成数据（需要本地有 `lunar-javascript` 包）：
 
   ```bash
@@ -116,7 +116,7 @@ npm run sync            # 等价于 node sync-server.mjs，默认 http://0.0.0.0
 | 目标 | 入口 | 产物 / 状态 |
 | --- | --- | --- |
 | macOS 桌面应用 + 菜单栏插件 | `mac/`（Electron 45.8.2，`com.shiji.app`） | `release/mac/Shiji-macOS-arm64.zip`、`release/mac/Shiji-macOS-x64.zip`，以及 macOS 上生成的 `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg`（拖入安装） |
-| 手机端（原生） | `mobile/ios/`（SwiftUI，XcodeGen）、`mobile/android/`（Kotlin + Jetpack Compose） | APK 与 IPA 由 GitHub Actions 远端构建（见下） |
+| 手机端（原生） | `mobile/ios/`（SwiftUI，XcodeGen）、`mobile/android/`（Kotlin + Jetpack Compose）、`mobile/harmony/`（ArkTS / ArkUI Stage 模型） | APK、IPA 与 HAP 由 GitHub Actions 远端构建（见下） |
 
 打包与校验：
 
@@ -129,23 +129,24 @@ npm run verify
 
 macOS 版关闭窗口会隐藏到菜单栏，菜单栏图标左键切换窗口、右键打开菜单（新建日程、记一笔、手机预览、桌面工作台、退出）。详细行为、签名与 Gatekeeper 说明见 [`mac/README.md`](mac/README.md)，安装说明见 [`release/mac/README.md`](release/mac/README.md)。
 
-手机端原生实现与网页端功能对齐：日程、项目（含甘特图）、账本、知识库、AI 助手、天气、提醒与账号同步都用原生代码重写，通过同一套同步接口与网页端、桌面端互相同步。iOS 最低 16.0（XcodeGen 生成 `Shiji.xcodeproj`），Android 最低 8.0（minSdk 26，compileSdk 35）。本地构建方式与工程结构见 [`mobile/README.md`](mobile/README.md)。网页版仍可通过 PWA 方式安装。
+手机端原生实现与网页端功能对齐：日程、项目（含甘特图）、账本、知识库、AI 助手、天气、提醒与账号同步都用原生代码重写，通过同一套同步接口与网页端、桌面端互相同步。iOS 最低 16.0（XcodeGen 生成 `Shiji.xcodeproj`），Android 最低 8.0（minSdk 26，compileSdk 35），HarmonyOS NEXT（compatibleSdkVersion 5.0.0(12) / targetSdkVersion 6.1.1(24)）。本地构建方式与工程结构见 [`mobile/README.md`](mobile/README.md)，鸿蒙端架构见 [`mobile/harmony/ARCHITECTURE.md`](mobile/harmony/ARCHITECTURE.md)。网页版仍可通过 PWA 方式安装。
 
 ### 远端构建（GitHub Actions）
 
-推送到 `main` 或手动触发 `.github/workflows/build-apps.yml`，会在三个独立 job 中构建并把产物上传为 workflow artifact：
+推送到 `main` 或手动触发 `.github/workflows/build-apps.yml`，会在四个独立 job 中构建并把产物上传为 workflow artifact：
 
 | Job | 产物 | 说明 |
 | --- | --- | --- |
 | Android APK | `shiji-android-debug-apk` → `app-debug.apk` | JDK 17 + Gradle 8.11.1，`gradle :app:assembleDebug --no-daemon`（Android SDK Platform 35、Build-Tools 35.0.0），debug 签名；构建日志在 `shiji-android-build-log` |
 | iOS IPA | `shiji-ios-unsigned-ipa` → `Shiji-iOS-unsigned.ipa` | 用 XcodeGen 从 `project.yml` 生成 `Shiji.xcodeproj`，`iphoneos` Release 未签名构建并封装成 `Payload/Shiji.app`；构建日志在 `shiji-ios-build-log`；真机安装前需自行重签 |
 | macOS 桌面版 | `shiji-macos-desktop` → `Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` | 与本地 `npm run package:mac` 相同（macOS 上由 `mac/scripts/dmg.mjs` 生成 UDZO 磁盘映像，内含 `Shiji.app` 与 `Applications` 链接，盘面带「时印」品牌背景、卷图标与图标布局，失败时回退为普通 DMG） |
+| HarmonyOS HAP | `shiji-harmony-hap` → `Shiji-Harmony-unsigned.hap` | JDK 21 + `ErBWs/setup-ohos@v2`（Command Line Tools 6.1.1.280），`ohpm install --all` 后 `hvigorw assembleHap --mode module -p module=entry@default -p product=default -p buildMode=release --no-daemon`，未签名；构建日志在 `shiji-harmony-build-log`；真机安装前需用 DevEco Studio 自动签名或自有证书签名后 `hdc install` |
 
 每次运行的结论、产物大小与构建日志尾部会提交到 `build-status` 分支的 `build-status/status.json`（run 链接、各 job 结论、产物大小）。
 
-三个平台都构建成功时，`publish` job 还会把产物提交到 `build-artifacts` 分支的 `upload/` 目录（`SIZES.txt` 记录原始大小）；超过 95 MB 的文件按 90 MB 切成 `<文件名>.part00`、`.part01`…，可 `git fetch origin build-artifacts` 后在本地合并。
+四个平台都构建成功时，`publish` job 还会把产物提交到 `build-artifacts` 分支的 `upload/` 目录（`SIZES.txt` 记录原始大小）；超过 95 MB 的文件按 90 MB 切成 `<文件名>.part00`、`.part01`…，可 `git fetch origin build-artifacts` 后在本地合并。
 
-推送形如 `v1.1.0` 的标签时，`release` job 会在三个构建都成功后下载 artifact、创建 GitHub Release，把 `shiji-android-debug.apk`、`Shiji-iOS-unsigned.ipa`、`Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg` 作为附件上传（已存在则用 `--clobber` 覆盖并清掉旧附件），并把结果回写到 `release-status` 分支的 `release-status/release.json`。
+推送形如 `v1.1.0` 的标签时，`release` job 会在四个构建都成功后下载 artifact、创建 GitHub Release，把 `shiji-android-debug.apk`、`Shiji-iOS-unsigned.ipa`、`Shiji-macOS-arm64.dmg`、`Shiji-macOS-x64.dmg`、`Shiji-Harmony-unsigned.hap` 作为附件上传（已存在则用 `--clobber` 覆盖并清掉旧附件），并把结果回写到 `release-status` 分支的 `release-status/release.json`。
 
 ## 测试
 
@@ -217,7 +218,7 @@ shiji-app/
 ├─ mac/                    Electron macOS 外壳、菜单栏插件与打包脚本
 │  ├─ dmg/                 安装器盘面：background.html 模板与 1x / 2x 渲染图
 │  └─ scripts/dmg.mjs      品牌化 DMG 构建（UDRW 挂载布局 → UDZO，含回退）
-├─ mobile/                 手机端原生工程：ios/（SwiftUI + XcodeGen）、android/（Kotlin + Jetpack Compose）、brand/（两端图标素材）、NATIVE_SPEC.md（原生端共同契约）
+├─ mobile/                 手机端原生工程：ios/（SwiftUI + XcodeGen）、android/（Kotlin + Jetpack Compose）、harmony/（ArkTS / ArkUI Stage 模型）、brand/（图标素材）、NATIVE_SPEC.md（原生端共同契约）、harmony/ARCHITECTURE.md（鸿蒙端架构）
 ├─ release/mac/            macOS arm64 / x64 安装 zip 与 dmg
 ├─ release/mobile/         移动端发布说明（未附原生二进制）
 └─ docs/                   screenshots/（README 截图）与 brand/（品牌总览板 / 声音品牌卡渲染图）
@@ -259,6 +260,7 @@ PLAYWRIGHT_MODULE=/path/to/playwright npm run brand:sound
 - 提醒音「落印」遵循系统音量、静音与勿扰；浏览器需先有一次用户手势解锁音频（首次点击页面后生效），静音或限制自动播放时会退回系统默认通知声或不响；系统通知的提示音设置关闭时，系统通知本身不发声。Android 通知渠道 `shiji_reminders_chime` 的声音在创建后不可原地修改，之后更换提示音时须改用新的渠道 ID 才能在已安装设备上生效。
 - 重复日程、账单导入尚未实现；日程是一次性事件，任务清单只挂在项目上。甘特图只画填了起止日期的任务；没填日期的任务不会出现在时间轴上，可在项目弹窗里补日期，或点甘特图顶部的「自动排期」让它们依次落进项目周期的空档（已排期任务不会被改动）。导出是 PNG 静态图，一次导出一个项目，反映当前已排期任务和进度，不含交互；超长周期会自动换成周刻度并把图片宽度限制在 8000px 以内，字号会相应变小。
 - 知识库为单设备本地笔记：栏目是自由填写的文本分组（不是树形目录）；附件（照片 / 文档，每篇最多 8 个、单个不超过 10 MB）只保存在当前浏览器的 IndexedDB，清空站点数据、换浏览器或换设备不会带上它们，需要迁移时用导出备份；Markdown 仅支持说明里列出的常用语法；不支持云同步或多端合并。
+- 鸿蒙端（`mobile/harmony/`）为 ArkTS / ArkUI Stage 模型原生实现，未签名 HAP 需签名后安装；数据保存在应用沙盒 `filesDir/state.json`，与网页版、桌面版不共享本地数据，需要跨端时登录同一同步账号。
 - AI 助手需要能访问你填写的接口地址（部分自建接口需允许跨域），是否可用取决于接口与模型本身；笔记 AI 的动作与结果不会自动覆盖原文，需手动点击应用；助手代办的新增日程 / 项目 / 任务 / 记账也会先显示确认卡片，不会自动写入。手机端原生（iOS / Android）也已支持对话内代办操作与笔记 AI 动作，但回复为一次性完整返回，不支持流式输出与中途停止。
 - 语音输入依赖浏览器的 Web Speech API：Chrome / Edge 可用，Firefox 与部分移动浏览器不支持；识别准确度与网络由浏览器 / 系统决定。
 - 金额按人民币格式显示，记账币种固定为 CNY。

@@ -22,6 +22,7 @@ const COPIES = [
   SOUND_FILE,
   'mobile/ios/Shiji/shiji-reminder.wav',
   'mobile/android/app/src/main/res/raw/shiji_reminder.wav',
+  'mobile/harmony/entry/src/main/resources/rawfile/shiji-reminder.wav',
 ];
 
 function readWav(buffer) {

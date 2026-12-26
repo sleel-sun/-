@@ -1,0 +1,62 @@
+import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { Store } from '../core/Store';
+import { Lunar } from '../core/Lunar';
+import { Reminders } from '../core/Reminders';
+
+const DOMAIN = 0x0001;
+const TAG = 'Shiji';
+
+export default class EntryAbility extends UIAbility {
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    hilog.info(DOMAIN, TAG, 'EntryAbility onCreate');
+    // 先恢复状态，再初始化农历数据与提醒调度（二者都依赖 filesDir 下的数据文件）
+    Store.init(this.context);
+    Lunar.init(this.context);
+    Reminders.init(this.context);
+  }
+
+  onWindowStageCreate(windowStage: window.WindowStage): void {
+    windowStage.loadContent('pages/Index', (err) => {
+      if (err.code !== 0) {
+        hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
+        return;
+      }
+      this.applySystemBar(windowStage);
+    });
+  }
+
+  // 状态栏 / 导航栏文字颜色跟随主题
+  private applySystemBar(windowStage: window.WindowStage): void {
+    try {
+      const mainWindow: window.Window = windowStage.getMainWindowSync();
+      const dark: boolean = Store.state.settings.theme === 'dark';
+      mainWindow.setWindowSystemBarProperties({
+        statusBarColor: dark ? '#161513' : '#F7F4EE',
+        statusBarContentColor: dark ? '#EFE9DE' : '#1F1B16',
+        navigationBarColor: dark ? '#161513' : '#F7F4EE',
+        navigationBarContentColor: dark ? '#EFE9DE' : '#1F1B16'
+      }).catch((e: Error) => {
+        hilog.warn(DOMAIN, TAG, 'setWindowSystemBarProperties failed: %{public}s', e.message);
+      });
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'applySystemBar failed: %{public}s', String(e));
+    }
+  }
+
+  onForeground(): void {
+    // 回到前台时重排提醒，把已经到点的提醒补发出来
+    Reminders.refresh(this.context).catch((e: Error) => {
+      hilog.warn(DOMAIN, TAG, 'Reminders.refresh failed: %{public}s', e.message);
+    });
+  }
+
+  onBackground(): void {
+    Store.saveNow();
+  }
+
+  onDestroy(): void {
+    Store.saveNow();
+  }
+}

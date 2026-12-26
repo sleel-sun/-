@@ -1,0 +1,11 @@
+{
+  "modelVersion": "6.1.1",
+  "name": "shiji-harmony",
+  "version": "2.7.0",
+  "description": "时迹鸿蒙端（ArkTS / ArkUI Stage 模型）",
+  "main": "",
+  "author": "时迹",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {}
+}

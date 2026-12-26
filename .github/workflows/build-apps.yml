@@ -177,10 +177,54 @@ jobs:
           path: ${{ runner.temp }}/macos-build.log
           if-no-files-found: warn
 
+  harmony:
+    name: HarmonyOS HAP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: shiji-app/mobile/harmony
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: ErBWs/setup-ohos@v2
+        with:
+          version: 6.1.1.280
+          cache: true
+      - name: Install OHPM dependencies
+        run: ohpm install --all
+      - name: Build HAP (release, unsigned)
+        run: |
+          set -o pipefail
+          hvigorw assembleHap --mode module -p module=entry@default -p product=default -p buildMode=release --no-daemon 2>&1 | tee -a "$RUNNER_TEMP/harmony-build.log"
+      - name: Upload HarmonyOS build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiji-harmony-build-log
+          path: ${{ runner.temp }}/harmony-build.log
+          if-no-files-found: ignore
+      - name: Stage HAP
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/harmony-out"
+          hap="entry/build/default/outputs/default/entry-default-unsigned.hap"
+          test -f "$hap"
+          cp "$hap" "$RUNNER_TEMP/harmony-out/Shiji-Harmony-unsigned.hap"
+          ls -la "$RUNNER_TEMP/harmony-out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiji-harmony-hap
+          path: ${{ runner.temp }}/harmony-out/Shiji-Harmony-unsigned.hap
+          if-no-files-found: error
+
   report:
     name: Build report
     if: always()
-    needs: [android, ios, macos]
+    needs: [android, ios, macos, harmony]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -196,6 +240,7 @@ jobs:
           ANDROID: ${{ needs.android.result }}
           IOS: ${{ needs.ios.result }}
           MACOS: ${{ needs.macos.result }}
+          HARMONY: ${{ needs.harmony.result }}
         run: |
           python3 - <<'PY'
           import json, os, pathlib
@@ -213,6 +258,7 @@ jobs:
                   "android": os.environ["ANDROID"],
                   "ios": os.environ["IOS"],
                   "macos": os.environ["MACOS"],
+                  "harmony": os.environ["HARMONY"],
               },
               "artifacts": files,
           }
@@ -244,8 +290,8 @@ jobs:
 
   publish:
     name: Publish artifacts
-    needs: [android, ios, macos]
-    if: needs.android.result == 'success' && needs.ios.result == 'success' && needs.macos.result == 'success'
+    needs: [android, ios, macos, harmony]
+    if: needs.android.result == 'success' && needs.ios.result == 'success' && needs.macos.result == 'success' && needs.harmony.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -270,7 +316,7 @@ jobs:
               cp "$file" "upload/${name}"
             fi
             printf '%s %s\n' "$name" "$size" >> upload/SIZES.txt
-          done < <(find downloads -type f \( -name '*.apk' -o -name '*.zip' -o -name '*.dmg' -o -name '*.ipa' \) -print0 | sort -z)
+          done < <(find downloads -type f \( -name '*.apk' -o -name '*.zip' -o -name '*.dmg' -o -name '*.ipa' -o -name '*.hap' \) -print0 | sort -z)
           sort upload/SIZES.txt -o upload/SIZES.txt
           ls -la upload
       - name: Push artifacts branch
@@ -287,8 +333,8 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [android, ios, macos]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && needs.ios.result == 'success' && needs.macos.result == 'success'
+    needs: [android, ios, macos, harmony]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && needs.ios.result == 'success' && needs.macos.result == 'success' && needs.harmony.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -309,6 +355,7 @@ jobs:
           find downloads -type f -name 'app-debug.apk' -exec cp {} release-assets/shiji-android-debug.apk \;
           find downloads -type f -name '*.ipa' -exec cp {} release-assets/ \;
           find downloads -type f -name 'Shiji-macOS-*.dmg' -exec cp {} release-assets/ \;
+          find downloads -type f -name '*.hap' -exec cp {} release-assets/ \;
           ls -la release-assets
           tag="${GITHUB_REF_NAME}"
           cat > release-notes.md <<'NOTES'
@@ -329,11 +376,22 @@ jobs:
           - `Shiji-iOS-unsigned.ipa` — iOS 原生应用（SwiftUI）未签名 IPA（真机安装前需用 AltStore / Sideloadly / TrollStore 等重签）
           - `Shiji-macOS-arm64.dmg` — macOS Apple Silicon 磁盘映像
           - `Shiji-macOS-x64.dmg` — macOS Intel 磁盘映像
+          <!--HARMONY-->
 
           ### 说明
           - Android APK 为 debug 签名；iOS IPA 未签名（可能无法直接在官方签名设备上安装）；macOS DMG 内为 ad-hoc 签名的 `Shiji.app`（无 Developer ID、未公证），首次打开请右键「打开」，若提示「无法验证开发者」或「已损坏」请在终端执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。
           - 不登录时数据只保存在本机；账号同步需自行运行同步服务器，用法见 README「启用账号与多端同步」。
           NOTES
+          if [ -f release-assets/Shiji-Harmony-unsigned.hap ]; then
+            harmony_note='- `Shiji-Harmony-unsigned.hap` — 鸿蒙原生应用（ArkTS / ArkUI Stage 模型），未签名 HAP（真机安装需先用 DevEco Studio 自动签名或自有证书签名后 `hdc install`）'
+            python3 - "$harmony_note" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path("release-notes.md")
+          p.write_text(p.read_text(encoding="utf-8").replace("<!--HARMONY-->", sys.argv[1]), encoding="utf-8")
+          PY
+          else
+            sed -i '/<!--HARMONY-->/d' release-notes.md
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             action=upload
             gh release upload "$tag" release-assets/* --clobber > /tmp/release-out.txt 2>&1

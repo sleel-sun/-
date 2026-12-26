@@ -161,10 +161,11 @@ const body = `export const LUNAR_DATA = ${JSON.stringify(data)};
 `;
 fs.writeFileSync(OUT, header + body, 'utf8');
 
-// 原生端（iOS / Android）直接读取同一份 JSON，保证三端历法结果一致。
+// 原生端（iOS / Android / HarmonyOS）直接读取同一份 JSON，保证各端历法结果一致。
 const mobileTargets = [
   path.join(ROOT, 'mobile', 'ios', 'Shiji', 'LunarData.json'),
   path.join(ROOT, 'mobile', 'android', 'app', 'src', 'main', 'assets', 'lunar_data.json'),
+  path.join(ROOT, 'mobile', 'harmony', 'entry', 'src', 'main', 'resources', 'rawfile', 'lunar_data.json'),
 ];
 const mobileJson = JSON.stringify(data);
 for (const target of mobileTargets) {
