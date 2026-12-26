@@ -8,6 +8,8 @@ import {
   WEATHER_TTL_MS,
   buildForecastUrl,
   buildGeocodeUrl,
+  buildReverseGeocodeUrl,
+  cleanCityName,
   describeWeather,
   fetchForecast,
   forecastWindow,
@@ -17,6 +19,7 @@ import {
   normalizeForecast,
   normalizePlace,
   placeFromCoords,
+  reverseGeocodeCity,
   samePlace,
   saveWeatherCache,
   weatherCacheFresh,
@@ -198,7 +201,15 @@ test('browser coordinates map to the current-location place', () => {
     name: CURRENT_PLACE_NAME,
     latitude: 31.2304,
     longitude: 121.4737,
+    auto: true,
   });
+  assert.deepEqual(normalizePlace({ name: '上海', latitude: 31.2, longitude: 121.4, auto: true }), {
+    name: '上海',
+    latitude: 31.2,
+    longitude: 121.4,
+    auto: true,
+  });
+  assert.equal('auto' in normalizePlace({ name: '上海', latitude: 31.2, longitude: 121.4 }), false);
   assert.equal(placeFromCoords({ latitude: 91, longitude: 0 }), null);
   assert.equal(placeFromCoords({ latitude: 'x', longitude: 121.4 }), null);
   assert.equal(placeFromCoords(null), null);
@@ -211,4 +222,32 @@ test('geolocation errors explain how to recover', () => {
   assert.match(geolocationErrorMessage({ code: 3 }), /超时/);
   assert.match(geolocationErrorMessage({ code: 0 }), /设置里填写城市/);
   assert.match(geolocationErrorMessage(null), /设置里填写城市/);
+});
+
+test('reverse geocoding resolves coordinates to a short city name', async () => {
+  assert.equal(cleanCityName(' 北京市 '), '北京');
+  assert.equal(cleanCityName('杭州市'), '杭州');
+  assert.equal(cleanCityName('香港特别行政区'), '香港特别行政区');
+  assert.equal(cleanCityName(''), '');
+
+  const url = new URL(buildReverseGeocodeUrl({ latitude: 30.27, longitude: 120.15 }));
+  assert.equal(url.origin, 'https://api.bigdatacloud.net');
+  assert.equal(url.searchParams.get('latitude'), '30.27');
+  assert.equal(url.searchParams.get('longitude'), '120.15');
+  assert.equal(url.searchParams.get('localityLanguage'), 'zh');
+
+  const cityFetch = fakeFetch({ city: '杭州市', locality: '西湖區', principalSubdivision: '浙江省' });
+  assert.equal(await reverseGeocodeCity({ latitude: 30.27, longitude: 120.15 }, { fetchImpl: cityFetch }), '杭州');
+  assert.equal(cityFetch.calls.length, 1);
+
+  const subdivisionFetch = fakeFetch({ city: '', locality: '', principalSubdivision: '北京市' });
+  assert.equal(
+    await reverseGeocodeCity({ latitude: 39.9, longitude: 116.4 }, { fetchImpl: subdivisionFetch }),
+    '北京',
+  );
+
+  const failFetch = fakeFetch({}, 503);
+  assert.equal(await reverseGeocodeCity({ latitude: 39.9, longitude: 116.4 }, { fetchImpl: failFetch }), null);
+  assert.equal(await reverseGeocodeCity(null, { fetchImpl: failFetch }), null);
+  assert.equal(failFetch.calls.length, 1);
 });

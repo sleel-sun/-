@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 // MARK: - 天气模型
 
@@ -121,6 +122,37 @@ final class WeatherService {
 
     static func placeKey(_ place: Place) -> String {
         String(format: "%.4f,%.4f", place.latitude, place.longitude)
+    }
+
+    /// 同一城市判定：经纬度相差不到 0.01 度（约 1 公里），容忍定位抖动。
+    static func samePlace(latitude: Double, longitude: Double, _ place: Place) -> Bool {
+        abs(latitude - place.latitude) < 0.01 && abs(longitude - place.longitude) < 0.01
+    }
+
+    static func samePlace(_ a: Place, _ b: Place) -> Bool {
+        samePlace(latitude: a.latitude, longitude: a.longitude, b)
+    }
+
+    /// 「北京市」→「北京」；只去掉末尾的「市」，其余保持原样。
+    static func cleanCityName(_ raw: String) -> String {
+        var name = raw.trimmed
+        if name.count > 2, name.hasSuffix("市") { name.removeLast() }
+        return String(name.prefix(40))
+    }
+
+    /// 设备坐标 → 城市名；逆地理编码失败返回 nil，调用方保留「当前位置」兜底。
+    static func cityName(for location: CLLocation) async -> String? {
+        let placemarks = try? await CLGeocoder().reverseGeocodeLocation(
+            location,
+            preferredLocale: Locale(identifier: "zh_CN")
+        )
+        guard let placemark = placemarks?.first else { return nil }
+        let raw = placemark.locality
+            ?? placemark.administrativeArea
+            ?? placemark.subAdministrativeArea
+            ?? ""
+        let name = cleanCityName(raw)
+        return name.isEmpty ? nil : name
     }
 
     /// 设备定位保存的天气地点名称；恢复默认 Beijing 时按名区分「用户自己选的城市」。

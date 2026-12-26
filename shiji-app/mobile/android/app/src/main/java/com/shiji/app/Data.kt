@@ -22,6 +22,8 @@ data class Place(
     val name: String,
     val latitude: Double,
     val longitude: Double,
+    /** true 表示跟随设备定位（名称补成城市名后仍自动跟随）。 */
+    val auto: Boolean = false,
 )
 
 data class AiSettings(
@@ -441,7 +443,7 @@ fun normalizePlace(raw: Any?): Place? {
     if (!latitude.isFinite() || !longitude.isFinite()) return null
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null
     val name = source.text("name").trim().take(40).ifBlank { "当前位置" }
-    return Place(name, latitude, longitude)
+    return Place(name, latitude, longitude, auto = source.optBoolean("auto", false))
 }
 
 fun normalizeAiSettings(raw: Any?): AiSettings {
@@ -813,6 +815,7 @@ private fun placeToJson(place: Place?): Any = if (place == null) JSONObject.NULL
     .put("name", place.name)
     .put("latitude", place.latitude)
     .put("longitude", place.longitude)
+    .apply { if (place.auto) put("auto", true) }
 
 private fun aiSettingsToJson(ai: AiSettings, includeApiKey: Boolean = true): JSONObject {
     val o = JSONObject().put("baseUrl", ai.baseUrl).put("model", ai.model)

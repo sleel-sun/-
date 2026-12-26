@@ -76,6 +76,7 @@ import {
 } from './model.js';
 import { icon, brandMark } from './icons.js';
 import { renderNoteMarkdown } from './markdown.js';
+import { LUNAR_RANGE, lunarDayBrief, lunarDayFull } from './lunar.js';
 import {
   AI_DEFAULT_BASE_URL,
   AI_DEFAULT_MODEL,
@@ -135,6 +136,7 @@ import {
   loadWeatherCache,
   normalizePlace,
   placeFromCoords,
+  reverseGeocodeCity,
   samePlace,
   saveWeatherCache,
   weatherCacheFresh,
@@ -219,6 +221,9 @@ const weather = {
   error: '',
 };
 let weatherRequestId = 0;
+let weatherRenderedHtml = '';
+let weatherNodeCache = null;
+let weatherNodeCacheHtml = '';
 let weatherTimer = null;
 
 let syncSession = loadSyncSession();
@@ -828,7 +833,17 @@ function renderApp() {
     ganttScrollLeft = ganttResetScroll ? null : previousGantt.scrollLeft;
   }
   ganttResetScroll = false;
+  const previousWeatherHtml = weatherRenderedHtml;
+  const previousWeather = root.querySelector('.weather');
+  if (previousWeather) {
+    weatherNodeCache = previousWeather;
+    weatherNodeCacheHtml = previousWeatherHtml;
+  }
   root.innerHTML = `<div class="${animate ? 'view-enter' : ''}">${body}</div>`;
+  if (ui.view === 'overview' && weatherNodeCache && weatherNodeCacheHtml === weatherRenderedHtml) {
+    const freshWeather = root.querySelector('.weather');
+    if (freshWeather) freshWeather.replaceWith(weatherNodeCache);
+  }
   animateOdometer();
   root.setAttribute('aria-label', `${ROUTE_TITLES[ui.view]}视图`);
   if (ui.view === 'projects' && ui.projectsMode === 'gantt') restoreGanttScroll();
@@ -866,7 +881,7 @@ async function refreshWeather() {
   const showLoading = !weather.forecast || weather.status === 'error' || weather.status === 'idle';
   if (showLoading) {
     weather.status = weather.forecast ? weather.status : 'loading';
-    if (ui.view === 'overview') renderApp();
+    patchWeatherCard();
   }
   try {
     const forecast = await fetchForecast(place);
@@ -880,7 +895,41 @@ async function refreshWeather() {
     weather.error = error?.message || '网络错误';
     weather.status = weather.forecast ? 'stale' : 'error';
   }
-  if (ui.view === 'overview') renderApp();
+  patchWeatherCard();
+}
+
+// 只替换总览里的天气卡片节点，不重建整个视图：切回总览或后台更新时卡片不闪、不丢滚动。
+function patchWeatherCard() {
+  if (ui.view !== 'overview') return;
+  const current = document.querySelector('#viewRoot .weather');
+  if (!current) return;
+  const previous = weatherRenderedHtml;
+  const html = renderWeather();
+  if (previous === html && current.isConnected) return;
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  const next = holder.firstElementChild;
+  if (!next) return;
+  current.replaceWith(next);
+}
+
+// 定位坐标 → 城市名。只更新地点名称并重绘天气卡片，保留已有天气数据。
+async function resolveWeatherPlaceName(place) {
+  const name = await reverseGeocodeCity(place);
+  if (!name) return '';
+  const saved = normalizePlace(state?.settings?.weather);
+  if (saved && samePlace(saved, place)) {
+    state.settings.weather = { ...saved, name };
+    saveState(state);
+  }
+  if (weather.place && samePlace(weather.place, place)) {
+    weather.place = { ...weather.place, name };
+    if (weather.forecast) {
+      saveWeatherCache({ place: weather.place, forecast: weather.forecast, fetchedAt: weather.fetchedAt });
+    }
+  }
+  patchWeatherCard();
+  return name;
 }
 
 function applyWeatherPlace() {
@@ -890,6 +939,7 @@ function applyWeatherPlace() {
   weather.fetchedAt = 0;
   weather.status = 'idle';
   weather.error = '';
+  weatherRenderedHtml = '';
   refreshWeather();
 }
 
@@ -903,6 +953,7 @@ function initWeather() {
     weather.status = 'ready';
   }
   if (weatherStale()) refreshWeather();
+  if (place.name === CURRENT_PLACE_NAME) void resolveWeatherPlaceName(place);
   weatherTimer = globalThis.setInterval(() => {
     if (weatherStale()) refreshWeather();
   }, 10 * 60 * 1000);
@@ -949,12 +1000,43 @@ async function locateWeather({ silent = false, announce = true } = {}) {
     return false;
   }
   try {
-    const place = await currentPosition(geolocation);
+    const located = await currentPosition(geolocation);
+    const saved = normalizePlace(state?.settings?.weather);
+    const savedSame = !!saved && samePlace(saved, located);
+    const shownSame = !!weather.place && samePlace(weather.place, located);
+    const displayName =
+      savedSame && saved.name !== CURRENT_PLACE_NAME
+        ? saved.name
+        : shownSame && weather.place.name !== CURRENT_PLACE_NAME
+          ? weather.place.name
+          : CURRENT_PLACE_NAME;
+    const place = { ...located, name: displayName };
     state.settings.weather = place;
     saveState(state);
-    applyWeatherPlace();
-    renderApp();
-    if (announce) toast('已切换到当前位置');
+    if (shownSame && weather.forecast) {
+      // 坐标没变：保留当前卡片，只在后台静默更新。
+      weatherRequestId += 1;
+      weather.place = place;
+      if (weatherStale()) refreshWeather();
+      else patchWeatherCard();
+    } else {
+      const cached = loadWeatherCache();
+      if (cached && samePlace(cached.place, located)) {
+        weatherRequestId += 1;
+        weather.place = place;
+        weather.forecast = cached.forecast;
+        weather.fetchedAt = cached.fetchedAt;
+        weather.status = 'ready';
+        weather.error = '';
+        patchWeatherCard();
+        if (weatherStale()) refreshWeather();
+      } else {
+        applyWeatherPlace();
+      }
+    }
+    const knownCity = savedSame && saved.name !== CURRENT_PLACE_NAME;
+    const city = knownCity ? displayName : await resolveWeatherPlaceName(place);
+    if (announce) toast(city ? `已定位到${city}` : '已切换到当前位置');
     return true;
   } catch (error) {
     if (!silent) toast(geolocationErrorMessage(error), 'danger');
@@ -970,7 +1052,7 @@ async function autoLocateWeather() {
   const geolocation = globalThis.navigator?.geolocation;
   if (!geolocation?.getCurrentPosition) return;
   const saved = normalizePlace(state?.settings?.weather);
-  if (saved && saved.name !== CURRENT_PLACE_NAME) return;
+  if (saved && saved.name !== CURRENT_PLACE_NAME && !saved.auto) return;
 
   let permission = 'prompt';
   try {
@@ -1005,10 +1087,11 @@ function renderWeather() {
     const text = weather.status === 'error'
       ? '天气暂时取不到，检查网络后再试。'
       : '正在获取天气…';
-    return `<section class="weather" aria-label="天气">
+    weatherRenderedHtml = `<section class="weather" aria-label="天气">
       ${head}
       <p class="weather-empty">${text}</p>
     </section>`;
+    return weatherRenderedHtml;
   }
 
   const today = todayStr();
@@ -1047,13 +1130,14 @@ function renderWeather() {
       </div>`;
     })
     .join('');
-  return `<section class="weather" aria-label="天气">
+  weatherRenderedHtml = `<section class="weather" aria-label="天气">
     ${head}
     <div class="weather-body">
       ${nowHtml}
       ${days.length > 1 ? `<div class="weather-days" role="list" aria-label="今天起未来几天天气">${dayHtml}</div>` : ''}
     </div>
   </section>`;
+  return weatherRenderedHtml;
 }
 
 /* ---------- Overview ---------- */
@@ -1280,6 +1364,89 @@ function renderOverview() {
 }
 
 /* ---------- Calendar ---------- */
+function almanacHtml(dateStr) {
+  const info = lunarDayFull(dateStr);
+  if (!info || !info.lunar || !info.almanac) {
+    return `<section class="almanac-card" aria-label="农历与黄历">
+      <p class="almanac-empty">该日期超出农历数据范围（${LUNAR_RANGE.minYear}–${LUNAR_RANGE.maxYear} 年）。</p>
+    </section>`;
+  }
+  const a = info.almanac;
+  const lunar = info.lunar;
+  const status = info.holiday
+    ? `<span class="almanac-status ${info.holiday.isWork ? 'is-work' : 'is-rest'}">${
+        info.holiday.isWork ? '班' : '休'
+      }</span>`
+    : `<span class="almanac-status ${info.isRest ? 'is-rest' : ''}">${info.isRest ? '周末' : '工作日'}</span>`;
+  const chipNames = [];
+  if (info.term) chipNames.push({ text: info.term, cls: 'is-term' });
+  if (info.holiday) chipNames.push({ text: info.holiday.name, cls: 'is-holiday' });
+  for (const festival of info.festivals) {
+    if (festival === info.holiday?.name || festival === info.term) continue;
+    chipNames.push({ text: festival, cls: 'is-festival' });
+  }
+  const chips = chipNames.length
+    ? `<div class="almanac-chips">${chipNames
+        .map((chip) => `<span class="almanac-chip ${chip.cls}">${esc(chip.text)}</span>`)
+        .join('')}</div>`
+    : '';
+  const termText = info.term
+    ? `今日 ${info.term}`
+    : [
+        info.prevTerm ? `${info.prevTerm.name} ${info.prevTerm.days} 天前` : '',
+        info.nextTerm ? `${info.nextTerm.name} ${info.nextTerm.days} 天后` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+  const yi = a.yi.map((value) => `<span class="yiji-chip is-yi">${esc(value)}</span>`).join('');
+  const ji = a.ji.map((value) => `<span class="yiji-chip is-ji">${esc(value)}</span>`).join('');
+  const dayGan = a.dayGanZhi[0];
+  const dayZhi = a.dayGanZhi[1];
+  return `<section class="almanac-card" aria-label="农历${esc(lunar.text)}，黄历">
+    <div class="almanac-head">
+      <div class="almanac-title">
+        <p class="almanac-lunar">农历${esc(lunar.text)}</p>
+        <p class="almanac-gz">${esc(lunar.yearGanZhi)}年 · ${esc(lunar.monthGanZhi)}月 · ${esc(
+          lunar.dayGanZhi,
+        )}日 · 属${esc(lunar.zodiac)}</p>
+      </div>
+      ${status}
+    </div>
+    ${chips}
+    <div class="almanac-yiji">
+      <div class="almanac-yiji-row">
+        <span class="yiji-key is-yi">宜</span>
+        <div class="yiji-values">${yi}</div>
+      </div>
+      <div class="almanac-yiji-row">
+        <span class="yiji-key is-ji">忌</span>
+        <div class="yiji-values">${ji}</div>
+      </div>
+    </div>
+    <dl class="almanac-facts">
+      <div><dt>冲煞</dt><dd>冲${esc(a.chongShengXiao)}（${esc(a.chongGan)}${esc(a.chong)}）· 煞${esc(a.sha)}</dd></div>
+      <div><dt>值神</dt><dd>${esc(a.tianShen)} · ${esc(a.tianShenType)} · ${esc(a.tianShenLuck)}</dd></div>
+      <div><dt>建除</dt><dd>${esc(a.zhiXing)}</dd></div>
+      <div><dt>纳音</dt><dd>${esc(a.naYin)}</dd></div>
+      <div><dt>星宿</dt><dd>${esc(a.xiu)} · ${esc(a.xiuLuck)}</dd></div>
+      <div><dt>节气</dt><dd>${esc(termText)}</dd></div>
+    </dl>
+    <details class="almanac-more">
+      <summary>更多黄历</summary>
+      <dl class="almanac-facts">
+        <div class="is-wide"><dt>胎神</dt><dd>${esc(a.tai)}${a.monthTai ? ` · 月胎神 ${esc(a.monthTai)}` : ''}</dd></div>
+        <div class="is-wide"><dt>方位</dt><dd>喜神 ${esc(a.xi)} · 福神 ${esc(a.fu)} · 财神 ${esc(a.cai)}</dd></div>
+        <div class="is-wide"><dt>贵人</dt><dd>阳贵 ${esc(a.yangGui)} · 阴贵 ${esc(a.yinGui)}</dd></div>
+        <div class="is-wide"><dt>太岁</dt><dd>日 ${esc(a.taiSui)} · 月 ${esc(a.taiSuiMonth)} · 年 ${esc(a.taiSuiYear)}</dd></div>
+        <div class="is-wide"><dt>吉神</dt><dd>${esc(a.jiShen.join(' '))}</dd></div>
+        <div class="is-wide"><dt>凶煞</dt><dd>${esc(a.xiongSha.join(' '))}</dd></div>
+        <div class="is-wide"><dt>彭祖</dt><dd>${esc(a.pengZuGan)}；${esc(a.pengZuZhi)}</dd></div>
+        <div><dt>五行</dt><dd>日干 ${esc(dayGan + a.wuXingGan)} · 日支 ${esc(dayZhi + a.wuXingZhi)}</dd></div>
+      </dl>
+    </details>
+  </section>`;
+}
+
 function renderCalendar() {
   const today = todayStr();
   const mode = ui.calendarMode;
@@ -1311,6 +1478,12 @@ function renderCalendar() {
     const dayColumns = week
       .map((date) => {
         const events = eventsOn(state, date);
+        const info = lunarDayBrief(date);
+        const lunarClass = info?.term
+          ? 'is-term'
+          : info?.holiday || info?.festivals?.length
+            ? 'is-festival'
+            : '';
         const eventHtml = events
           .map((event) => {
             const project = event.projectId ? projectById(event.projectId) : null;
@@ -1341,13 +1514,23 @@ function renderCalendar() {
           <div class="week-day-head">
             <button class="week-day-datebtn" type="button" data-action="select-day" data-date="${date}" aria-label="查看 ${fullDateLabel(
               date,
-            )} 的安排">
+            )}${info?.lunar ? `（农历${info.lunar.text}）` : ''} 的安排">
               <span class="week-day-week">${weekdayShort(date)}</span>
               <span class="week-day-date">${Number(date.slice(8, 10))}</span>
             </button>
             <button class="icon-btn small" type="button" data-action="new-event-date" data-date="${date}" aria-label="在 ${dayLabel(
               date,
             )} 新建日程">${icon('plus', 16)}</button>
+          </div>
+          <div class="week-day-lunar">
+            <span class="week-day-lunar-text ${lunarClass}">${esc(info?.shortLabel || '')}</span>
+            ${
+              info?.badge
+                ? `<span class="day-badge ${info.badge === '休' ? 'is-rest' : 'is-work'}" aria-label="${
+                    info.badge === '休' ? '休息日' : '调休上班'
+                  }">${info.badge}</span>`
+                : ''
+            }
           </div>
           <div class="week-day-events">${
             eventHtml || '<p class="week-day-empty">暂无安排</p>'
@@ -1364,6 +1547,7 @@ function renderCalendar() {
         ${controls}
       </div>
       <div class="week-scroll"><div class="week-grid">${dayColumns}</div></div>
+      <div class="week-almanac">${almanacHtml(selected)}</div>
     </div>`;
   }
 
@@ -1371,6 +1555,12 @@ function renderCalendar() {
   const grid = cells
     .map((cell) => {
       const events = eventsOn(state, cell.date);
+      const info = lunarDayBrief(cell.date);
+      const lunarClass = info?.term
+        ? 'is-term'
+        : info?.holiday || info?.festivals?.length
+          ? 'is-festival'
+          : '';
       const shown = events.slice(0, 3);
       const extra = events.length - shown.length;
       const pills = shown
@@ -1397,13 +1587,37 @@ function renderCalendar() {
       ]
         .filter(Boolean)
         .join(' ');
-      const ariaDate = `${fullDateLabel(cell.date)}${events.length ? `，${events.length} 项安排` : ''}`;
+      const ariaDate = `${fullDateLabel(cell.date)}${
+        info?.lunar ? `，农历${info.lunar.text}` : ''
+      }${info?.term ? `，${info.term}` : ''}${
+        info?.festivals?.length ? `，${info.festivals.join('、')}` : ''
+      }${info?.holiday ? `，${info.holiday.name}${info.holiday.isWork ? '调休上班' : '放假'}` : ''}${
+        events.length ? `，${events.length} 项安排` : ''
+      }`;
       return `<div class="${cellClass}" data-action="select-day" data-date="${cell.date}">
-        <button class="day-num" type="button" data-action="select-day" data-date="${
-          cell.date
-        }" aria-label="${ariaDate}" aria-pressed="${cell.date === selected}" ${
-          cell.date === today ? 'aria-current="date"' : ''
-        }><time datetime="${cell.date}">${Number(cell.date.slice(8, 10))}</time></button>
+        <div class="day-cell-head">
+          <button class="day-num" type="button" data-action="select-day" data-date="${
+            cell.date
+          }" aria-label="${ariaDate}" aria-pressed="${cell.date === selected}" ${
+            cell.date === today ? 'aria-current="date"' : ''
+          }><time datetime="${cell.date}">${Number(cell.date.slice(8, 10))}</time></button>
+          ${
+            info?.shortLabel
+              ? `<span class="day-lunar ${lunarClass}" title="${esc(
+                  `${info.lunar?.text || ''}${info.term ? ` · ${info.term}` : ''}${
+                    info.festivals?.length ? ` · ${info.festivals.join('、')}` : ''
+                  }`,
+                )}">${esc(info.shortLabel)}</span>`
+              : ''
+          }
+          ${
+            info?.badge
+              ? `<span class="day-badge ${info.badge === '休' ? 'is-rest' : 'is-work'}" aria-label="${
+                  info.badge === '休' ? '休息日' : '调休上班'
+                }">${info.badge}</span>`
+              : ''
+          }
+        </div>
         <div class="cell-events">${pills}${
           extra > 0
             ? `<button class="more-events" type="button" data-action="select-day" data-date="${cell.date}" aria-label="查看 ${dayLabel(
@@ -1490,6 +1704,7 @@ function renderCalendar() {
             selected,
           )} 新建日程">${icon('plus', 19)}</button>
         </div>
+        ${almanacHtml(selected)}
         ${dayListHtml}
         <div class="day-expense">
           <span>${icon('wallet', 15)} 当日支出</span>

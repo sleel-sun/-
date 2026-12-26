@@ -11,6 +11,8 @@ class ShijiApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 农历 / 节气 / 节假日 / 黄历数据：进程启动时加载一次，供日历与黄历卡片使用。
+        LunarEngine.init(this)
         Reminders.createChannels(this)
         // 设备重启、应用被系统回收后，AlarmManager 中的闹钟可能已经失效；启动时按当前状态重排。
         Reminders.reschedule(this, store.state.value)

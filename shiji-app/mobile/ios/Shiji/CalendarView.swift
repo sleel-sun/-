@@ -198,13 +198,18 @@ struct CalendarView: View {
                 ForEach(cells.indices, id: \.self) { index in
                     let cell = cells[index]
                     let dayEvents = grouped[cell.date] ?? []
+                    let lunar = LunarEngine.dayBrief(cell.date)
                     CalendarDayCell(
                         dayText: dayNumber(cell.date),
                         inMonth: cell.inMonth,
                         isToday: cell.date == today,
                         isSelected: cell.date == selectedDate,
                         dots: dotColors(for: dayEvents),
-                        hasEvents: !dayEvents.isEmpty
+                        hasEvents: !dayEvents.isEmpty,
+                        lunarLabel: lunar?.shortLabel ?? "",
+                        lunarTone: lunarTone(for: lunar),
+                        badge: lunar?.badge ?? "",
+                        lunarAccessibility: lunarAccessibilityText(lunar)
                     ) {
                         selectedDate = cell.date
                         anchor = cell.date
@@ -227,6 +232,38 @@ struct CalendarView: View {
     private func dayNumber(_ date: String) -> String {
         if let p = DateUtils.parseDate(date) { return String(p.d) }
         return "—"
+    }
+
+    private func lunarTone(for lunar: LunarDay?) -> LunarCellTone {
+        guard let lunar = lunar else { return .lunar }
+        if !lunar.term.isEmpty { return .term }
+        if lunar.holiday != nil || !lunar.festivals.isEmpty { return .festival }
+        return .lunar
+    }
+
+    /// 日历格的辅助功能文案：短标签、农历、节气、节日、节假日与休/班。
+    private func lunarAccessibilityText(_ lunar: LunarDay?) -> String {
+        guard let lunar = lunar else { return "" }
+        var parts: [String] = []
+        if !lunar.shortLabel.isEmpty { parts.append(lunar.shortLabel) }
+        if let info = lunar.lunar, info.text != lunar.shortLabel {
+            parts.append("农历\(info.text)")
+        }
+        if !lunar.term.isEmpty, lunar.term != lunar.shortLabel {
+            parts.append("节气\(lunar.term)")
+        }
+        for festival in lunar.festivals where festival != lunar.shortLabel && festival != lunar.term {
+            parts.append(festival)
+        }
+        if let holiday = lunar.holiday {
+            if holiday.name != lunar.shortLabel && !lunar.festivals.contains(holiday.name) {
+                parts.append(holiday.name)
+            }
+            parts.append(holiday.isWork ? "调休上班" : "休息")
+        } else if lunar.isRest {
+            parts.append("周末")
+        }
+        return parts.joined(separator: "，")
     }
 
     private func dotColors(for events: [EventItem]) -> [Color] {
@@ -321,6 +358,10 @@ struct CalendarView: View {
             }
             .cardStyle(padding: 12)
 
+            if let lunarDay = LunarEngine.dayFull(selectedDate) {
+                AlmanacCard(day: lunarDay)
+            }
+
             selectedLedgerCard
         }
     }
@@ -395,6 +436,12 @@ struct CalendarView: View {
 
 // MARK: - 月视图日期格
 
+enum LunarCellTone: Equatable {
+    case lunar
+    case term
+    case festival
+}
+
 struct CalendarDayCell: View {
     let dayText: String
     let inMonth: Bool
@@ -402,6 +449,10 @@ struct CalendarDayCell: View {
     let isSelected: Bool
     let dots: [Color]
     let hasEvents: Bool
+    let lunarLabel: String
+    let lunarTone: LunarCellTone
+    let badge: String
+    let lunarAccessibility: String
     let action: () -> Void
 
     private var numberColor: Color {
@@ -411,21 +462,57 @@ struct CalendarDayCell: View {
         return Theme.muted2.opacity(0.55)
     }
 
+    private var lunarLabelColor: Color {
+        switch lunarTone {
+        case .term: return Theme.accent
+        case .festival: return Theme.accent
+        case .lunar: return Theme.muted
+        }
+    }
+
+    private var lunarLabelWeight: Font.Weight {
+        switch lunarTone {
+        case .term: return .semibold
+        case .festival: return .medium
+        case .lunar: return .regular
+        }
+    }
+
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
-                ZStack {
-                    if isToday {
-                        Circle()
-                            .fill(Theme.accent)
-                            .frame(width: 26, height: 26)
+            VStack(spacing: 2) {
+                ZStack(alignment: .topTrailing) {
+                    ZStack {
+                        if isToday {
+                            Circle()
+                                .fill(Theme.accent)
+                                .frame(width: 26, height: 26)
+                        }
+                        Text(dayText)
+                            .font(.system(size: 14.5, weight: isToday || isSelected ? .bold : .medium, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(numberColor)
                     }
-                    Text(dayText)
-                        .font(.system(size: 14.5, weight: isToday || isSelected ? .bold : .medium, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(numberColor)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 26)
+                    if !badge.isEmpty {
+                        Text(badge)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(badge == "休" ? Theme.accent : Theme.muted)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .offset(y: -3)
+                    }
                 }
-                .frame(height: 26)
+
+                Text(lunarLabel)
+                    .font(.system(size: 10.5, weight: lunarLabelWeight))
+                    .foregroundColor(lunarLabelColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 13)
 
                 HStack(spacing: 2) {
                     ForEach(dots.indices, id: \.self) { index in
@@ -438,7 +525,7 @@ struct CalendarDayCell: View {
                 .opacity(hasEvents ? 1 : 0)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
+            .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Theme.primarySoft : Color.clear)
@@ -459,6 +546,7 @@ struct CalendarDayCell: View {
         var parts: [String] = []
         parts.append(inMonth ? dayText : "\(dayText)，非本月")
         if isToday { parts.append("今天") }
+        if !lunarAccessibility.isEmpty { parts.append(lunarAccessibility) }
         if hasEvents { parts.append("有 \(dots.count) 项或更多日程") }
         return parts.joined(separator: "，")
     }
@@ -489,6 +577,7 @@ struct WeekDayBlock: View {
             if a.start != b.start { return a.start < b.start }
             return a.createdAt < b.createdAt
         }
+        let lunar = LunarEngine.dayBrief(date)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
                 Text(DateUtils.weekdayShort(date))
@@ -498,6 +587,25 @@ struct WeekDayBlock: View {
                     .font(.system(size: 14.5, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(Theme.ink)
+                if let lunar = lunar, !lunar.shortLabel.isEmpty {
+                    Text(lunar.shortLabel)
+                        .font(.system(size: 10.5, weight: lunar.term.isEmpty && lunar.holiday == nil && lunar.festivals.isEmpty ? .medium : .semibold))
+                        .foregroundColor(lunar.term.isEmpty && lunar.holiday == nil && lunar.festivals.isEmpty ? Theme.muted : Theme.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                if let lunar = lunar, !lunar.badge.isEmpty {
+                    Text(lunar.badge)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(lunar.badge == "休" ? Theme.accent : Theme.muted)
+                        .lineLimit(1)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(lunar.badge == "休" ? Theme.accentSoft : Theme.bgSoft)
+                        )
+                }
                 if isToday {
                     PillLabel(text: "今天", fg: Theme.accent, bg: Theme.accentSoft, size: 10)
                 }
@@ -506,10 +614,12 @@ struct WeekDayBlock: View {
                     Text("无安排")
                         .font(.system(size: 11.5))
                         .foregroundColor(Theme.muted2)
+                        .lineLimit(1)
                 } else {
                     Text("\(sorted.count) 项")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(Theme.muted)
+                        .lineLimit(1)
                 }
                 Button {
                     router.newEvent(on: date)

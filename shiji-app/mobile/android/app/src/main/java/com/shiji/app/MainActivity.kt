@@ -108,8 +108,25 @@ private fun AppRoot(state: AppState, store: AppStore) {
 
     fun refreshCurrentLocation() {
         scope.launch {
-            val place = WeatherService.locate(context) ?: return@launch
+            val located = WeatherService.locate(context) ?: return@launch
+            val existing = store.state.value.settings.weather
+            val keepCity = existing != null &&
+                existing.auto &&
+                existing.name != WeatherService.CURRENT_PLACE_NAME &&
+                WeatherService.samePlace(existing, located)
+            val place = if (keepCity && existing != null) located.copy(name = existing.name) else located
             store.update { s -> s.copy(settings = s.settings.copy(weather = place)) }
+            if (keepCity) return@launch
+            // 逆地理编码放在后台补全城市名：天气卡片先出，再静默把「当前位置」换成城市名。
+            val city = WeatherService.reverseGeocodeCity(context, place.latitude, place.longitude) ?: return@launch
+            store.update { s ->
+                val saved = s.settings.weather
+                if (saved != null && WeatherService.samePlace(saved, place)) {
+                    s.copy(settings = s.settings.copy(weather = saved.copy(name = city, auto = true)))
+                } else {
+                    s
+                }
+            }
         }
     }
 
@@ -126,7 +143,7 @@ private fun AppRoot(state: AppState, store: AppStore) {
     }
     LaunchedEffect(Unit) {
         val saved = store.state.value.settings.weather
-        val following = saved == null || saved.name == WeatherService.CURRENT_PLACE_NAME
+        val following = saved == null || saved.name == WeatherService.CURRENT_PLACE_NAME || saved.auto
         if (!following) return@LaunchedEffect
         if (WeatherService.hasLocationPermission(context)) {
             refreshCurrentLocation()

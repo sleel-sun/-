@@ -725,7 +725,9 @@ struct SettingsView: View {
             cityLocating = false
             if ok {
                 cityInput = ""
-                store.showToast("已切换到当前位置", kind: .success)
+                let name = store.state.settings.weather?.name ?? ""
+                let text = (!name.isEmpty && name != WeatherService.currentPlaceName) ? "已定位到\(name)" : "已切换到当前位置"
+                store.showToast(text, kind: .success)
             } else {
                 cityError = "定位不可用：请在系统设置里允许时迹使用位置，或直接输入城市名。"
             }

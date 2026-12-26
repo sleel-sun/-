@@ -154,12 +154,25 @@
 - `reminderAt(event) = 事件基准时间 - reminder 分钟`；全天事件基准为当天 09:00，否则为 `start`；`reminder == null` 不提醒。
 - iOS：`UNUserNotificationCenter` 本地通知；Android：`AlarmManager` + `BroadcastReceiver` + `NotificationChannel`（POST_NOTIFICATIONS 运行时权限，API 33+）。每次启动、状态变更后重排全部提醒（先取消旧的再按 upcoming/全部事件排）。权限未授予时设置里开关提示去系统设置；iOS/Android 均用 `desktopNotify` 作为「系统通知」开关、`reminderSound` 控制声音。提醒音默认是品牌音「落印」：iOS 引用 Bundle 内的 `shiji-reminder.wav`，Android 用独立渠道 `shiji_reminders_chime` + `R.raw.shiji_reminder`；`reminderSound=false` 时不播放品牌音，通知仍照常弹出。规范见 `brand/sound/README.md`。
 
+## 6.1 农历、节气、节假日与黄历
+
+- **数据同源**：iOS `Shiji/LunarData.json`（随 target 打包）与 Android `app/src/main/assets/lunar_data.json` 由 `shiji-app/scripts/build-lunar-data.mjs` 生成，内容与网页端 `src/lunar-data.js` 完全一致；`shiji-app/tests/lunar.test.mjs` 会校验三端 JSON 逐字节同源。两端只读这份 JSON，不联网、不引入第三方历法库。
+- **覆盖范围**：农历、节气、黄历覆盖 1900-01-01 至 2101-12-31（数据表内部含 1899 年冬至与 2101 年节气用于相邻节气查询）；节假日为 2001–2027 年安排。表外日期 `supported=false`、`lunar=null`、`almanac=null`，仍返回星期、节假日（若有）、节日与相邻节气；界面应显示公历信息并提示「农历数据未覆盖」。
+- **入口**：`lunarDayBrief(date)` 返回轻量信息（月历格 / 周视图用）；`lunarDayFull(date)` 在轻量信息上附加 `almanac`（日面板 / 黄历卡用）；`lunarDate(date)` 只取农历；`isLunarSupported(date)` 判断范围。非法日期（空、格式不符、2 月 30 日等）返回 `null`。
+- **轻量字段**：`date`、`weekday`(0=周日…6=周六)、`weekdayName`、`supported`、`lunar{year,month,day,isLeap,yearGanZhi,zodiac,monthGanZhi,dayGanZhi,monthName,monthLabel,dayName,text}`、`term`、`prevTerm/nextTerm{name,date,days}`、`solarFestivals`、`lunarFestivals`、`lunarOtherFestivals`、`festivals`（三者去重合并）、`holiday{name,isWork}`、`isRest`、`isWorkday`、`badge`（`休` / `班` / 空）、`shortLabel`。
+- **`shortLabel` 优先级**：节气 > 节假日名 > 公历节日 > 农历节日 > 其他农历节日（寒食 / 春社 / 秋社）> 农历初一显示月名（正月 / 二月…冬月 / 腊月，闰月加「闰」）> 农历日名（初一…三十）。`isRest`：有节假日安排时取 `!isWork`，否则周六 / 周日为休息；`badge` 仅在节假日安排表内出现。
+- **节日补充**：除夕按「腊月廿九 / 三十且次日进入下一农历年」判定；寒食节为清明前一日；春社 / 秋社为立春 / 立秋后第 `40 + (4 - 当日日干序)` 天（日干序为 0..9，负值加 10）。闰月不套用农历节日表。
+- **干支算法**：日干支 `offset = floor(UTC 正午 JDN) - 11`，`dayGan = offset mod 10`，`dayZhi = offset mod 12`（mod 结果归一到 0..9 / 0..11）；年干支以立春（每年第 3 个节气）为界，立春前用上一年；月干支以 12 个「节」（立春、惊蛰、清明、立夏、芒种、小暑、立秋、白露、寒露、立冬、大雪、小寒）为界，立春后为正月（`monthIndex=0`），小寒后、立春前为第 11 月，大雪后、小寒前为第 10 月；`monthGan = (monthIndex + ((yearGan % 5 + 1) * 2) % 10) % 10`，`monthZhi = (monthIndex + 2) % 12`。农历年的 `yearGanZhi` 与生肖按农历年 `(lunarYear - 4)` 取，与月 / 日干支的立春年可能不同。
+- **黄历字段**（`almanac`）：`dayGanZhi`、`monthGanZhi`、`yi[]`、`ji[]`、`jiShen[]`、`xiongSha[]`、`chong`（冲支）、`chongGan`、`chongGanTie`、`chongShengXiao`、`chongDesc`（如 `(戊辰)龙`）、`sha`、`tianShen`、`tianShenType`（黄道 / 黑道）、`tianShenLuck`（吉 / 凶）、`zhiXing`（建除十二神）、`naYin`、`pengZuGan`、`pengZuZhi`、`xi`、`fu`、`fuAlt`、`cai`、`yangGui`、`yinGui`、`tai`、`monthTai`（闰月为空）、`taiSui`、`taiSuiMonth`、`taiSuiYear`、`xiu`、`xiuLuck`、`wuXingGan`、`wuXingZhi`。取值与网页端 `src/lunar.js` 逐字段一致，参考用例见 `tests/lunar.test.mjs`（2026-12-26、2026-12-22、2026-10-01、2025-07-25）。
+- **显示**：月历格依次为公历日、农历 / 节气 / 节日（`shortLabel`）、休 / 班徽标、日程条目；今日与选中态沿用原样式。日面板在标题下展示黄历卡：农历（含年 / 月 / 日干支与生肖）、节气与相邻节气倒计时、休 / 班状态、宜 / 忌 chips、冲煞 / 值神 / 建除 / 纳音 / 星宿 / 五行 / 彭祖百忌 / 方位 / 胎神 / 太岁，可折叠「更多」。周视图在日期下显示农历，并在周列表下方附当天黄历摘要。所有黄历文案标注「传统民俗参考」。
+- **数据表结构**（便于原生实现）：`minYear=1900`、`maxYear=2101`、`years[203]`（每年农历编码）、`cny[203]`、`terms[203]`（每年 24 节气日序，`terms[0]` 为 1899 年）、`holidays`（`yyyy-MM-dd -> [name, isWork]`，894 条）、`solarFestivals`、`lunarFestivals`、`lunarOtherFestivals`、`dayYiJi` / `dayShenSha` 压缩字符串、`yiJi` / `shenSha` 字典、`gan` / `zhi` / `shengXiao` / `chong` / `chongGan` / `chongGanTie` / `sha` / `tianShen` / `tianShenType` / `tianShenTypeLuck` / `zhiTianShenOffset` / `zhiXing` / `naYin` / `pengZuGan` / `pengZuZhi` / `wuXingGan` / `wuXingZhi` / `position*` / `xiu` / `xiuLuck` 等查表。若原生端不方便解析压缩串，可在构建脚本里改为直接输出展开后的映射（但需同步更新网页端读取逻辑）。
+
 ## 7. 页面与功能
 
 底栏 5 个 tab：**总览、日历、项目、账本、知识**；每个页面顶栏右侧：**助手**（气泡图标）与**设置**（齿轮图标）。底部导航上方悬浮「+」快捷新建 FAB（弹出面板：新建日程 / 记一笔 / 新建项目 / 新建笔记）。
 
 1. **总览**：顶部日期与副标题；天气卡（见 4）；今日日程卡（今日事件列表：时间、标题、项目色点、完成勾选、点开编辑，空态文案，右上 + 新建）；本月账目卡（本月支出/收入、预算进度条，超支用 accent 色；支出分类占比最多 5 类 + 条形）；项目进度卡（项目名、状态、进度条、任务 x/y、已花费/预算），点进项目详情。
-2. **日历**：月视图，周一起始（表头 一 二 三 四 五 六 日），可切换月份、回到今天；有事件的日期显示圆点；选中日期下显示当天日程与当天账目；点日期/「+」在该日新建日程；事件可勾选完成、点开编辑/删除。
+2. **日历**：月视图，周一起始（表头 一 二 三 四 五 六 日），可切换月份、回到今天；每格显示公历日、农历 / 节气 / 节日与法定节假日「休 / 班」徽标，有事件的日期显示圆点；选中日期下显示当天日程、当天黄历卡与当天账目；点日期/「+」在该日新建日程；事件可勾选完成、点开编辑/删除。黄历字段、算法、覆盖范围与显示规则见 6.1。
 3. **项目**：列表卡片（名称、状态标签、描述摘要、进度条、任务 x/y、已花/预算，超预算变 accent），右上 + 新建；详情：编辑/删除项目、状态、预算、起止日期、进度、任务清单（勾选、显示「完成于 HH:mm」、添加/编辑/删除任务，任务含起止日期）、甘特图（横向可滚动：项目条 + 各任务条 + 今天竖线），甘特图区块可「导出甘特图」为 PNG 图片（文件名 `甘特图_{项目名}_{today}.png`，通过系统分享或保存）。新建/编辑表单：名称、描述、状态、颜色 6 选 1、预算、起止日期。项目位置（见 4.1）：Web 在项目编辑表单里提供「项目位置」区；iOS / Android 在项目详情页提供「项目位置」区。均可「获取当前位置」、手填位置名称，定位后「选择导航」/「重新定位」/「清除位置」。
 4. **账本**：月份切换；本月支出/收入/预算剩余汇总；搜索框（备注/分类/项目/标签）与项目筛选；按日期分组的账目列表（分类、备注、标签 chip、金额、项目）；+ 记一笔/编辑/删除：类型（支出/收入）、金额、分类、日期、关联项目、备注、标签；支出构成环形图（自绘 Canvas / SwiftUI Shape）；「报销明细」：按起止日期与标签筛选支出，实时显示笔数与合计，导出 UTF-8 CSV（列：序号,日期,分类,项目,标签,备注,金额（元）；末行合计；文件名 `报销明细表_{from}_{to}[_{tag}].csv`）。
 5. **知识**：搜索框；栏目筛选 chips（全部 + 各栏目）；标签 chips；排序（最近更新 / 最近创建 / 标题排序）；置顶优先；列表项（标题、摘要、栏目、标签、日期）；新建/编辑页：标题、栏目（建议列表 + 自定义）、标签（逗号/空格分隔或 chips）、关联项目、正文、Markdown 预览切换、置顶、删除；简单 Markdown 渲染（标题、无序/有序列表、引用、代码块、行内代码、粗体、斜体、删除线、链接、分隔线）。

@@ -459,10 +459,31 @@ private fun WeatherSection(state: AppState, store: AppStore) {
                 try {
                     val found = WeatherService.locate(context)
                     if (found != null) {
-                        store.update { it.copy(settings = it.settings.copy(weather = found)) }
-                        cityInput = found.name
+                        val existing = store.state.value.settings.weather
+                        val keepCity = existing != null &&
+                            existing.auto &&
+                            existing.name != WeatherService.CURRENT_PLACE_NAME &&
+                            WeatherService.samePlace(existing, found)
+                        val place = if (keepCity && existing != null) found.copy(name = existing.name) else found
+                        store.update { it.copy(settings = it.settings.copy(weather = place)) }
+                        cityInput = place.name
                         saved = true
-                        toast(context, "已切换到当前位置")
+                        if (!keepCity) {
+                            val city = WeatherService.reverseGeocodeCity(context, place.latitude, place.longitude)
+                            if (city != null) {
+                                store.update { s ->
+                                    val cur = s.settings.weather
+                                    if (cur != null && WeatherService.samePlace(cur, place)) {
+                                        s.copy(settings = s.settings.copy(weather = cur.copy(name = city, auto = true)))
+                                    } else {
+                                        s
+                                    }
+                                }
+                                cityInput = city
+                            }
+                        }
+                        val name = store.state.value.settings.weather?.name
+                        toast(context, if (!name.isNullOrBlank() && name != WeatherService.CURRENT_PLACE_NAME) "已定位到$name" else "已切换到当前位置")
                     } else {
                         error = "暂时无法获取当前位置，请检查系统定位服务。"
                     }

@@ -21,7 +21,7 @@
 ## 能做什么
 
 - **总览**：今天要做什么、近 7 天支出、本月预算、分类占比、项目进度，一页看完；顶部显示当前天气与未来 5 天预报（Open-Meteo）。
-- **日历**：按月 / 按周查看安排，点选日期查看当天日程与支出，点空白处直接在该日新建日程。
+- **日历**：按月 / 按周查看安排，点选日期查看当天日程与支出，点空白处直接在该日新建日程；月历与周视图显示农历、节气、节日和法定节假日「休 / 班」徽标，日面板附黄历卡（宜忌、冲煞、值神、建除、纳音、星宿、彭祖百忌、方位与胎神），四端一致。
 - **项目**：周期、状态、预算、任务清单，进度自动汇总；任务可设起止日期，可在「清单 / 甘特图」之间切换，甘特图支持日 / 周刻度、状态筛选、自动排期和单项目 PNG 导出。
 - **账本**：收支、分类、关联项目、标签、搜索与筛选，预算超支变色提醒，右侧支出构成环图；「报销明细」按日期与标签筛选并导出 UTF-8 CSV（四端一致）。
 - **日程提醒**：准时 / 提前 5、15、30 分钟 / 1 小时 / 1 天提醒；应用内弹窗（稍后提醒、标记完成、编辑）、系统通知与「落印」品牌提示音；顶栏铃铛显示未来 7 天待触发提醒。
@@ -35,12 +35,12 @@
 
 ## 下载
 
-最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.6.0）：
+最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.7.0）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 15 / 2.6.0 |
-| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.6.0（build 10），真机需用 AltStore / Sideloadly / TrollStore 重签 |
+| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 16 / 2.7.0 |
+| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.7.0（build 11），真机需用 AltStore / Sideloadly / TrollStore 重签 |
 | `Shiji-macOS-arm64.dmg` | macOS Apple Silicon 磁盘映像（ad-hoc 签名，「时印」品牌安装器） |
 | `Shiji-macOS-x64.dmg` | macOS Intel 磁盘映像 |
 | `Shiji-macOS-arm64.zip` / `Shiji-macOS-x64.zip` | macOS 直接解压版 |

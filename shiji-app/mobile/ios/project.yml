@@ -26,8 +26,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app
-        MARKETING_VERSION: 2.6.0
-        CURRENT_PROJECT_VERSION: 10
+        MARKETING_VERSION: 2.7.0
+        CURRENT_PROJECT_VERSION: 11
         INFOPLIST_FILE: Shiji/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Shiji/Shiji.entitlements
@@ -50,8 +50,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app.widget
-        MARKETING_VERSION: 2.6.0
-        CURRENT_PROJECT_VERSION: 10
+        MARKETING_VERSION: 2.7.0
+        CURRENT_PROJECT_VERSION: 11
         INFOPLIST_FILE: ShijiWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: ShijiWidget/ShijiWidget.entitlements

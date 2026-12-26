@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.Geocoder
 import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
@@ -20,6 +21,7 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 import kotlin.coroutines.resume
 
 /* ---------- 天气数据模型（WMO 代码 → 中文描述与图标名） ---------- */
@@ -163,7 +165,44 @@ object WeatherService {
         val lat = location.latitude
         val lng = location.longitude
         if (lat.isNaN() || lng.isNaN() || kotlin.math.abs(lat) > 90 || kotlin.math.abs(lng) > 180) return null
-        return Place(CURRENT_PLACE_NAME, lat, lng)
+        return Place(CURRENT_PLACE_NAME, lat, lng, auto = true)
+    }
+
+    /** 「北京市」→「北京」；只去掉末尾的「市」，其余保持原样。 */
+    fun cleanCityName(raw: String?): String? {
+        var name = raw?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        if (name.isEmpty()) return null
+        name = name.take(40)
+        if (name.length > 2 && name.endsWith("市")) name = name.dropLast(1)
+        return name.ifEmpty { null }
+    }
+
+    private fun reverseGeocodeUrl(latitude: Double, longitude: Double): String =
+        "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=$latitude&longitude=$longitude&localityLanguage=zh"
+
+    private fun fetchReverseGeocodeName(latitude: Double, longitude: Double): String? = try {
+        val raw = requestJson(reverseGeocodeUrl(latitude, longitude))
+        listOf("city", "locality", "principalSubdivision")
+            .asSequence()
+            .map { cleanCityName(raw.optString(it)) }
+            .firstOrNull { it != null }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * 设备坐标 → 城市名。先用系统 Geocoder（多数国产 ROM 内置中文结果），
+     * 没有结果再走 BigDataCloud 逆地理编码；都失败返回 null，调用方保留「当前位置」。
+     */
+    suspend fun reverseGeocodeCity(context: Context, latitude: Double, longitude: Double): String? = withContext(Dispatchers.IO) {
+        val systemName = runCatching {
+            if (!Geocoder.isPresent()) return@runCatching null
+            val geocoder = Geocoder(context.applicationContext, Locale.getDefault())
+            @Suppress("DEPRECATION")
+            val address = geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
+            cleanCityName(address?.locality) ?: cleanCityName(address?.subAdminArea) ?: cleanCityName(address?.adminArea)
+        }.getOrNull()
+        systemName ?: fetchReverseGeocodeName(latitude, longitude)
     }
 
     /**
@@ -255,7 +294,14 @@ object WeatherService {
     fun saveCache(context: Context, cache: WeatherCache) {
         try {
             val o = JSONObject()
-                .put("place", JSONObject().put("name", cache.place.name).put("latitude", cache.place.latitude).put("longitude", cache.place.longitude))
+                .put(
+                    "place",
+                    JSONObject()
+                        .put("name", cache.place.name)
+                        .put("latitude", cache.place.latitude)
+                        .put("longitude", cache.place.longitude)
+                        .apply { if (cache.place.auto) put("auto", true) },
+                )
                 .put("forecast", forecastToJson(cache.forecast))
                 .put("fetchedAt", cache.fetchedAt)
             prefs(context).edit().putString(CACHE_KEY, o.toString()).apply()
@@ -364,6 +410,7 @@ object WeatherService {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
                 useCaches = false
+                instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/json")
             }
             val status = conn.responseCode

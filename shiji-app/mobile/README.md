@@ -1,6 +1,6 @@
 # 时迹 · 原生移动端（iOS SwiftUI / Android Jetpack Compose）
 
-手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS 与 Android 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月/周）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、操作卡片确认后新增日程 / 项目 / 任务 / 记账、引用笔记、工作区概览、存为笔记）与笔记 AI 动作（摘要 / 润色 / 起标题 / 标签 / 续写，需手动应用）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
+手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS 与 Android 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月 / 周；农历、节气、节日、节假日休 / 班徽标与黄历卡）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、操作卡片确认后新增日程 / 项目 / 任务 / 记账、引用笔记、工作区概览、存为笔记）与笔记 AI 动作（摘要 / 润色 / 起标题 / 标签 / 续写，需手动应用）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
 
 共同契约见 [`NATIVE_SPEC.md`](NATIVE_SPEC.md)（字段、校验、同步合并、颜色 token、页面功能）。
 
@@ -11,7 +11,7 @@ mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.6.0）
+│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.7.0）
 │  ├─ Shared/WidgetSnapshot.swift    App Group 共享快照（组件展示用，App 与扩展都编译）
 │  ├─ ShijiWidget/               WidgetKit 桌面组件（ShijiWidget.swift / Info.plist / entitlements）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
@@ -24,17 +24,19 @@ mobile/
 │     ├─ AssistantView.swift SettingsView.swift            助手、设置
 │     ├─ EventEditorView.swift TransactionEditorView.swift
 │     ├─ ProjectEditorView.swift NoteEditorView.swift     新建/编辑表单
+│     ├─ Lunar.swift LunarData.json LunarViews.swift      农历/节气/节假日/黄历引擎与卡片
 │     ├─ MarkdownView.swift Theme.swift Components.swift Rows.swift FlowLayout.swift
 └─ android/                      原生 Android（Kotlin + Jetpack Compose）
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.6.0 (15)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.7.0 (16)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
          └─ java/com/shiji/app/
             ├─ Data.kt Seed.kt Store.kt Theme.kt       模型/规范化、示例、状态与持久化
+            ├─ Lunar.kt                                农历/节气/节假日/黄历引擎
             ├─ SyncClient.kt WeatherService.kt AiClient.kt
             ├─ Reminders.kt ReminderReceiver.kt         AlarmManager + 系统通知
             ├─ MainActivity.kt ShijiApplication.kt
@@ -43,7 +45,8 @@ mobile/
                                  ProjectDetailScreen、LedgerScreen、KnowledgeScreen、
                                  NoteDetailScreen、AssistantScreen、SettingsScreen、
                                  QuickAddSheet、EventEditor、TransactionEditor、
-                                 ProjectEditor、NoteEditor、Components、Forms、Cards、Markdown
+                                 ProjectEditor、NoteEditor、Components、Forms、Cards、Markdown、
+                                 LunarCard（黄历卡片）
 ```
 
 ## 构建

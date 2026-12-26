@@ -114,16 +114,24 @@ fun OverviewScreen(
         if (upcoming.isNotEmpty()) append(" · 前方还有 ${upcoming.size} 项")
     }
 
-    // 天气：进入页面、切换城市或点刷新时加载；失败保留旧缓存并提示
-    var weatherLoad by remember { mutableStateOf<WeatherLoad?>(null) }
-    var weatherLoading by remember { mutableStateOf(true) }
+    // 天气：先用缓存同步出卡片，再后台静默刷新；切回总览时不闪加载态
+    val initialPlace = WeatherService.weatherPlace(state.settings)
+    val initialCache = remember { WeatherService.loadCache(context)?.takeIf { WeatherService.samePlace(it.place, initialPlace) } }
+    var weatherLoad by remember {
+        mutableStateOf(initialCache?.let { WeatherLoad(initialPlace, it, null) })
+    }
+    var weatherLoading by remember { mutableStateOf(initialCache == null) }
     var weatherTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.settings.weather, weatherTick) {
-        weatherLoading = true
+        weatherLoading = weatherLoad == null || weatherTick > 0
         weatherLoad = try {
             WeatherService.load(context, state, force = weatherTick > 0)
         } catch (e: Exception) {
-            WeatherLoad(WeatherService.weatherPlace(state.settings), null, e.message ?: "天气加载失败，请稍后再试。")
+            WeatherLoad(
+                WeatherService.weatherPlace(state.settings),
+                weatherLoad?.cache ?: initialCache,
+                e.message ?: "天气加载失败，请稍后再试。",
+            )
         }
         weatherLoading = false
     }

@@ -65,7 +65,10 @@ export function normalizePlace(raw) {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
   const name = String(raw.name ?? '').trim().slice(0, 40) || '当前位置';
-  return { name, latitude, longitude };
+  const place = { name, latitude, longitude };
+  // auto=true 表示这个地点跟随设备定位（名字解析成城市后仍要自动跟随）。
+  if (raw.auto === true) place.auto = true;
+  return place;
 }
 
 export function samePlace(a, b) {
@@ -82,6 +85,7 @@ export function placeFromCoords(coords) {
     name: CURRENT_PLACE_NAME,
     latitude: coords.latitude,
     longitude: coords.longitude,
+    auto: true,
   });
 }
 
@@ -261,4 +265,36 @@ export async function fetchForecast(place, options = {}) {
   if (!normalized) throw new Error('地点信息无效。');
   const raw = await requestJson(buildForecastUrl(normalized), options);
   return normalizeForecast(raw);
+}
+
+export const REVERSE_GEOCODE_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
+
+export function buildReverseGeocodeUrl(place) {
+  const url = new URL(REVERSE_GEOCODE_URL);
+  url.searchParams.set('latitude', String(place.latitude));
+  url.searchParams.set('longitude', String(place.longitude));
+  url.searchParams.set('localityLanguage', 'zh');
+  return url.toString();
+}
+
+// 把逆地理编码返回的地名整理成简短城市名：「北京市」→「北京」。
+export function cleanCityName(raw) {
+  let name = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!name) return '';
+  if (name.length > 2 && name.endsWith('市')) name = name.slice(0, -1);
+  return name;
+}
+
+// 经纬度 → 城市名；失败时返回 null，调用方保留「当前位置」兜底。
+export async function reverseGeocodeCity(place, options = {}) {
+  const normalized = normalizePlace(place);
+  if (!normalized) return null;
+  try {
+    const raw = await requestJson(buildReverseGeocodeUrl(normalized), { timeoutMs: 6000, ...options });
+    const name =
+      cleanCityName(raw?.city) || cleanCityName(raw?.locality) || cleanCityName(raw?.principalSubdivision);
+    return name || null;
+  } catch {
+    return null;
+  }
 }

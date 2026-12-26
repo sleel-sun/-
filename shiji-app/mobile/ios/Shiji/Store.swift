@@ -361,14 +361,16 @@ final class Store: ObservableObject {
 
     func refreshWeatherIfNeeded(force: Bool = false) async {
         let place = state.settings.weather ?? ShijiConst.defaultWeatherPlace
-        let key = WeatherService.placeKey(place)
         let now = DateUtils.nowMs()
 
         if !force {
-            if let current = forecast, current.placeKey == key, now - current.fetchedAt < WeatherService.cacheTTL {
+            if let current = forecast,
+               WeatherService.samePlace(latitude: current.latitude, longitude: current.longitude, place),
+               now - current.fetchedAt < WeatherService.cacheTTL {
                 return
             }
-            if forecast == nil, let cached = weatherService.loadCache(), cached.placeKey == key {
+            if forecast == nil, let cached = weatherService.loadCache(),
+               WeatherService.samePlace(latitude: cached.latitude, longitude: cached.longitude, place) {
                 forecast = cached
                 if now - cached.fetchedAt < WeatherService.cacheTTL { return }
             }
@@ -383,22 +385,34 @@ final class Store: ObservableObject {
             weatherService.saveCache(fresh)
         } catch {
             weatherError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            if forecast == nil, let cached = weatherService.loadCache(), cached.placeKey == key {
+            if forecast == nil, let cached = weatherService.loadCache(),
+               WeatherService.samePlace(latitude: cached.latitude, longitude: cached.longitude, place) {
                 forecast = cached
             }
         }
     }
 
-    func setWeatherPlace(_ place: Place?) async {
-        updateSettings { $0.weather = Normalizer.normalizePlace(place) }
-        forecast = nil
+    /// keepForecast：坐标没变时保留当前天气卡片，后台静默刷新，避免整张卡片闪成加载态。
+    func setWeatherPlace(_ place: Place?, keepForecast: Bool = false) async {
+        let normalized = Normalizer.normalizePlace(place)
+        updateSettings { $0.weather = normalized }
         weatherError = nil
+        if keepForecast, let current = forecast, let normalized,
+           WeatherService.samePlace(latitude: current.latitude, longitude: current.longitude, normalized) {
+            if current.placeName != normalized.name {
+                forecast?.placeName = normalized.name
+                if let updated = forecast { weatherService.saveCache(updated) }
+            }
+            await refreshWeatherIfNeeded(force: false)
+            return
+        }
+        forecast = nil
         await refreshWeatherIfNeeded(force: true)
     }
 
     private static let weatherAutoAskedKey = "shiji.weather.auto.v1"
 
-    /// 取一次设备定位并保存为天气地点（名称「当前位置」）。定位失败或未授权返回 false。
+    /// 取一次设备定位并保存为天气地点：先用「当前位置」立即显示天气，再在后台把名称补成城市名。
     @discardableResult
     func setWeatherToCurrentLocation() async -> Bool {
         guard let location = await locationProvider.requestOnce() else { return false }
@@ -409,7 +423,23 @@ final class Store: ObservableObject {
             longitude: location.coordinate.longitude
         )
         guard Normalizer.normalizePlace(place) != nil else { return false }
-        await setWeatherPlace(place)
+        let previous = state.settings.weather
+        let knownCity = previous?.id == "current"
+            && previous?.name != WeatherService.currentPlaceName
+            && (previous.map { WeatherService.samePlace($0, place) } ?? false)
+        let initial = knownCity
+            ? Place(id: "current", name: previous?.name ?? WeatherService.currentPlaceName,
+                    latitude: place.latitude, longitude: place.longitude)
+            : place
+        await setWeatherPlace(initial, keepForecast: true)
+        if knownCity { return true }
+        if let city = await WeatherService.cityName(for: location) {
+            let saved = state.settings.weather
+            if let saved, saved.id == "current", WeatherService.samePlace(saved, place) {
+                let named = Place(id: "current", name: city, latitude: saved.latitude, longitude: saved.longitude)
+                await setWeatherPlace(named, keepForecast: true)
+            }
+        }
         return true
     }
 
@@ -417,7 +447,7 @@ final class Store: ObservableObject {
     /// 用户自己选过城市的不动；系统里拒绝过定位的不再追问；跟随「当前位置」的每次启动静默刷新。
     func autoLocateWeatherIfNeeded() async {
         let saved = state.settings.weather
-        let following = saved == nil || saved?.name == WeatherService.currentPlaceName
+        let following = saved == nil || saved?.name == WeatherService.currentPlaceName || saved?.id == "current"
         guard following else { return }
         let status = locationProvider.authorizationStatus
         if status == .denied || status == .restricted { return }
