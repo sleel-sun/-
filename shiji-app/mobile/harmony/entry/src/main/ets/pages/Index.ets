@@ -1,6 +1,7 @@
 import { Nav, Route, Routes } from '../common/Nav';
 import { colors, Palette, FONT_XS, FONT_SM, FONT_MD, FONT_LG, FONT_XL, SPACE_SM, SPACE_MD, SPACE_LG, SPACE_XL, RADIUS_XL, RADIUS_PILL } from '../common/Theme';
 import { Icon, IconButton } from '../common/Components';
+import { Shortcuts } from '../common/Shortcuts';
 import { todayStr, fullDateLabel, weekdayLong } from '../core/DateUtils';
 import { OverviewPage } from '../views/OverviewPage';
 import { CalendarPage } from '../views/CalendarPage';
@@ -25,12 +26,43 @@ struct Index {
   @State routes: Route[] = [new Route(Routes.overview)];
   @State showQuickAdd: boolean = false;
   @StorageLink('storeVersion') storeVersion: number = 0;
+  @StorageLink('shijiShortcut') @Watch('onShortcutChanged') shortcut: string = '';
 
   aboutToAppear(): void {
     Nav.bind(() => {
       this.routes = Nav.snapshot();
     });
     this.routes = Nav.snapshot();
+    this.consumeShortcut();
+  }
+
+  onShortcutChanged(): void {
+    this.consumeShortcut();
+  }
+
+  // 桌面长按快捷方式：先回到总览，再推入对应新建页（返回键回总览）
+  private consumeShortcut(): void {
+    const kind: string = this.shortcut;
+    if (kind === '') {
+      return;
+    }
+    this.shortcut = '';
+    let route: Route | null = null;
+    if (kind === Shortcuts.EVENT) {
+      route = new Route(Routes.eventEdit, '', todayStr());
+    } else if (kind === Shortcuts.TX) {
+      route = new Route(Routes.transactionEdit);
+    } else if (kind === Shortcuts.PROJECT) {
+      route = new Route(Routes.projectEdit);
+    } else if (kind === Shortcuts.NOTE) {
+      route = new Route(Routes.noteEdit);
+    }
+    if (route === null) {
+      return;
+    }
+    this.showQuickAdd = false;
+    Nav.reset(new Route(Routes.overview));
+    Nav.push(route);
   }
 
   private currentName(): string {

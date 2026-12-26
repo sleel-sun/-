@@ -263,7 +263,13 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.22), value: store.toast?.id)
         .shijiTheme(store)
-        .onAppear { openPendingReminderEvent() }
+        .onAppear {
+            openPendingReminderEvent()
+            openPendingShortcut()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shijiShortcut)) { _ in
+            openPendingShortcut()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .shijiOpenEvent)) { note in
             if let id = note.object as? String {
                 ReminderScheduler.pendingOpenEventId = nil
@@ -283,6 +289,21 @@ struct RootView: View {
         guard let id = ReminderScheduler.pendingOpenEventId else { return }
         ReminderScheduler.pendingOpenEventId = nil
         router.sheet = .eventEditor(id)
+    }
+
+    /// 长按桌面图标的快捷方式：冷启动记在 ShijiShortcuts.pending，等 RootView 出现后打开对应新建页。
+    private func openPendingShortcut() {
+        guard let shortcut = ShijiShortcuts.consume() else { return }
+        switch shortcut {
+        case .newEvent:
+            router.newEvent()
+        case .newTransaction:
+            router.newTransaction()
+        case .newProject:
+            router.sheet = .projectEditor(nil)
+        case .newNote:
+            router.newNote()
+        }
     }
 
     @ViewBuilder

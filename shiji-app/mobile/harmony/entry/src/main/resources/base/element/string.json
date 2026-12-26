@@ -1,8 +1,36 @@
 {
   "string": [
-    { "name": "module_desc", "value": "时迹：日程、项目与费用" },
-    { "name": "EntryAbility_desc", "value": "时迹主界面" },
-    { "name": "EntryAbility_label", "value": "时迹" },
-    { "name": "perm_location_reason", "value": "用于在项目位置中记录当前地点并获取当地天气" }
+    {
+      "name": "module_desc",
+      "value": "时迹：日程、项目与费用"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "时迹主界面"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "时迹"
+    },
+    {
+      "name": "perm_location_reason",
+      "value": "用于在项目位置中记录当前地点并获取当地天气"
+    },
+    {
+      "name": "shortcut_new_event",
+      "value": "新建日程"
+    },
+    {
+      "name": "shortcut_new_tx",
+      "value": "记一笔"
+    },
+    {
+      "name": "shortcut_new_project",
+      "value": "新建项目"
+    },
+    {
+      "name": "shortcut_new_note",
+      "value": "新建笔记"
+    }
   ]
 }

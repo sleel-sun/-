@@ -2,4 +2,8 @@
     <string name="app_name">时迹</string>
     <string name="widget_name">时迹 · 今日</string>
     <string name="widget_desc">今天的安排与本月预算，一眼看完。</string>
+    <string name="shortcut_new_event">新建日程</string>
+    <string name="shortcut_new_tx">记一笔</string>
+    <string name="shortcut_new_project">新建项目</string>
+    <string name="shortcut_new_note">新建笔记</string>
 </resources>

@@ -4,6 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Store } from '../core/Store';
 import { Lunar } from '../core/Lunar';
 import { Reminders } from '../core/Reminders';
+import { Shortcuts } from '../common/Shortcuts';
 
 const DOMAIN = 0x0001;
 const TAG = 'Shiji';
@@ -15,6 +16,21 @@ export default class EntryAbility extends UIAbility {
     Store.init(this.context);
     Lunar.init(this.context);
     Reminders.init(this.context);
+    this.dispatchShortcut(want);
+  }
+
+  // 热启动：App 已在后台/前台时点桌面快捷方式，系统走 onNewWant
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.dispatchShortcut(want);
+  }
+
+  // 桌面长按快捷方式：把 kind 放进 AppStorage，Index 页面监听后打开对应的新建页
+  private dispatchShortcut(want: Want): void {
+    const shortcut: string = Shortcuts.parse(want);
+    if (shortcut === '') {
+      return;
+    }
+    AppStorage.setOrCreate<string>(Shortcuts.STORE_KEY, shortcut);
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {

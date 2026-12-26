@@ -38,6 +38,41 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.shiji.app.shortcut.newEvent</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>新建日程</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>calendar.badge.plus</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.shiji.app.shortcut.newTransaction</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>记一笔</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>yensign.circle</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.shiji.app.shortcut.newProject</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>新建项目</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>folder.badge.plus</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.shiji.app.shortcut.newNote</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>新建笔记</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>square.and.pencil</string>
+		</dict>
+	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

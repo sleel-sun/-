@@ -1,0 +1,64 @@
+{
+  "shortcuts": [
+    {
+      "shortcutId": "new_event",
+      "label": "$string:shortcut_new_event",
+      "icon": "$media:shortcut_event",
+      "wants": [
+        {
+          "bundleName": "com.shiji.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "shijiShortcut": "event"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "new_tx",
+      "label": "$string:shortcut_new_tx",
+      "icon": "$media:shortcut_tx",
+      "wants": [
+        {
+          "bundleName": "com.shiji.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "shijiShortcut": "tx"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "new_project",
+      "label": "$string:shortcut_new_project",
+      "icon": "$media:shortcut_project",
+      "wants": [
+        {
+          "bundleName": "com.shiji.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "shijiShortcut": "project"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "new_note",
+      "label": "$string:shortcut_new_note",
+      "icon": "$media:shortcut_note",
+      "wants": [
+        {
+          "bundleName": "com.shiji.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "shijiShortcut": "note"
+          }
+        }
+      ]
+    }
+  ]
+}

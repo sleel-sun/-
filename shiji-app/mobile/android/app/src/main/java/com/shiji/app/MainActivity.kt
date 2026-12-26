@@ -1,6 +1,7 @@
 package com.shiji.app
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +52,17 @@ import kotlinx.coroutines.launch
  *  - 主题完全由 state.settings.theme 决定，切换后 ShijiTheme 与系统栏图标即时更新。
  */
 class MainActivity : ComponentActivity() {
+    // 桌面长按快捷方式触发的动作；AppRoot 消费后置空。
+    private val pendingShortcut = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 冷启动：从桌面快捷方式拉起时 action 是 SHORTCUT_*，读完就把 intent 还原成 MAIN，
+        // 避免配置变化/进程恢复重放同一个快捷方式。
+        pendingShortcut.value = Shortcuts.parse(intent)
+        if (pendingShortcut.value != null) setIntent(Intent(Intent.ACTION_MAIN))
 
         val store = (application as ShijiApplication).store
         // 默认开启「系统通知」：Android 13+ 首次启动主动申请通知权限，否则提醒根本弹不出来。
@@ -72,9 +81,16 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightNavigationBars = !dark
             }
             ShijiTheme(dark = dark) {
-                AppRoot(state = state, store = store)
+                AppRoot(state = state, store = store, pendingShortcut = pendingShortcut)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 热启动：App 已在后台/前台时点桌面快捷方式，系统走 onNewIntent（launchMode=singleTask）。
+        Shortcuts.parse(intent)?.let { pendingShortcut.value = it }
+        setIntent(Intent(Intent.ACTION_MAIN))
     }
 
     override fun onRequestPermissionsResult(
@@ -102,7 +118,7 @@ private const val PREFIX_PROJECT = "project:"
 private const val PREFIX_NOTE = "note:"
 
 @Composable
-private fun AppRoot(state: AppState, store: AppStore) {
+private fun AppRoot(state: AppState, store: AppStore, pendingShortcut: MutableState<String?>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -219,6 +235,20 @@ private fun AppRoot(state: AppState, store: AppStore) {
     fun openNote(id: String?) {
         noteId = id
         noteOpen = true
+    }
+
+    // 桌面快捷方式（长按图标）：消费一次即清空，按 kind 打开对应新建表单。
+    val shortcut = pendingShortcut.value
+    LaunchedEffect(shortcut) {
+        if (shortcut == null) return@LaunchedEffect
+        pendingShortcut.value = null
+        quickAddOpen = false
+        when (shortcut) {
+            Shortcuts.KEY_EVENT -> openEvent(null, todayStr())
+            Shortcuts.KEY_TX -> openTx(null, todayStr())
+            Shortcuts.KEY_PROJECT -> openProject(null)
+            Shortcuts.KEY_NOTE -> openNote(null)
+        }
     }
 
     val sheetOpen = quickAddOpen || eventOpen || txOpen || projectOpen || taskOpen || noteOpen

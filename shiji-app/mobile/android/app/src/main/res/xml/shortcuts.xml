@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 长按桌面图标出现的快捷方式：每个快捷方式用独立 action 拉起 MainActivity，冷/热启动都由 Shortcuts.parse 解析。 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_event"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_event"
+        android:shortcutShortLabel="@string/shortcut_new_event"
+        android:shortcutLongLabel="@string/shortcut_new_event">
+        <intent
+            android:action="com.shiji.app.action.SHORTCUT_NEW_EVENT"
+            android:targetPackage="com.shiji.app"
+            android:targetClass="com.shiji.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_tx"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tx"
+        android:shortcutShortLabel="@string/shortcut_new_tx"
+        android:shortcutLongLabel="@string/shortcut_new_tx">
+        <intent
+            android:action="com.shiji.app.action.SHORTCUT_NEW_TX"
+            android:targetPackage="com.shiji.app"
+            android:targetClass="com.shiji.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_project"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_project"
+        android:shortcutShortLabel="@string/shortcut_new_project"
+        android:shortcutLongLabel="@string/shortcut_new_project">
+        <intent
+            android:action="com.shiji.app.action.SHORTCUT_NEW_PROJECT"
+            android:targetPackage="com.shiji.app"
+            android:targetClass="com.shiji.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/shortcut_new_note"
+        android:shortcutLongLabel="@string/shortcut_new_note">
+        <intent
+            android:action="com.shiji.app.action.SHORTCUT_NEW_NOTE"
+            android:targetPackage="com.shiji.app"
+            android:targetClass="com.shiji.app.MainActivity" />
+    </shortcut>
+</shortcuts>
