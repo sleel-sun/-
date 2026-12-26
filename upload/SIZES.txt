@@ -1,0 +1,5 @@
+Shiji-Harmony-unsigned.hap 1650837
+Shiji-iOS-unsigned.ipa 2215497
+Shiji-macOS-arm64.dmg 122054570
+Shiji-macOS-x64.dmg 129197264
+app-debug.apk 16828363
