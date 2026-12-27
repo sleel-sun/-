@@ -52,22 +52,59 @@ jobs:
     # 改用 Intel 镜像（macos-26-intel，同一 Xcode 26 工具链）避开 arm64 池的容量瓶颈。
     runs-on: macos-26-intel
     timeout-minutes: 35
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: shiji-app/mobile/ios
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          # 直接取官方预编译包，避开 Intel 镜像上 brew 现场编译（约 9 分钟）。
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.45.4/xcodegen.zip
+          unzip -q -o xcodegen.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Build iOS app (unsigned)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO: ${{ github.repository }}
         run: |
           set -o pipefail
+          LOG="$RUNNER_TEMP/ios-build.log"
+          : > "$LOG"
+          # 后台每 20 秒把日志推到 build-logs 分支，作业超时/被取消时也能看到卡在哪一步。
+          (
+            cd "$RUNNER_TEMP"
+            rm -rf logpush && mkdir logpush && cd logpush
+            git init -q
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -q --orphan build-logs
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPO}.git"
+            while true; do
+              sleep 20
+              cp "$LOG" ios-build.log 2>/dev/null || true
+              git add ios-build.log || true
+              git commit -q -m "ios build log" || true
+              git push -q -f origin HEAD:build-logs 2>/dev/null || true
+            done
+          ) &
+          PUB=$!
+          build_rc=0
           xcodebuild -project Shiji.xcodeproj -scheme Shiji -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee -a "$RUNNER_TEMP/ios-build.log" | tail -120
+            SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile \
+            build 2>&1 | tee -a "$LOG" | tail -120 || build_rc=$?
+          kill "$PUB" 2>/dev/null || true
+          ( cd "$RUNNER_TEMP/logpush" && cp "$LOG" ios-build.log && git add ios-build.log && git commit -q -m "ios build log final" && git push -q -f origin HEAD:build-logs ) 2>/dev/null || true
+          exit "$build_rc"
       - name: Extract iOS build errors
         if: failure()
         run: |
