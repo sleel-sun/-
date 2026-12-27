@@ -139,10 +139,20 @@ struct TransactionRow: View {
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundColor(Theme.ink)
                         .lineLimit(1)
-                    Text(metaText)
-                        .font(.system(size: 11.5))
-                        .foregroundColor(Theme.muted)
-                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        Text(metaText)
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Theme.muted)
+                            .lineLimit(1)
+                        if !transaction.attachments.isEmpty {
+                            Image(systemName: "paperclip")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(Theme.muted2)
+                            Text("\(transaction.attachments.count)")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(Theme.muted2)
+                        }
+                    }
                     if !transaction.tags.isEmpty {
                         HStack(spacing: 4) {
                             ForEach(Array(transaction.tags.prefix(3)), id: \.self) { tag in

@@ -10,7 +10,7 @@
 mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
-├─ harmony/                      HarmonyOS 原生（ArkTS / ArkUI Stage 模型，com.shiji.app 2.8.0）
+├─ harmony/                      HarmonyOS 原生（ArkTS / ArkUI Stage 模型，com.shiji.app 2.8.1）
 │  ├─ ARCHITECTURE.md            工程结构、页面映射与构建说明
 │  ├─ AppScope/                  app.json5 与全局图标
 │  └─ entry/src/main/
@@ -26,7 +26,7 @@ mobile/
 │                                Reimbursement / Knowledge / NoteDetail / Assistant /
 │                                Settings 与各编辑页
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.8.0）
+│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.8.1）
 │  ├─ Shared/WidgetSnapshot.swift    App Group 共享快照（组件展示用，App 与扩展都编译）
 │  ├─ ShijiWidget/               WidgetKit 桌面组件（ShijiWidget.swift / Info.plist / entitlements）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
@@ -45,7 +45,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.8.0 (17)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.8.1 (18)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
@@ -136,7 +136,7 @@ hvigorw assembleHap --mode module -p module=entry@default -p product=default -p 
 
 - 本机（Linux，无 Xcode / JDK）不直接编译移动端；iOS 与 Android 代码由 GitHub Actions 的 Build Apps 工作流编译，桌面组件未在真机 / 模拟器上放置验证（无界面环境）。HarmonyOS 端已在本机用 Command Line Tools 6.1.1.280 实测 `assembleHap` 通过（产物 `entry-default-unsigned.hap`，约 1.6 MB），未在真机 / 模拟器上安装运行。
 - 桌面组件需要 iOS 主 App 与 `ShijiWidget` 扩展使用同一签名 Team 并开启 App Group；CI 的未签名构建只编译不签 entitlements。
-- 原生端不做笔记 / 账目附件上传/下载，只保留并透传附件元数据（`files` 恒为 `{}`，与 Web 端的附件内容存储互不影响）；从 Web 端同步来的账目附件文件名会出现在原生端导出的报销明细 CSV「附件」列。
+- iOS 端账目附件：记一笔 / 编辑账目页可「添加照片」（PhotosUI `PhotosPicker`，图片转 JPEG 后保存）或「添加文件」（`fileImporter`，可选与 Web 端 `ATTACHMENT_ACCEPT` 对应的图片 / PDF / Office / 文本等，最多 8 个、单个不超过 10 MB），附件文件按 `<id>/<安全文件名>` 存在 `Application Support/Shiji/attachments/`，支持缩略图与 Quick Look 预览，账本列表显示回形针与数量；保存时清理被移除且不再被引用的文件，取消或未保存退出时清理本次新增文件；同步时先 GET 云端 `files`、再 POST 合并并上传云端缺少的附件，随后下载被引用但本机没有的附件（`files` 字段格式与 Web 端一致，单文件 dataURL 载荷同 Web）；JSON 备份导出 / 导入包含附件文件内容。Android / HarmonyOS 原生端仍只保留并透传账目附件元数据（`files` 恒为 `{}`），笔记附件在原生端同样只透传；从 Web 端或 iOS 同步来的账目附件文件名会出现在各端导出的报销明细 CSV「附件」列。
 - AI 为一次性请求（非流式），显示完整回复；不支持的接口会返回中文错误。助手回复中的「可执行操作」会以卡片列出，点「确认执行」才写入，点「忽略」不写入；笔记 AI 结果不会自动覆盖原文，需点「应用」并保存。
 - 数据在各端本地存储里各自保存，不共享本地文件；跨端需要在设置里登录同一同步服务器账号。提醒只在应用进程存活时按 AlarmManager / 本地通知调度，无开机广播重排。
 - 已删除旧的 Capacitor 外壳（`mobile/scripts/`、`capacitor.config.json`、`www/` 与相关依赖）。

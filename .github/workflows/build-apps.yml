@@ -376,11 +376,10 @@ jobs:
           把日程、项目、账目、笔记、知识库与 AI 助手放在一起的本地优先日程应用。
 
           ### 本次更新
-          - 账目附件：记账时可给每笔账目添加照片 / 文档附件（每笔最多 8 个、单个不超过 10 MB，存于本机 IndexedDB，可预览图片或下载文件）；账本列表显示附件数量并可按附件名搜索；报销明细 CSV 新增「附件」列，附件文件名按顿号拼接写入对应明细行；备份与多端同步包含账目附件，原生端透传附件元数据。
-          - 提醒通知在应用图标上显示未读数量角标：提醒发出后图标显示未读提醒数，打开应用或点开通知即清零；Android 通知 `setNumber`、iOS 通知 `badge` 与 `setBadgeCount`、HarmonyOS `setBadgeNumber`、Web PWA `navigator.setAppBadge` 与 macOS Dock 角标五端一致。
-          - 桌面长按图标快捷方式：Android / iOS / HarmonyOS 长按应用图标可直接「新建日程 / 记一笔 / 新建项目 / 新建笔记」。
-          - 手机端保持真原生应用：iOS（SwiftUI）、Android（Kotlin + Jetpack Compose）、HarmonyOS（ArkTS / ArkUI Stage 模型）均实现日程、项目（含甘特图与导出）、账本（含标签、附件元数据与报销导出）、知识库、AI 助手、天气、提醒与账号同步。
-          - 版本号 2.8.0：Android versionCode 17、iOS build 12、HarmonyOS versionCode 2080000；Web PWA 缓存更新至 v23。
+          - iOS 记一笔 / 编辑账目新增附件：可在账目表单里直接「添加照片」或「添加文件」（每笔最多 8 个、单个不超过 10 MB），支持缩略图与 Quick Look 预览；账本列表显示回形针与附件数量；删除附件或删除账目时会清理不再被引用的本地文件。
+          - iOS 附件存储与互通：附件文件保存在本机 Application Support/Shiji/attachments/；账号同步先拉取云端 `files` 再上传云端缺少的附件、推送后下载新附件；JSON 备份导出 / 导入包含附件文件内容；与 Web 端 / 桌面端附件互通，报销明细 CSV 的「附件」列照常输出附件文件名。
+          - 其余端：Android / HarmonyOS 原生端账目附件仍透传元数据与报销明细「附件」列（暂未加入原生上传）；Web / macOS 端功能不变。
+          - 版本号 2.8.1：Android versionCode 18、iOS build 13、HarmonyOS versionCode 2080100；Web PWA 缓存更新至 v24。
 
           ### 下载
           - `shiji-android-debug.apk` — Android 原生应用（Jetpack Compose），调试签名安装包

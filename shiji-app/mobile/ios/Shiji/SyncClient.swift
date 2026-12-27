@@ -138,6 +138,7 @@ struct SyncAuthResult {
 struct SyncCloudResult {
     var version: Int
     var state: SyncedState?
+    var files: [String: JSONValue] = [:]
 }
 
 // MARK: - 同步引擎（等价于 Web 版 sync-merge.js）
@@ -318,8 +319,8 @@ final class SyncClient {
 
     init() {
         let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 30
-        config.timeoutIntervalForResource = 60
+        config.timeoutIntervalForRequest = 60
+        config.timeoutIntervalForResource = 300
         config.waitsForConnectivity = false
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.urlSession = URLSession(configuration: config)
@@ -404,11 +405,16 @@ final class SyncClient {
         return try handleSyncResponse(data: data, status: status)
     }
 
-    func push(serverUrl: String, token: String, state: SyncedState) async throws -> SyncCloudResult {
+    func push(
+        serverUrl: String,
+        token: String,
+        state: SyncedState,
+        files: [String: JSONValue] = [:]
+    ) async throws -> SyncCloudResult {
         guard let url = URL(string: serverUrl + "/api/sync") else {
             throw SyncFailure("同步服务器地址无效，请填写以 http:// 或 https:// 开头的地址。")
         }
-        let payload = SyncPushBody(state: state, files: [:])
+        let payload = SyncPushBody(state: state, files: files)
         guard let body = try? JSONEncoder().encode(payload) else {
             throw SyncFailure("无法构造同步请求。")
         }
@@ -426,7 +432,7 @@ final class SyncClient {
         guard let response = try? JSONDecoder().decode(SyncHTTPResponse.self, from: data) else {
             throw SyncFailure("同步服务器返回的数据格式不正确。")
         }
-        return SyncCloudResult(version: response.version ?? 0, state: response.state)
+        return SyncCloudResult(version: response.version ?? 0, state: response.state, files: response.files ?? [:])
     }
 
     // MARK: 底层请求
@@ -434,7 +440,7 @@ final class SyncClient {
     private func perform(url: URL, method: String, body: Data?, token: String?) async throws -> (Data, Int) {
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 30
+        request.timeoutInterval = 60
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body = body {
             request.httpBody = body
@@ -477,12 +483,14 @@ private struct SyncPushBody: Codable {
 private struct SyncHTTPResponse: Decodable {
     var version: Int?
     var state: SyncedState?
+    var files: [String: JSONValue]?
 
-    enum CodingKeys: String, CodingKey { case version, state }
+    enum CodingKeys: String, CodingKey { case version, state, files }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = (try? c.decodeIfPresent(Int.self, forKey: .version)) ?? nil
         state = (try? c.decodeIfPresent(SyncedState.self, forKey: .state)) ?? nil
+        files = (try? c.decodeIfPresent([String: JSONValue].self, forKey: .files)) ?? nil
     }
 }

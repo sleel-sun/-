@@ -35,16 +35,16 @@
 
 ## 下载
 
-最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.8.0）：
+最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.8.1）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 17 / 2.8.0 |
-| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.8.0（build 12），真机需用 AltStore / Sideloadly / TrollStore 重签 |
+| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 18 / 2.8.1 |
+| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.8.1（build 13），真机需用 AltStore / Sideloadly / TrollStore 重签 |
 | `Shiji-macOS-arm64.dmg` | macOS Apple Silicon 磁盘映像（ad-hoc 签名，「时印」品牌安装器） |
 | `Shiji-macOS-x64.dmg` | macOS Intel 磁盘映像 |
 | `Shiji-macOS-arm64.zip` / `Shiji-macOS-x64.zip` | macOS 直接解压版 |
-| `Shiji-Harmony-unsigned.hap` | 鸿蒙原生应用（ArkTS / ArkUI Stage 模型），未签名 HAP，2.8.0（versionCode 2080000），真机安装需用 DevEco Studio 自动签名或自有证书签名后 `hdc install` |
+| `Shiji-Harmony-unsigned.hap` | 鸿蒙原生应用（ArkTS / ArkUI Stage 模型），未签名 HAP，2.8.1（versionCode 2080100），真机安装需用 DevEco Studio 自动签名或自有证书签名后 `hdc install` |
 
 macOS 包为 ad-hoc 签名、未公证：首次打开请右键「打开」；若提示「无法验证开发者」或「已损坏」，执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。iOS 16.0+，Android 8.0+（minSdk 26）。
 

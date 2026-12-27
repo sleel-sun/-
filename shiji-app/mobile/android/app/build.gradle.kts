@@ -12,8 +12,8 @@ android {
         applicationId = "com.shiji.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.8.0"
+        versionCode = 18
+        versionName = "2.8.1"
     }
 
     buildTypes {

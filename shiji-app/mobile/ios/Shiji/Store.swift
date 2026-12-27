@@ -35,6 +35,8 @@ final class Store: ObservableObject {
     private let aiClient: AIClient
     private var saveTask: Task<Void, Never>? = nil
     private var toastTask: Task<Void, Never>? = nil
+    /// 最近一次 parseBackup 读出的附件文件，applyImported 时写入本机。
+    private var pendingImportFiles: [JSONValue] = []
 
     // MARK: - 初始化
 
@@ -65,6 +67,8 @@ final class Store: ObservableObject {
         if !hadState {
             saveNow()
         }
+        // 清理上次异常退出可能遗留的、不再被任何记录引用的附件文件。
+        AttachmentStore.pruneUnreferenced(transactions: initial.transactions, notes: initial.notes)
         WidgetBridge.publish(initial)
         if initial.settings.desktopNotify {
             reminders.requestAuthorization { [weak self] _ in
@@ -723,7 +727,7 @@ final class Store: ObservableObject {
         syncMessage = "已退出登录，本机数据保持不变。"
     }
 
-    /// 登录后的第一次同步：优先 POST（本地 state 与云端合并）；若返回 state 为空则先 GET 再推送。
+    /// 同步：先 GET 云端（含附件 files），再 POST 合并（带上云端还缺的附件），应用合并结果并下载新附件。
     private func performSync(loginFallback: Bool) async {
         guard syncSession.isLoggedIn else {
             syncError = "请先登录同步账号。"
@@ -734,20 +738,24 @@ final class Store: ObservableObject {
         var local = state
         SyncEngine.ensureSyncState(&local)
         do {
+            let cloud = try await syncClient.fetch(serverUrl: server, token: token)
+            let localSynced = SyncEngine.buildSyncedState(local)
+            let uploadFiles = AttachmentStore.uploadFiles(local: local, existing: cloud.files)
             var result = try await syncClient.push(
                 serverUrl: server,
                 token: token,
-                state: SyncEngine.buildSyncedState(local)
+                state: localSynced,
+                files: uploadFiles
             )
             if loginFallback, result.state == nil {
-                let fetched = try await syncClient.fetch(serverUrl: server, token: token)
-                if let cloud = fetched.state {
-                    result = fetched
+                if cloud.state != nil {
+                    result = cloud
                 } else {
                     result = try await syncClient.push(
                         serverUrl: server,
                         token: token,
-                        state: SyncEngine.buildSyncedState(local)
+                        state: localSynced,
+                        files: uploadFiles
                     )
                 }
             }
@@ -758,6 +766,10 @@ final class Store: ObservableObject {
             let next = SyncEngine.applySyncedState(local: local, cloud: merged)
             state = next
             snapshot = SyncEngine.captureSnapshot(next)
+            // 下载云端新附件（跳过本机已有的），再清理不再被引用的本机文件。
+            let finalFiles = result.files.isEmpty ? cloud.files : result.files
+            AttachmentStore.pullRemoteFiles(finalFiles, transactions: next.transactions, notes: next.notes)
+            AttachmentStore.pruneUnreferenced(transactions: next.transactions, notes: next.notes)
             saveNow()
             reminders.rebuild(events: state.events, settings: state.settings)
             syncSession.version = result.version
@@ -807,7 +819,20 @@ final class Store: ObservableObject {
             return nil
         }
         obj["exportedAt"] = ISO8601DateFormatter().string(from: Date())
-        obj["files"] = [String: Any]()
+        var files: [[String: Any]] = []
+        for id in AttachmentStore.referencedIds(transactions: state.transactions, notes: state.notes) {
+            guard let meta = AttachmentStore.findMeta(id: id, transactions: state.transactions, notes: state.notes),
+                  let data = AttachmentStore.loadData(id: id) else { continue }
+            let mime = meta.type.isEmpty ? "application/octet-stream" : meta.type
+            files.append([
+                "id": id,
+                "name": meta.name,
+                "type": mime,
+                "size": data.count,
+                "data": "data:\(mime);base64,\(data.base64EncodedString())"
+            ])
+        }
+        obj["files"] = files
         return try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
@@ -828,6 +853,7 @@ final class Store: ObservableObject {
         if imported.settings.ai.apiKey.trimmed.isEmpty {
             imported.settings.ai.apiKey = state.settings.ai.apiKey
         }
+        pendingImportFiles = AttachmentStore.backupFiles(from: data)
         return Normalizer.normalizeState(imported)
     }
 
@@ -836,8 +862,11 @@ final class Store: ObservableObject {
     func applyImported(_ imported: AppState) -> String {
         let now = DateUtils.nowMs()
         replaceAll(with: imported, importedSync: true, settingsChanged: true, now: now)
+        let installed = AttachmentStore.installBackupFiles(pendingImportFiles)
+        pendingImportFiles = []
         clearChat()
-        return "备份已导入：\(state.projects.count) 个项目、\(state.events.count) 项日程、\(state.transactions.count) 笔账目、\(state.notes.count) 篇笔记。"
+        let base = "备份已导入：\(state.projects.count) 个项目、\(state.events.count) 项日程、\(state.transactions.count) 笔账目、\(state.notes.count) 篇笔记。"
+        return installed > 0 ? "\(base)附件 \(installed) 个。" : base
     }
 
     /// 恢复示例数据：整库替换为示例；旧记录写 tombstone、新记录 revision = now，settingsUpdatedAt 视差异更新。
@@ -847,6 +876,7 @@ final class Store: ObservableObject {
         fresh.settings.ai.apiKey = state.settings.ai.apiKey
         fresh.settings.weather = state.settings.weather
         replaceAll(with: fresh, importedSync: false, settingsChanged: true, now: now)
+        AttachmentStore.clearAllFiles()
         clearChat()
     }
 
@@ -856,6 +886,7 @@ final class Store: ObservableObject {
         var empty = AppState()
         empty.settings = state.settings
         replaceAll(with: empty, importedSync: false, settingsChanged: false, now: now)
+        AttachmentStore.clearAllFiles()
         clearChat()
     }
 

@@ -1,4 +1,7 @@
 import SwiftUI
+import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
 // MARK: - 记一笔 / 编辑账目
 
@@ -23,6 +26,16 @@ struct TransactionEditorView: View {
     @State private var loaded = false
     @State private var showDeleteConfirm = false
     @FocusState private var amountFocused: Bool
+    @State private var attachments: [JSONValue] = []
+    @State private var addedAttachmentIds: Set<String> = []
+    @State private var removedAttachmentIds: Set<String> = []
+    @State private var pickedPhotos: [PhotosPickerItem] = []
+    @State private var showPhotoPicker = false
+    @State private var showFileImporter = false
+    @State private var previewURL: URL? = nil
+    @State private var attachmentError = ""
+    @State private var attachmentBusy = false
+    @State private var committed = false
 
     init(transactionId: String?) {
         self.transactionId = transactionId
@@ -38,6 +51,7 @@ struct TransactionEditorView: View {
                     amountCard
                     categoryCard
                     detailCard
+                    attachmentCard
                     projectCard
                     if !errorText.isEmpty {
                         NoticeText(text: errorText, isError: true)
@@ -79,6 +93,31 @@ struct TransactionEditorView: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("删除后无法恢复，预算与统计会同步扣除这笔金额。")
+            }
+            .photosPicker(
+                isPresented: $showPhotoPicker,
+                selection: $pickedPhotos,
+                maxSelectionCount: attachmentRemaining,
+                matching: .images
+            )
+            .fileImporter(
+                isPresented: $showFileImporter,
+                allowedContentTypes: AttachmentStore.importContentTypes,
+                allowsMultipleSelection: true
+            ) { result in
+                importFiles(result)
+            }
+            .quickLookPreview($previewURL)
+            .onChange(of: pickedPhotos) { items in
+                guard !items.isEmpty else { return }
+                let batch = items
+                pickedPhotos = []
+                Task { await importPhotos(batch) }
+            }
+            .onDisappear {
+                if !committed {
+                    for id in addedAttachmentIds { AttachmentStore.delete(id: id) }
+                }
             }
         }
         .shijiTheme(store)
@@ -239,6 +278,269 @@ struct TransactionEditorView: View {
         )
     }
 
+    // MARK: 附件
+
+    private var attachmentRemaining: Int {
+        max(0, AttachmentStore.maxCount - attachments.count)
+    }
+
+    private struct AttachmentRowModel: Identifiable {
+        let index: Int
+        let meta: ShijiAttachment?
+        var id: String { "att-\(index)-" + (meta?.id ?? "invalid") }
+    }
+
+    private var attachmentRows: [AttachmentRowModel] {
+        attachments.enumerated().map { index, value in
+            AttachmentRowModel(index: index, meta: ShijiAttachment(json: value))
+        }
+    }
+
+    private var attachmentCard: some View {
+        let full = attachmentRemaining == 0
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text("附件")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(Theme.muted)
+                Spacer(minLength: 4)
+                Text("\(attachments.count)/\(AttachmentStore.maxCount)")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(Theme.muted2)
+            }
+            HStack(spacing: 8) {
+                Button {
+                    attachmentError = ""
+                    showPhotoPicker = true
+                } label: {
+                    Label("添加照片", systemImage: "photo.on.rectangle")
+                }
+                .buttonStyle(SmallPlainButtonStyle())
+                .disabled(attachmentBusy || full)
+                .opacity(attachmentBusy || full ? 0.45 : 1)
+
+                Button {
+                    attachmentError = ""
+                    showFileImporter = true
+                } label: {
+                    Label("添加文件", systemImage: "paperclip")
+                }
+                .buttonStyle(SmallPlainButtonStyle())
+                .disabled(attachmentBusy || full)
+                .opacity(attachmentBusy || full ? 0.45 : 1)
+            }
+            if attachments.isEmpty {
+                Text("可添加照片或文档（如发票、收据、行程单）。")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.muted2)
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(attachmentRows) { row in
+                        attachmentRow(row)
+                    }
+                }
+            }
+            if attachmentBusy {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                    Text("正在处理附件…")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Theme.muted)
+                }
+            }
+            if !attachmentError.isEmpty {
+                Text(attachmentError)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(Theme.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("单个文件不超过 10 MB，最多 8 个；先保存在本机，开启同步后随账目同步到其他端。")
+                .font(.system(size: 11))
+                .foregroundColor(Theme.muted2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .fill(Theme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .strokeBorder(Theme.line, lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private func attachmentRow(_ row: AttachmentRowModel) -> some View {
+        HStack(spacing: 8) {
+            if let meta = row.meta {
+                Button {
+                    openPreview(meta)
+                } label: {
+                    HStack(spacing: 10) {
+                        AttachmentThumbView(meta: meta)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(meta.name)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(Theme.ink)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(attachmentSubtitle(meta))
+                                .font(.system(size: 11))
+                                .foregroundColor(Theme.muted2)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                HStack(spacing: 10) {
+                    Image(systemName: "questionmark.square.dashed")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundColor(Theme.muted)
+                        .frame(width: 42, height: 42)
+                    Text("附件信息不完整")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Button {
+                removeAttachment(at: row.index)
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 17))
+                    .foregroundColor(Theme.muted2)
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("移除附件")
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.bgSoft)
+        )
+    }
+
+    private func attachmentSubtitle(_ meta: ShijiAttachment) -> String {
+        let kindLabel = meta.kind == "image" ? "图片" : "文件"
+        let base = "\(kindLabel) · \(AttachmentStore.fileSizeLabel(meta.size))"
+        return AttachmentStore.exists(id: meta.id) ? base : "\(base) · 本机暂无文件"
+    }
+
+    private func openPreview(_ meta: ShijiAttachment) {
+        guard let url = AttachmentStore.fileURL(for: meta.id) else {
+            attachmentError = "「\(meta.name)」的文件不在本机，连接同步后会自动下载。"
+            return
+        }
+        attachmentError = ""
+        previewURL = url
+    }
+
+    private func removeAttachment(at index: Int) {
+        guard index >= 0, index < attachments.count else { return }
+        if let meta = ShijiAttachment(json: attachments[index]) {
+            if addedAttachmentIds.contains(meta.id) {
+                addedAttachmentIds.remove(meta.id)
+                AttachmentStore.delete(id: meta.id)
+            } else {
+                removedAttachmentIds.insert(meta.id)
+            }
+        }
+        attachments.remove(at: index)
+        attachmentError = ""
+    }
+
+    @discardableResult
+    private func addAttachment(data: Data, name: String, type: String) -> Bool {
+        if let error = AttachmentStore.validate(name: name, type: type, size: data.count, existingCount: attachments.count) {
+            attachmentError = error
+            return false
+        }
+        let meta = AttachmentStore.makeMeta(name: name, type: type, size: data.count)
+        do {
+            try AttachmentStore.save(data: data, meta: meta)
+            attachments.append(meta.jsonValue)
+            addedAttachmentIds.insert(meta.id)
+            attachmentError = ""
+            return true
+        } catch {
+            attachmentError = "附件保存失败，请重试。"
+            return false
+        }
+    }
+
+    private func importFiles(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure:
+            attachmentError = "选择文件失败，请重试。"
+        case .success(let urls):
+            for url in urls {
+                guard attachments.count < AttachmentStore.maxCount else {
+                    attachmentError = "每笔账目最多保存 \(AttachmentStore.maxCount) 个附件。"
+                    break
+                }
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                let name = url.lastPathComponent
+                do {
+                    let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
+                    if let size = values.fileSize, size > AttachmentStore.maxBytes {
+                        attachmentError = AttachmentStore.validate(name: name, type: "", size: size, existingCount: attachments.count)
+                            ?? "「\(name)」超过 \(AttachmentStore.fileSizeLabel(AttachmentStore.maxBytes))，请压缩后再添加。"
+                        continue
+                    }
+                    let type = values.contentType?.preferredMIMEType ?? "application/octet-stream"
+                    let data = try Data(contentsOf: url)
+                    addAttachment(data: data, name: name, type: type)
+                } catch {
+                    attachmentError = "读取「\(name)」失败，请重试。"
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func importPhotos(_ items: [PhotosPickerItem]) async {
+        guard !items.isEmpty else { return }
+        attachmentBusy = true
+        defer { attachmentBusy = false }
+        var failures = 0
+        for (offset, item) in items.enumerated() {
+            if attachments.count >= AttachmentStore.maxCount { break }
+            let stamp = Int(Date().timeIntervalSince1970)
+            var name = "照片-\(stamp)-\(offset + 1).jpg"
+            var type = "image/jpeg"
+            if let contentType = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }) {
+                if let mime = contentType.preferredMIMEType { type = mime }
+                if let ext = contentType.preferredFilenameExtension {
+                    name = "照片-\(stamp)-\(offset + 1).\(ext)"
+                }
+            }
+            guard let raw = try? await item.loadTransferable(type: Data.self), !raw.isEmpty else {
+                failures += 1
+                continue
+            }
+            var data = raw
+            if let image = UIImage(data: raw), let jpeg = image.jpegData(compressionQuality: 0.85) {
+                data = jpeg
+                name = "照片-\(stamp)-\(offset + 1).jpg"
+                type = "image/jpeg"
+            }
+            if !addAttachment(data: data, name: name, type: type) {
+                failures += 1
+            }
+        }
+        if failures > 0, attachmentError.isEmpty {
+            attachmentError = "有 \(failures) 个附件添加失败，请重试。"
+        }
+    }
+
     // MARK: 归属项目
 
     private var projectCard: some View {
@@ -301,7 +603,13 @@ struct TransactionEditorView: View {
 
     private func performDelete() {
         guard let id = transactionId else { return }
+        let removedIds = (store.state.transactions.first { $0.id == id }?.attachments ?? [])
+            .compactMap { AttachmentStore.attachmentId($0) }
         store.deleteTransaction(id)
+        let stillUsed = Set(AttachmentStore.referencedIds(transactions: store.state.transactions, notes: store.state.notes))
+        for fileId in removedIds where !stillUsed.contains(fileId) {
+            AttachmentStore.delete(id: fileId)
+        }
         store.showToast("账目已删除", kind: .info)
         dismiss()
     }
@@ -319,11 +627,13 @@ struct TransactionEditorView: View {
             date = tx.date
             note = tx.note
             tagsText = tx.tags.joined(separator: " ")
+            attachments = tx.attachments
         } else {
             type = "expense"
             category = ShijiConst.categoryList("expense").first ?? "餐饮"
             date = router.draftTransactionDate ?? DateUtils.todayStr()
             projectId = router.draftTransactionProjectId ?? ""
+            attachments = []
         }
     }
 
@@ -375,10 +685,19 @@ struct TransactionEditorView: View {
             date: date,
             note: note.trimmed,
             tags: Normalizer.normalizeTags([tagsText]),
-            attachments: existing?.attachments ?? [],
+            attachments: attachments,
             createdAt: existing?.createdAt ?? DateUtils.nowMs()
         )
         store.upsertTransaction(item)
+        committed = true
+        let stillUsed = Set(AttachmentStore.referencedIds(transactions: store.state.transactions, notes: store.state.notes))
+        for id in removedAttachmentIds {
+            if !stillUsed.contains(id) {
+                AttachmentStore.delete(id: id)
+            }
+        }
+        removedAttachmentIds.removeAll()
+        addedAttachmentIds.removeAll()
         errorText = ""
         store.showToast(existing == nil ? "已记一笔" : "账目已更新", kind: .success)
         dismiss()
