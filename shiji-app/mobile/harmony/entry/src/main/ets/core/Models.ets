@@ -80,6 +80,7 @@ export interface Transaction {
   projectId: string | null;
   tags: string[];
   note: string;
+  attachments: Attachment[];
   createdAt: number;
 }
 
@@ -179,6 +180,7 @@ export const NOTE_MAX_TITLE: number = 120;
 export const NOTE_MAX_CONTENT: number = 20000;
 export const NOTE_TAG_MAX: number = 8;
 export const NOTE_ATTACHMENT_MAX: number = 8;
+export const TRANSACTION_ATTACHMENT_MAX: number = 8;
 
 // 笔记排序选项（与 model.js NOTE_SORT_OPTIONS 对齐，供知识库页面使用）
 export const NOTE_SORT_OPTIONS: StatusOption[] = [

@@ -412,7 +412,12 @@ export function createSyncServer(options = {}) {
       const mergedState = existing?.state
         ? mergeSyncStates(existing.state, incomingState)
         : incomingState;
-      const mergedFiles = mergeSyncFiles(existing?.files || {}, incomingFiles, mergedState.notes);
+      const mergedFiles = mergeSyncFiles(
+        existing?.files || {},
+        incomingFiles,
+        mergedState.notes,
+        mergedState.transactions,
+      );
       const digest = (stateValue, filesValue) =>
         createHash('sha256')
           .update(stableStringify(stateValue))

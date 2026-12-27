@@ -251,7 +251,7 @@ struct ReimbursementExportView: View {
         store.showToast("报销明细表已导出，共 \(list.count) 笔支出", kind: .success)
     }
 
-    /// CSV 列：序号,日期,分类,项目,标签,备注,金额（元）。
+    /// CSV 列：序号,日期,分类,项目,标签,备注,金额（元）,附件。
     private func buildCSV(
         _ list: [TransactionItem],
         from: String,
@@ -266,7 +266,7 @@ struct ReimbursementExportView: View {
         lines.append("标签,\(Self.csvCell(tag.isEmpty ? "全部支出" : tag, protectFormula: true))")
         lines.append("导出时间,\(Self.csvCell(exportTime))")
         lines.append(",")
-        lines.append("序号,日期,分类,项目,标签,备注,金额（元）")
+        lines.append("序号,日期,分类,项目,标签,备注,金额（元）,附件")
         for (index, tx) in list.enumerated() {
             var project = "未关联项目"
             if let name = store.projectName(tx.projectId), !name.isEmpty {
@@ -279,12 +279,13 @@ struct ReimbursementExportView: View {
                 Self.csvCell(project, protectFormula: true),
                 Self.csvCell(tx.tags.joined(separator: " "), protectFormula: true),
                 Self.csvCell(tx.note, protectFormula: true),
-                Self.money2(tx.amount)
+                Self.money2(tx.amount),
+                Self.csvCell(tx.attachmentNames.joined(separator: "、"), protectFormula: true)
             ]
             lines.append(columns.joined(separator: ","))
         }
         let total = DateUtils.roundMoney(list.reduce(0) { $0 + $1.amount })
-        lines.append("合计（\(list.count) 笔）,,,,,,\(Self.money2(total))")
+        lines.append("合计（\(list.count) 笔）,,,,,,\(Self.money2(total)),")
         return lines.joined(separator: "\r\n")
     }
 

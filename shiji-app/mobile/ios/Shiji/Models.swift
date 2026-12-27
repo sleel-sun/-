@@ -440,6 +440,8 @@ struct TransactionItem: Codable, Identifiable, Equatable {
     var date: String
     var note: String
     var tags: [String]
+    /// 账目附件元数据：本端不管理附件文件，原样透传给 Web 端。
+    var attachments: [JSONValue]
     var createdAt: Int64
 
     init(
@@ -451,6 +453,7 @@ struct TransactionItem: Codable, Identifiable, Equatable {
         date: String,
         note: String = "",
         tags: [String] = [],
+        attachments: [JSONValue] = [],
         createdAt: Int64
     ) {
         self.id = id
@@ -461,11 +464,22 @@ struct TransactionItem: Codable, Identifiable, Equatable {
         self.date = date
         self.note = note
         self.tags = tags
+        self.attachments = attachments
         self.createdAt = createdAt
     }
 
+    /// 附件文件名，供报销明细表「附件」列使用。
+    var attachmentNames: [String] {
+        attachments.compactMap { value in
+            guard case .object(let object) = value,
+                  case .string(let rawName) = object["name"] else { return nil }
+            let name = rawName.trimmed
+            return name.isEmpty ? nil : name
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, type, amount, category, projectId, date, note, tags, createdAt
+        case id, type, amount, category, projectId, date, note, tags, attachments, createdAt
     }
 
     init(from decoder: Decoder) throws {
@@ -478,6 +492,7 @@ struct TransactionItem: Codable, Identifiable, Equatable {
         date = (try? c.decode(String.self, forKey: .date)) ?? ""
         note = (try? c.decode(String.self, forKey: .note)) ?? ""
         tags = (try? c.decodeIfPresent([String].self, forKey: .tags)) ?? []
+        attachments = decodeLossyArray(JSONValue.self, from: c, forKey: .attachments)
         createdAt = (try? c.decode(Int64.self, forKey: .createdAt)) ?? 0
     }
 }

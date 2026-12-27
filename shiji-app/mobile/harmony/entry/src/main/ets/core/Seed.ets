@@ -297,6 +297,7 @@ export function seedState(): AppState {
       projectId: ts.projectId,
       tags: [],
       note: ts.note,
+      attachments: [],
       createdAt: base - i * 60000,
     });
   }

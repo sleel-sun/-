@@ -1,7 +1,16 @@
 import { endOfMonth, isDateStr, monthKey, pad2, roundMoney } from './model.js';
 
 /** 报销明细表的列顺序（与 iOS / Android 原生端保持一致）。 */
-export const REIMBURSEMENT_COLUMNS = ['序号', '日期', '分类', '项目', '标签', '备注', '金额（元）'];
+export const REIMBURSEMENT_COLUMNS = [
+  '序号',
+  '日期',
+  '分类',
+  '项目',
+  '标签',
+  '备注',
+  '金额（元）',
+  '附件',
+];
 
 /** 汇总所有支出账目里出现过的标签，按使用次数降序，用于报销筛选下拉。 */
 export function reimbursementTags(transactions) {
@@ -61,6 +70,14 @@ export function reimbursementSummary(list) {
   return { count: items.length, total: roundMoney(total) };
 }
 
+/** 明细行附件列：文件名列表，多个附件用顿号分隔；没有附件时为空。 */
+export function reimbursementAttachmentNames(item) {
+  return (Array.isArray(item?.attachments) ? item.attachments : [])
+    .map((attachment) => String(attachment?.name ?? '').trim())
+    .filter(Boolean)
+    .join('、');
+}
+
 function csvCell(value, protectFormula = false) {
   let text = String(value ?? '');
   if (protectFormula && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
@@ -106,10 +123,11 @@ export function buildReimbursementCsv(list, { from = '', to = '', tag = '', proj
         csvCell((item.tags || []).join(' '), true),
         csvCell(item.note, true),
         csvCell((Number(item.amount) || 0).toFixed(2)),
+        csvCell(reimbursementAttachmentNames(item), true),
       ].join(','),
     );
   });
   const { count, total } = reimbursementSummary(items);
-  lines.push(`合计（${count} 笔）,,,,,,${total.toFixed(2)}`);
+  lines.push(`合计（${count} 笔）,,,,,,${total.toFixed(2)},`);
   return lines.join('\r\n');
 }

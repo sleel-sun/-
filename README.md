@@ -23,28 +23,28 @@
 - **总览**：今天要做什么、近 7 天支出、本月预算、分类占比、项目进度，一页看完；顶部显示当前天气与未来 5 天预报（Open-Meteo）。
 - **日历**：按月 / 按周查看安排，点选日期查看当天日程与支出，点空白处直接在该日新建日程；月历与周视图显示农历、节气、节日和法定节假日「休 / 班」徽标，日面板附黄历卡（宜忌、冲煞、值神、建除、纳音、星宿、彭祖百忌、方位与胎神），五端一致。
 - **项目**：周期、状态、预算、任务清单，进度自动汇总；任务可设起止日期，可在「清单 / 甘特图」之间切换，甘特图支持日 / 周刻度、状态筛选、自动排期和单项目 PNG 导出。
-- **账本**：收支、分类、关联项目、标签、搜索与筛选，预算超支变色提醒，右侧支出构成环图；「报销明细」按日期与标签筛选并导出 UTF-8 CSV（五端一致）。
-- **日程提醒**：准时 / 提前 5、15、30 分钟 / 1 小时 / 1 天提醒；应用内弹窗（稍后提醒、标记完成、编辑）、系统通知与「落印」品牌提示音；顶栏铃铛显示未来 7 天待触发提醒。
+- **账本**：收支、分类、关联项目、标签、附件（照片 / 文档，每笔最多 8 个）、搜索与筛选，预算超支变色提醒，右侧支出构成环图；「报销明细」按日期与标签筛选并导出 UTF-8 CSV（含附件列，五端一致）。
+- **日程提醒**：准时 / 提前 5、15、30 分钟 / 1 小时 / 1 天提醒；应用内弹窗（稍后提醒、标记完成、编辑）、系统通知与「落印」品牌提示音；顶栏铃铛显示未来 7 天待触发提醒；应用图标角标显示未读提醒数（Android / iOS / HarmonyOS / Web PWA / macOS Dock）。
 - **知识库**：栏目与标签、搜索排序、置顶、关联项目；Markdown 编辑与预览；照片 / 文档附件存在本机 IndexedDB；标题和正文支持浏览器语音输入。
 - **AI 助手**：兼容 OpenAI Chat Completions 接口，流式对话（网页 / 桌面）、引用笔记、保存回复为笔记；对话内可代办新增日程、新建项目、添加任务、完成任务、记一笔账——先给「可执行操作」卡片，确认后才写入，可整批回滚；笔记编辑器内可一键摘要、润色、起标题、生成标签、续写。接口地址与 Key 只保存在本机。
 - **账号与多端同步（可选）**：自带零依赖同步服务器 `sync-server.mjs`（`/api/auth/*`、`/api/sync`、`/api/health`，兼作静态托管）。项目、日程、账目、笔记、附件与可同步设置在设备间按最后修改时间合并，删除以墓碑传播；AI API Key 与天气位置永不同步。
-- **快捷操作**：悬浮「+」新建面板；`Ctrl/⌘ + K` 命令面板跳转、搜索与新建；网页版内置 PWA 可离线打开。
+- **快捷操作**：悬浮「+」新建面板；`Ctrl/⌘ + K` 命令面板跳转、搜索与新建；手机端长按桌面图标快捷新建日程 / 记一笔 / 新建项目 / 新建笔记；网页版内置 PWA 可离线打开。
 - **品牌与仪式感**：「时印」松墨绿方印标识贯穿网页、桌面、移动端与安装器；完成日程、勾选任务、记账时有克制的纸屑与印章反馈；「落印」提示音为 D–A–D 开放五度三音（1.55 秒），五端共用同一份 WAV。
 
 更多细节、隐私说明、测试范围见 [`shiji-app/README.md`](shiji-app/README.md)。
 
 ## 下载
 
-最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.7.0）：
+最新版本见 [Releases](https://github.com/sleel-sun/-/releases/latest)（当前 v2.8.0）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 16 / 2.7.0 |
-| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.7.0（build 11），真机需用 AltStore / Sideloadly / TrollStore 重签 |
+| `shiji-android-debug.apk` | Android 原生应用（Jetpack Compose），debug 签名，versionCode 17 / 2.8.0 |
+| `Shiji-iOS-unsigned.ipa` | iOS 原生应用（SwiftUI），未签名 IPA，2.8.0（build 12），真机需用 AltStore / Sideloadly / TrollStore 重签 |
 | `Shiji-macOS-arm64.dmg` | macOS Apple Silicon 磁盘映像（ad-hoc 签名，「时印」品牌安装器） |
 | `Shiji-macOS-x64.dmg` | macOS Intel 磁盘映像 |
 | `Shiji-macOS-arm64.zip` / `Shiji-macOS-x64.zip` | macOS 直接解压版 |
-| `Shiji-Harmony-unsigned.hap` | 鸿蒙原生应用（ArkTS / ArkUI Stage 模型），未签名 HAP，2.7.0（versionCode 2070000），真机安装需用 DevEco Studio 自动签名或自有证书签名后 `hdc install` |
+| `Shiji-Harmony-unsigned.hap` | 鸿蒙原生应用（ArkTS / ArkUI Stage 模型），未签名 HAP，2.8.0（versionCode 2080000），真机安装需用 DevEco Studio 自动签名或自有证书签名后 `hdc install` |
 
 macOS 包为 ad-hoc 签名、未公证：首次打开请右键「打开」；若提示「无法验证开发者」或「已损坏」，执行 `xattr -dr com.apple.quarantine /Applications/Shiji.app`。iOS 16.0+，Android 8.0+（minSdk 26）。
 

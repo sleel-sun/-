@@ -168,6 +168,7 @@ function applyOne(next, action, now) {
       date: action.date,
       note: String(action.note ?? '').slice(0, 200),
       tags,
+      attachments: [],
       createdAt: now,
     });
     return {

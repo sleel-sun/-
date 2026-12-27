@@ -244,6 +244,26 @@ test('附件合并按笔记引用裁剪并保留缺失记录', () => {
   assert.equal(merged.stale, undefined);
 });
 
+test('附件引用同时包含账目附件，并兼容状态对象参数', () => {
+  const notes = [{ id: 'n1', attachments: [{ id: 'att-note' }] }];
+  const transactions = [{ id: 't1', attachments: [{ id: 'att-tx' }] }];
+  assert.deepEqual([...referencedAttachmentIds(notes, transactions)].sort(), ['att-note', 'att-tx']);
+  assert.deepEqual([...referencedAttachmentIds({ notes, transactions })].sort(), ['att-note', 'att-tx']);
+
+  const file = (id, data) => ({ id, name: `${id}.bin`, type: 'application/octet-stream', size: data.length, data });
+  const merged = mergeSyncFiles(
+    { orphan: file('orphan', 'data:text/plain;base64,QQ==') },
+    {
+      'att-tx': file('att-tx', 'data:application/pdf;base64,AAA'),
+      'att-note': file('att-note', 'data:image/png;base64,BBB'),
+    },
+    notes,
+    transactions,
+  );
+  assert.deepEqual(Object.keys(merged).sort(), ['att-note', 'att-tx']);
+  assert.equal(merged.orphan, undefined);
+});
+
 test('账号输入校验与本机会话存取', () => {
   assert.equal(validateAccountInput('a', '12345678').ok, false);
   assert.equal(validateAccountInput('小码酱', '12345678').ok, true);
@@ -348,6 +368,17 @@ test('同步服务：注册、登录、合并、删除、退出与静态资源',
           attachments: [{ id: 'att-1', name: 'a.png', type: 'image/png', size: 12 }],
         },
       ],
+      transactions: [
+        {
+          id: 't1',
+          type: 'expense',
+          amount: 12,
+          category: '交通',
+          date: '2026-12-01',
+          note: '打车',
+          attachments: [{ id: 'att-tx', name: '发票.pdf', type: 'application/pdf', size: 10 }],
+        },
+      ],
       sync: { revisions: { 'n:n1': 3000 }, tombstones: {}, settingsUpdatedAt: 1000 },
     }),
   );
@@ -356,11 +387,13 @@ test('同步服务：注册、登录、合并、删除、退出与静态资源',
     state: withFile,
     files: {
       'att-1': syncFile('att-1', 'data:image/png;base64,AAA'),
+      'att-tx': syncFile('att-tx', 'data:application/pdf;base64,AAA'),
       orphan: syncFile('orphan', 'data:text/plain;base64,Qg=='),
     },
   });
   assert.equal(third.version, 3);
   assert.equal(third.files['att-1'].data, 'data:image/png;base64,AAA');
+  assert.equal(third.files['att-tx'].data, 'data:application/pdf;base64,AAA');
   assert.equal(third.files.orphan, undefined);
   assert.equal(third.state.notes.length, 1);
 

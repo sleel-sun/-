@@ -340,7 +340,15 @@ export struct ReimbursementPage {
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: row.note !== '' ? 2 : 0 })
           }
-          if (row.note === '' && row.tags.length === 0) {
+          if (row.attachments.length > 0) {
+            Text(`附件：${row.attachments.join('、')}`)
+              .fontSize(FONT_XS)
+              .fontColor(colors().muted2)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ top: row.note !== '' || row.tags.length > 0 ? 2 : 0 })
+          }
+          if (row.note === '' && row.tags.length === 0 && row.attachments.length === 0) {
             Text('—')
               .fontSize(FONT_SM)
               .fontColor(colors().muted2)

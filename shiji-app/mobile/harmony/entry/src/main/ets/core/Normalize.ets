@@ -20,6 +20,7 @@ import {
   ProjectLocation,
   Settings,
   Task,
+  TRANSACTION_ATTACHMENT_MAX,
   Transaction,
 } from './Models';
 import {
@@ -336,6 +337,14 @@ export function normalizeTransaction(
   const projectId: string | null = projectRaw.length > 0 && validProjectIds.has(projectRaw) ? projectRaw : null;
   const idRaw: string = asString(raw['id'], '');
   const id: string = idRaw.length > 0 ? idRaw.slice(0, 80) : uid('t');
+  const attachments: Attachment[] = [];
+  const rawAttachments: Object[] = arr(raw, 'attachments');
+  for (let i = 0; i < rawAttachments.length && attachments.length < TRANSACTION_ATTACHMENT_MAX; i++) {
+    const attachment: Attachment | null = normalizeAttachment(asRecord(rawAttachments[i]));
+    if (attachment !== null) {
+      attachments.push(attachment);
+    }
+  }
   return {
     id: id,
     type: type,
@@ -345,6 +354,7 @@ export function normalizeTransaction(
     projectId: projectId,
     tags: normalizeNoteTags(raw['tags']),
     note: trimTo(asString(raw['note'], ''), 200),
+    attachments: attachments,
     createdAt: finiteOr(raw['createdAt'], Date.now()),
   };
 }

@@ -202,6 +202,7 @@ export struct TransactionEditPage {
       projectId: this.projectValue === '' ? null : this.projectValue,
       tags: normalizeNoteTags(this.tagsText),
       note: noteValue,
+      attachments: existing === null ? [] : existing.attachments,
       createdAt: existing === null ? Date.now() : existing.createdAt
     };
     Store.upsertTransaction(record);

@@ -1,9 +1,12 @@
 /**
- * 笔记附件：文件校验、IndexedDB blob 存取与 dataURL 转换（用于备份导入导出）。
+ * 附件：文件校验、IndexedDB blob 存取与 dataURL 转换（用于备份导入导出）。
+ * 笔记与账目共用同一套附件存储，按归属对象分别限制数量。
  */
 
 export const NOTE_ATTACHMENT_MAX = 8;
 export const NOTE_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const TRANSACTION_ATTACHMENT_MAX = 8;
+export const TRANSACTION_ATTACHMENT_MAX_BYTES = NOTE_ATTACHMENT_MAX_BYTES;
 export const ATTACHMENT_DB_NAME = 'shiji-files';
 export const ATTACHMENT_DB_VERSION = 1;
 export const ATTACHMENT_STORE = 'files';
@@ -24,16 +27,21 @@ export function fileSizeLabel(bytes) {
 }
 
 /**
- * 校验待上传文件，返回可直接写入笔记的元数据（id / createdAt 由调用方补齐或采用默认）。
+ * 校验待上传文件，返回可直接写入笔记或账目的元数据（id / createdAt 由调用方补齐或采用默认）。
  */
 export function validateAttachmentFile(
   file,
-  { existingCount = 0, maxCount = NOTE_ATTACHMENT_MAX, maxBytes = NOTE_ATTACHMENT_MAX_BYTES } = {},
+  {
+    existingCount = 0,
+    maxCount = NOTE_ATTACHMENT_MAX,
+    maxBytes = NOTE_ATTACHMENT_MAX_BYTES,
+    label = '篇笔记',
+  } = {},
 ) {
   if (!file) return { ok: false, error: '没有选择文件。' };
   const name = String(file.name ?? '').trim().slice(0, 120) || '未命名文件';
   if (existingCount >= maxCount) {
-    return { ok: false, error: `每篇笔记最多保存 ${maxCount} 个附件。` };
+    return { ok: false, error: `每${label}最多保存 ${maxCount} 个附件。` };
   }
   const size = Number(file.size ?? 0);
   if (!Number.isFinite(size) || size <= 0) {

@@ -99,6 +99,7 @@ data class Transaction(
     val projectId: String? = null,
     val tags: List<String> = emptyList(),
     val note: String = "",
+    val attachments: List<Attachment> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -166,6 +167,7 @@ const val NOTE_MAX_TITLE = 120
 const val NOTE_MAX_CONTENT = 20000
 const val NOTE_TAG_MAX = 8
 const val NOTE_ATTACHMENT_MAX = 8
+const val TRANSACTION_ATTACHMENT_MAX = 8
 const val REMINDER_MAX_MINUTES = 10080
 const val ALL_DAY_REMINDER_HOUR = 9
 const val MAX_TOMBSTONES = 5000
@@ -607,6 +609,9 @@ fun normalizeTransaction(raw: Any?, validProjectIds: Set<String>): Transaction? 
     val category = rawCategory.takeIf { categories.contains(it) } ?: categories.last()
     val projectId = source.text("projectId").takeIf { it.isNotEmpty() && validProjectIds.contains(it) }
     val createdAt = source.num("createdAt").let { if (it.isFinite()) it.toLong() else System.currentTimeMillis() }
+    val attachments = (source.optJSONArray("attachments") ?: JSONArray()).let { arr ->
+        (0 until arr.length()).mapNotNull { normalizeAttachment(arr.opt(it)) }.take(TRANSACTION_ATTACHMENT_MAX)
+    }
     return Transaction(
         id = source.text("id").takeIf { it.isNotEmpty() }?.take(80) ?: uid("t"),
         type = type,
@@ -616,6 +621,7 @@ fun normalizeTransaction(raw: Any?, validProjectIds: Set<String>): Transaction? 
         projectId = projectId,
         tags = normalizeNoteTags(source.rawValue("tags")),
         note = source.text("note").trim().take(200),
+        attachments = attachments,
         createdAt = createdAt,
     )
 }
@@ -938,6 +944,8 @@ fun eventToJson(e: Event): JSONObject = JSONObject()
 fun transactionToJson(t: Transaction): JSONObject {
     val tags = JSONArray()
     t.tags.forEach { tags.put(it) }
+    val attachments = JSONArray()
+    t.attachments.forEach { attachments.put(attachmentToJson(it)) }
     return JSONObject()
         .put("id", t.id)
         .put("type", t.type)
@@ -947,6 +955,7 @@ fun transactionToJson(t: Transaction): JSONObject {
         .put("tags", tags)
         .put("date", t.date)
         .put("note", t.note)
+        .put("attachments", attachments)
         .put("createdAt", t.createdAt)
 }
 

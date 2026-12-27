@@ -82,6 +82,7 @@ fun TransactionEditorSheet(
             projectId = realProject,
             tags = normalizeNoteTags(tagsText),
             note = note.trim(),
+            attachments = existing?.attachments ?: emptyList(),
             createdAt = existing?.createdAt ?: now,
         )
         store.update { current ->

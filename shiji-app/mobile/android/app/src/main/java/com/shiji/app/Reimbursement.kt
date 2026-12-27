@@ -6,7 +6,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** 报销明细表的列顺序（与网页端、iOS 端保持一致）。 */
-val REIMBURSEMENT_COLUMNS = listOf("序号", "日期", "分类", "项目", "标签", "备注", "金额（元）")
+val REIMBURSEMENT_COLUMNS = listOf("序号", "日期", "分类", "项目", "标签", "备注", "金额（元）", "附件")
+
+/** 账目附件文件名（按顺序用顿号连接），写入报销明细行的「附件」列。 */
+fun reimbursementAttachmentNames(item: Transaction): String =
+    item.attachments.map { it.name.trim() }.filter { it.isNotEmpty() }.joinToString("、")
 
 /** 默认报销区间：当前账本月份的第一天到该月最后一天；若为本月则到今天是止。 */
 fun defaultReimbursementRange(month: String, today: String = todayStr()): Pair<String, String> {
@@ -123,11 +127,12 @@ fun buildReimbursementCsv(
                 csvCell(item.tags.joinToString(" "), true),
                 csvCell(item.note, true),
                 String.format(Locale.US, "%.2f", roundMoney(item.amount)),
+                csvCell(reimbursementAttachmentNames(item), true),
             ).joinToString(","),
         )
     }
     val summary = reimbursementSummary(items)
-    lines.add("合计（${summary.count} 笔）,,,,,,${String.format(Locale.US, "%.2f", summary.total)}")
+    lines.add("合计（${summary.count} 笔）,,,,,,${String.format(Locale.US, "%.2f", summary.total)},")
     return lines.joinToString("\r\n")
 }
 

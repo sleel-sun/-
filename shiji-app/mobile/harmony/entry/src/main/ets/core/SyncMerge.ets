@@ -841,6 +841,12 @@ function cloneEvent(event: EventItem): EventItem {
 }
 
 function cloneTransaction(transaction: Transaction): Transaction {
+  const attachments: Attachment[] = [];
+  const rawAttachments: Attachment[] = transaction.attachments === null || transaction.attachments === undefined
+    ? [] : transaction.attachments;
+  for (let i = 0; i < rawAttachments.length; i++) {
+    attachments.push(cloneAttachment(rawAttachments[i]));
+  }
   return {
     id: transaction.id,
     type: transaction.type,
@@ -850,6 +856,7 @@ function cloneTransaction(transaction: Transaction): Transaction {
     projectId: transaction.projectId,
     tags: transaction.tags.slice(),
     note: transaction.note,
+    attachments: attachments,
     createdAt: transaction.createdAt,
   };
 }

@@ -266,14 +266,25 @@ export function mergeSyncStates(base, incoming) {
   };
 }
 
-export function referencedAttachmentIds(notes) {
-  const ids = new Set();
-  for (const note of Array.isArray(notes) ? notes : []) {
-    for (const attachment of Array.isArray(note?.attachments) ? note.attachments : []) {
+function collectAttachmentIds(items, ids) {
+  for (const item of Array.isArray(items) ? items : []) {
+    for (const attachment of Array.isArray(item?.attachments) ? item.attachments : []) {
       if (attachment && typeof attachment.id === 'string' && attachment.id) {
         ids.add(attachment.id);
       }
     }
+  }
+}
+
+/** 收集笔记与账目引用的附件 id；也兼容直接传入同步状态对象 { notes, transactions }。 */
+export function referencedAttachmentIds(notes, transactions = []) {
+  const ids = new Set();
+  if (notes && !Array.isArray(notes) && typeof notes === 'object') {
+    collectAttachmentIds(notes.notes, ids);
+    collectAttachmentIds(notes.transactions, ids);
+  } else {
+    collectAttachmentIds(notes, ids);
+    collectAttachmentIds(transactions, ids);
   }
   return ids;
 }
@@ -303,9 +314,9 @@ export function normalizeSyncFiles(raw) {
   return out;
 }
 
-// 附件按 id 合并（新推送覆盖旧数据），并裁掉不再被任何笔记引用的附件。
-export function mergeSyncFiles(current, incoming, notes) {
-  const refs = referencedAttachmentIds(notes);
+// 附件按 id 合并（新推送覆盖旧数据），并裁掉不再被任何笔记或账目引用的附件。
+export function mergeSyncFiles(current, incoming, notes, transactions = []) {
+  const refs = referencedAttachmentIds(notes, transactions);
   const out = {};
   for (const source of [current, incoming]) {
     if (!source || typeof source !== 'object') continue;

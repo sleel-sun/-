@@ -375,6 +375,7 @@ struct TransactionEditorView: View {
             date: date,
             note: note.trimmed,
             tags: Normalizer.normalizeTags([tagsText]),
+            attachments: existing?.attachments ?? [],
             createdAt: existing?.createdAt ?? DateUtils.nowMs()
         )
         store.upsertTransaction(item)

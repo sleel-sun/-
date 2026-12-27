@@ -3086,6 +3086,21 @@ textarea:focus-visible {
   text-overflow: ellipsis;
 }
 
+.tx-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-attach-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted-2);
+}
+
 .tx-meta .dot {
   flex: none;
   width: 6px;
@@ -6466,6 +6481,13 @@ dialog.modal {
 .kb-att-item-meta {
   color: var(--muted-2);
   font-size: 11.5px;
+}
+
+.kb-att-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
 }
 
 /* 阅读器附件 */

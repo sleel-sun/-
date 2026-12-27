@@ -1,5 +1,5 @@
 import { normalizeAiSettings } from './ai.js';
-import { NOTE_ATTACHMENT_MAX } from './attachments.js';
+import { NOTE_ATTACHMENT_MAX, TRANSACTION_ATTACHMENT_MAX } from './attachments.js';
 import { normalizePlace } from './weather.js';
 import { captureSyncSnapshot, ensureSyncState, stampStateChanges } from './sync-merge.js';
 
@@ -663,6 +663,10 @@ function normalizeTransaction(raw, validProjectIds) {
     date: raw.date,
     note: String(raw.note ?? '').trim().slice(0, 200),
     tags: normalizeNoteTags(raw.tags),
+    attachments: (Array.isArray(raw.attachments) ? raw.attachments : [])
+      .map(normalizeAttachment)
+      .filter(Boolean)
+      .slice(0, TRANSACTION_ATTACHMENT_MAX),
     createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
   };
 }
@@ -1175,6 +1179,7 @@ export function seedState(now = new Date()) {
       projectId,
       date,
       note,
+      attachments: [],
       createdAt: base - index * 60_000,
     }),
   );

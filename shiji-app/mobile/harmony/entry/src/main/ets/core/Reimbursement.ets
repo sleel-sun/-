@@ -3,11 +3,11 @@
  *
  * 导出文件带 UTF-8 BOM + CRLF 换行，Excel / WPS 直接双击即可正确显示中文。
  */
-import { AppState, Project, Transaction } from './Models';
+import { AppState, Attachment, Project, Transaction } from './Models';
 import { endOfMonth, isValidDate, monthKey, pad2, roundMoney, todayStr } from './DateUtils';
 
 /** 报销明细表的列顺序（与 Web / iOS / Android 保持一致）。 */
-export const REIMBURSEMENT_COLUMNS: string[] = ['序号', '日期', '分类', '项目', '标签', '备注', '金额（元）'];
+export const REIMBURSEMENT_COLUMNS: string[] = ['序号', '日期', '分类', '项目', '标签', '备注', '金额（元）', '附件'];
 
 /** 一行报销明细（页面表格与 CSV 共用同一份数据）。 */
 export interface ReimbursementRow {
@@ -25,6 +25,8 @@ export interface ReimbursementRow {
   tags: string[];
   /** 备注 */
   note: string;
+  /** 附件文件名（写入 CSV「附件」列） */
+  attachments: string[];
   /** 金额（元，正数） */
   amount: number;
 }
@@ -182,6 +184,10 @@ export function reimbursementRows(
       projectId: item.projectId === null || item.projectId === undefined || item.projectId === '' ? null : item.projectId,
       tags: tags,
       note: item.note === null || item.note === undefined ? '' : item.note,
+      attachments: (item.attachments === null || item.attachments === undefined ? [] : item.attachments)
+        .map((attachment: Attachment): string => attachment === null || attachment === undefined ? '' :
+          String(attachment.name === null || attachment.name === undefined ? '' : attachment.name).trim())
+        .filter((name: string): boolean => name !== ''),
       amount: roundMoney(Number(item.amount) || 0)
     };
     rows.push(row);
@@ -252,12 +258,13 @@ export function reimbursementCsv(state: AppState, projectId: string | null, mont
       csvCell(row.project !== '' ? row.project : '未关联项目', true),
       csvCell(row.tags.join(' '), true),
       csvCell(row.note, true),
-      (Number(row.amount) || 0).toFixed(2)
+      (Number(row.amount) || 0).toFixed(2),
+      csvCell(row.attachments.join('、'), true)
     ];
     lines.push(cells.join(','));
   }
   const summary: ReimbursementSummary = reimbursementSummary(rows);
-  lines.push(`合计（${summary.count} 笔）,,,,,,${summary.total.toFixed(2)}`);
+  lines.push(`合计（${summary.count} 笔）,,,,,,${summary.total.toFixed(2)},`);
   // 带 BOM，Excel 打开时按 UTF-8 识别中文
   return `\uFEFF${lines.join('\r\n')}`;
 }

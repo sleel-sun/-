@@ -4015,7 +4015,13 @@ function reimbursementPreviewText(list, from, to) {
   if (from > to) return '结束日期不能早于开始日期。';
   const { count, total } = reimbursementSummary(list);
   if (!count) return '所选范围内没有符合条件的支出。';
-  return `符合条件的支出：${count} 笔 · 合计 ${moneySmart(total)}`;
+  const attachmentCount = list.reduce(
+    (sum, item) => sum + (Array.isArray(item.attachments) ? item.attachments.length : 0),
+    0,
+  );
+  return `符合条件的支出：${count} 笔${
+    attachmentCount ? `（含 ${attachmentCount} 个附件）` : ''
+  } · 合计 ${moneySmart(total)}`;
 }
 
 function openReimbursementModal() {
@@ -4033,7 +4039,7 @@ function openReimbursementModal() {
         <div class="modal-head">
           <div>
             <h2>报销明细表</h2>
-            <p class="modal-sub">按起止日期和标签筛选支出，导出为 CSV 表格。</p>
+            <p class="modal-sub">按起止日期和标签筛选支出，导出为 CSV 表格；每笔账目的附件文件名会写入对应明细行。</p>
           </div>
           <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon(
             'x',
@@ -4122,8 +4128,16 @@ function submitReimbursementForm(form) {
   });
   downloadTextFile(reimbursementFileName({ from, to, tag }), `\uFEFF${csv}`, 'text/csv;charset=utf-8');
   const { total } = reimbursementSummary(list);
+  const attachmentCount = list.reduce(
+    (sum, item) => sum + (Array.isArray(item.attachments) ? item.attachments.length : 0),
+    0,
+  );
   closeDialog(form.closest('dialog'));
-  toast(`报销明细表已导出，共 ${list.length} 笔支出${total ? ` · ${moneySmart(total)}` : ''}`);
+  toast(
+    `报销明细表已导出，共 ${list.length} 笔支出${total ? ` · ${moneySmart(total)}` : ''}${
+      attachmentCount ? ` · 含 ${attachmentCount} 个附件` : ''
+    }`,
+  );
 }
 
 /* ---------- Knowledge base dialogs ---------- */
@@ -5594,9 +5608,9 @@ async function syncLogout() {
   toast('已退出同步账号');
 }
 
-async function pullSyncFiles(files, notes) {
+async function pullSyncFiles(files, notes, transactions = []) {
   if (!files || typeof files !== 'object') return 0;
-  const referenced = referencedAttachmentIds(notes);
+  const referenced = referencedAttachmentIds(notes, transactions);
   let pulled = 0;
   for (const id of referenced) {
     const file = files[id];
@@ -5652,7 +5666,7 @@ async function syncNow(reason = 'manual') {
     }
     const uploadFiles = {};
     if (mergedSynced) {
-      for (const id of referencedAttachmentIds(mergedSynced.notes)) {
+      for (const id of referencedAttachmentIds(mergedSynced.notes, mergedSynced.transactions)) {
         if (cloudFiles[id]) continue;
         try {
           const record = await getAttachmentBlob(id);
@@ -5694,7 +5708,7 @@ async function syncNow(reason = 'manual') {
         changed = true;
       }
       const finalFiles = saved?.files && typeof saved.files === 'object' ? saved.files : cloudFiles;
-      await pullSyncFiles(finalFiles, state.notes);
+      await pullSyncFiles(finalFiles, state.notes, state.transactions);
     }
     syncSession = normalizeSyncSession({
       ...syncSession,
@@ -5989,21 +6003,30 @@ async function submitSettingsForm(form) {
 async function exportData() {
   setSettingsMessage('正在生成备份…');
   const files = [];
+  const attachments = new Map();
   for (const note of state.notes) {
     for (const attachment of note.attachments || []) {
-      try {
-        const record = await getAttachmentBlob(attachment.id);
-        if (!record?.blob) continue;
-        files.push({
-          id: attachment.id,
-          name: attachment.name,
-          type: attachment.type,
-          size: attachment.size,
-          data: await blobToDataUrl(record.blob),
-        });
-      } catch {
-        // Skip attachments whose stored blob is missing.
-      }
+      if (attachment?.id) attachments.set(attachment.id, attachment);
+    }
+  }
+  for (const transaction of state.transactions) {
+    for (const attachment of transaction.attachments || []) {
+      if (attachment?.id) attachments.set(attachment.id, attachment);
+    }
+  }
+  for (const attachment of attachments.values()) {
+    try {
+      const record = await getAttachmentBlob(attachment.id);
+      if (!record?.blob) continue;
+      files.push({
+        id: attachment.id,
+        name: attachment.name,
+        type: attachment.type,
+        size: attachment.size,
+        data: await blobToDataUrl(record.blob),
+      });
+    } catch {
+      // Skip attachments whose stored blob is missing.
     }
   }
   const exportState = {
@@ -6717,6 +6740,7 @@ const actions = {
       danger: true,
       onConfirm: () => {
         closeAllDialogs();
+        deleteAttachmentBlobs((transaction.attachments || []).map((item) => item.id)).catch(() => {});
         state.transactions = state.transactions.filter((item) => item.id !== transaction.id);
         commit('账目已删除');
       },

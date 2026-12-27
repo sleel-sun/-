@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   NOTE_ATTACHMENT_MAX,
   NOTE_ATTACHMENT_MAX_BYTES,
+  TRANSACTION_ATTACHMENT_MAX,
   attachmentKind,
   blobToDataUrl,
   dataUrlToBlob,
@@ -54,6 +55,15 @@ test('validateAttachmentFile enforces count, size and non-empty files', () => {
   assert.match(empty.error, /空文件/);
 
   assert.equal(validateAttachmentFile(null).ok, false);
+});
+
+test('validateAttachmentFile supports transaction wording', () => {
+  const full = validateAttachmentFile(
+    { name: '发票.pdf', type: 'application/pdf', size: 10 },
+    { existingCount: TRANSACTION_ATTACHMENT_MAX, maxCount: TRANSACTION_ATTACHMENT_MAX, label: '笔账目' },
+  );
+  assert.equal(full.ok, false);
+  assert.equal(full.error, `每笔账目最多保存 ${TRANSACTION_ATTACHMENT_MAX} 个附件。`);
 });
 
 test('dataUrlToBlob and blobToDataUrl round-trip', async () => {
