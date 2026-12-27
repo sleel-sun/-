@@ -370,7 +370,7 @@ enum AttachmentStore {
         for entry in entries {
             guard let object = objectValue(entry),
                   let rawId = stringValue(object["id"]) else { continue }
-            let id = String(rawId.trimmed().prefix(maxIdLength))
+            let id = String(rawId.trimmed.prefix(maxIdLength))
             guard !id.isEmpty else { continue }
             guard let raw = stringValue(object["data"]), let decoded = decodeDataURL(raw) else { continue }
             if decoded.data.count > maxBytes { continue }
