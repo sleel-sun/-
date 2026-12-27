@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import PhotosUI
+import QuickLook
 import UniformTypeIdentifiers
 
 // MARK: - 记一笔 / 编辑账目
