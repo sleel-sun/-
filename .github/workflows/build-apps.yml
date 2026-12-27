@@ -48,9 +48,7 @@ jobs:
 
   ios:
     name: iOS Device App
-    # macOS arm64（macos-latest）托管 runner 容量紧张，排队 15 分钟拿不到机器会被取消；
-    # 改用 Intel 镜像（macos-26-intel，同一 Xcode 26 工具链）避开 arm64 池的容量瓶颈。
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     timeout-minutes: 35
     permissions:
       contents: write
@@ -92,7 +90,7 @@ jobs:
               cp "$LOG" ios-build.log 2>/dev/null || true
               git add ios-build.log || true
               git commit -q -m "ios build log" || true
-              git push -q -f origin HEAD:build-logs 2>/dev/null || true
+              git push -q -f origin HEAD:build-logs-${GITHUB_RUN_ID} 2>/dev/null || true
             done
           ) &
           PUB=$!
@@ -100,10 +98,9 @@ jobs:
           xcodebuild -project Shiji.xcodeproj -scheme Shiji -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile \
             build 2>&1 | tee -a "$LOG" | tail -120 || build_rc=$?
           kill "$PUB" 2>/dev/null || true
-          ( cd "$RUNNER_TEMP/logpush" && cp "$LOG" ios-build.log && git add ios-build.log && git commit -q -m "ios build log final" && git push -q -f origin HEAD:build-logs ) 2>/dev/null || true
+          ( cd "$RUNNER_TEMP/logpush" && cp "$LOG" ios-build.log && git add ios-build.log && git commit -q -m "ios build log final" && git push -q -f origin HEAD:build-logs-${GITHUB_RUN_ID} ) 2>/dev/null || true
           exit "$build_rc"
       - name: Extract iOS build errors
         if: failure()
@@ -164,7 +161,7 @@ jobs:
     # 托管 macOS runner 偶发分配失败（The job was not acquired by Runner of type hosted）：
     # 让桌面端排在 iOS 之后串行，避免同一时间两个 macOS 任务同时排队。
     needs: [ios]
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     timeout-minutes: 35
     defaults:
       run:
