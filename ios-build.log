@@ -363,3 +363,8 @@ SwiftEmitModule normal arm64 Emitting\ module\ for\ ShijiWidget (in target 'Shij
 EmitSwiftModule normal arm64 (in target 'ShijiWidget' from project 'Shiji')
     cd /Users/runner/work/-/-/shiji-app/mobile/ios
     
+
+SwiftCompile normal arm64 Compiling\ ShijiWidget.swift /Users/runner/work/-/-/shiji-app/mobile/ios/ShijiWidget/ShijiWidget.swift (in target 'ShijiWidget' from project 'Shiji')
+SwiftCompile normal arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/ShijiWidget/ShijiWidget.swift (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    
