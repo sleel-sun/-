@@ -412,10 +412,10 @@ jobs:
           把日程、项目、账目、笔记、知识库与 AI 助手放在一起的本地优先日程应用。
 
           ### 本次更新
-          - iOS 记一笔 / 编辑账目新增附件：可在账目表单里直接「添加照片」或「添加文件」（每笔最多 8 个、单个不超过 10 MB），支持缩略图与 Quick Look 预览；账本列表显示回形针与附件数量；删除附件或删除账目时会清理不再被引用的本地文件。
-          - iOS 附件存储与互通：附件文件保存在本机 Application Support/Shiji/attachments/；账号同步先拉取云端 `files` 再上传云端缺少的附件、推送后下载新附件；JSON 备份导出 / 导入包含附件文件内容；与 Web 端 / 桌面端附件互通，报销明细 CSV 的「附件」列照常输出附件文件名。
-          - 其余端：Android / HarmonyOS 原生端账目附件仍透传元数据与报销明细「附件」列（暂未加入原生上传）；Web / macOS 端功能不变。
-          - 版本号 2.8.1：Android versionCode 18、iOS build 13、HarmonyOS versionCode 2080100；Web PWA 缓存更新至 v24。
+          - 整体换装为浅色奶油咖啡风：Web、macOS、iOS、Android、HarmonyOS 五端统一配色（奶油白底 `#F6F1EA`、咖啡棕主色 `#6B442A`、焦糖橙强调 `#B56235`），移除深色外观与主题切换，界面固定浅色呈现。
+          - 品牌标识同步换色：「时印」方印改为咖啡棕渐变，朱砂点改为焦糖橙；PWA / 应用图标、启动背景、macOS 菜单栏托盘与安装器盘面、鸿蒙与 Android 自适应图标一并更新。
+          - 细节调整：卡片与浮层阴影改用暖棕色调，图表与状态色（蓝 / 绿 / 金 / 紫 / 红）全部调为同色系低饱和版本，表单、弹窗、命令面板与移动端均同步适配。
+          - 版本号 2.9.0：Android versionCode 19、iOS build 14、HarmonyOS versionCode 2090000；Web PWA 缓存更新至 v25。
 
           ### 下载
           - `shiji-android-debug.apk` — Android 原生应用（Jetpack Compose），调试签名安装包

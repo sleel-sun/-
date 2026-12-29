@@ -3,7 +3,7 @@
 本目录是「时迹」的 HarmonyOS 原生客户端。它不复用 Web 渲染层，数据格式、同步协议、
 AI 与天气接口和 Web / macOS / iOS / Android 端完全互通（见 `../NATIVE_SPEC.md`）。
 
-- 包名 `com.shiji.app`，显示名「时迹」，版本 2.8.1（versionCode 2080100）。
+- 包名 `com.shiji.app`，显示名「时迹」，版本 2.9.0（versionCode 2090000）。
 - 入口 `entry` 模块，UIAbility `EntryAbility`，单页 `pages/Index`（自绘顶栏 / 底栏 / 路由栈）。
 - 最低 API 12（`5.0.0(12)`），目标 API 24（`6.1.1(24)`），工具链 DevEco / CLI Tools 6.1.1.280。
 - 持久化：`context.filesDir/state.json`（与 Web 端 `shiji.app.v1` 结构一致），同步会话单独存

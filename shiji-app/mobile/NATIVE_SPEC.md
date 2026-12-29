@@ -6,8 +6,8 @@
 
 - iOS：`shiji-app/mobile/ios/` — XcodeGen 工程（`project.yml`），源码目录 `Shiji/`，资源 `Shiji/Assets.xcassets`。工程名 `Shiji`，scheme `Shiji`，target `Shiji`，iOS 16.0+。
 - Android：`shiji-app/mobile/android/` — Gradle KTS 工程，module `:app`，包名/namespace/applicationId `com.shiji.app`。minSdk 26，compileSdk 35，targetSdk 35。
-- 应用显示名「时迹」，版本 `2.0.0`（iOS MARKETING_VERSION 2.0.0；Android versionName 2.0.0）。
-- 品牌：标识为「时印」（松墨绿方印 + 几何「时」+ 朱砂落点），主色 `#1d5648`，规范见 `shiji-app/brand/README.md`；iOS 图标取 `shiji-app/mobile/brand/ios/AppIcon.appiconset/AppIcon-512@2x.png`（1024 满版，需写 Contents.json 单尺寸 1024）；Android 图标取 `shiji-app/mobile/brand/android/res/`（mipmap + values/colors.xml + values-night/colors.xml + values/ic_launcher_background.xml，需补 mipmap-anydpi-v26/ic_launcher.xml、ic_launcher_round.xml，并声明 `monochrome` 层复用前景字形）。
+- 应用显示名「时迹」，版本 `2.9.0`（iOS MARKETING_VERSION 2.9.0；Android versionName 2.9.0）。
+- 品牌：标识为「时印」（咖啡棕方印 + 几何「时」+ 焦糖橙落点），主色 `#6B442A`，规范见 `shiji-app/brand/README.md`；iOS 图标取 `shiji-app/mobile/brand/ios/AppIcon.appiconset/AppIcon-512@2x.png`（1024 满版，需写 Contents.json 单尺寸 1024）；Android 图标取 `shiji-app/mobile/brand/android/res/`（mipmap + values/colors.xml + values-night/colors.xml + values/ic_launcher_background.xml，需补 mipmap-anydpi-v26/ic_launcher.xml、ic_launcher_round.xml，并声明 `monochrome` 层复用前景字形）。
 - 中文界面。禁止 emoji 充当图标（用 SF Symbols / Material Icons）。
 
 ## 1. 数据模型（与 Web 端 JSON 完全一致）
@@ -178,7 +178,6 @@
 5. **知识**：搜索框；栏目筛选 chips（全部 + 各栏目）；标签 chips；排序（最近更新 / 最近创建 / 标题排序）；置顶优先；列表项（标题、摘要、栏目、标签、日期）；新建/编辑页：标题、栏目（建议列表 + 自定义）、标签（逗号/空格分隔或 chips）、关联项目、正文、Markdown 预览切换、置顶、删除；简单 Markdown 渲染（标题、无序/有序列表、引用、代码块、行内代码、粗体、斜体、删除线、链接、分隔线）。
 6. **助手**：见 5。
 7. **设置**：分区
-   - 外观：浅色 / 深色；
    - 日程：月度预算、默认提醒（不提醒/准时/提前 5/15/30 分钟/1/3 小时/1 天）、系统通知开关、提示音开关；
    - 天气：当前城市、输入城市名查询并保存、恢复默认北京；
    - AI 助手：接口地址、模型、API Key（安全输入）、测试连接；
@@ -188,24 +187,23 @@
 
 ## 8. 视觉
 
-浅色：bg `#f7f4ee`，surface/card `#fdfbf7`，bg-soft `#efe9df`，ink `#1f1b16`，ink-soft `#4a4238`，muted `#5e554a`，muted-2 `#7b7266`，line `rgba(31,27,22,0.12)`，line-strong `rgba(31,27,22,0.24)`，primary `#1d5648`，primary-soft `#e3ebe7`，primary-ink `#fdfbf7`，accent `#c2402a`，accent-soft `#f3e2dc`，blue `#355f7d`，green `#2f6b4f`，gold `#86601f`，violet `#5d5476`，red `#a3352c`。
-
-深色：bg `#161513`，surface/card `#1c1a18`，bg-soft `#242120`，ink `#efe9de`，ink-soft `#c9c1b4`，muted `#aaa398`，muted-2 `#8a847a`，line `rgba(239,233,222,0.13)`，line-strong `rgba(239,233,222,0.26)`，primary `#6fb3a0`，primary-soft `#1f2d28`，primary-ink `#10201b`，accent `#e0684f`，accent-soft `#35211c`，blue `#8fb3cf`，green `#7fb596`，gold `#cfa96a`，violet `#b3a8cc`，red `#e08b80`。
-hero（总览 / 顶部卡片可用）：`#1d5648` 底、`#f7f4ee` 字。
+统一浅色奶油咖啡风（奶油白底 + 咖啡棕主色 + 焦糖橙强调，无深色模式）：
+bg `#F6F1EA`，surface/card `#FFFDF9`，bg-soft `#EBE2D6`，ink `#2E231A`，ink-soft `#56483B`，muted `#6E5E50`，muted-2 `#8D7C6E`，line `rgba(46,35,26,0.12)`，line-strong `rgba(46,35,26,0.24)`，primary `#6B442A`，primary-soft `#F0E7DC`，primary-ink `#FFFDF9`，accent `#B56235`，accent-soft `#F5E6D8`，blue `#4A708A`，green `#4E7A5A`，gold `#9A6F2E`，violet `#7A667C`，red `#A95833`。
+hero（总览 / 顶部卡片可用）：`#F8F2E9` 底、`#2E231A` 字。
 
 - 卡片圆角 16，内边距 16；间距 8/12/16/20；页面水平边距 16。
 - 字体用系统字体，数字用等宽数字（iOS `.monospacedDigit()`；Android `FontFeatureSettings "tnum"`）。标题字号：页面大标题 24–28 bold，卡片标题 15–17 semibold，正文 14–15，辅助 12–13。
 - 主按钮 filled primary，次按钮 tonal primary-soft，危险操作 accent/red。
 - 动效克制（0.15–0.25s）；不引入第三方动画库。
-- 设置里的 theme 决定明暗（不做跟随系统也可，但必须两个都正确渲染）。
+- 界面统一为浅色奶油咖啡风格，不提供深色外观；主题色板由各端 `Theme` 统一提供（见上）。
 
 ## 9. 平台实现注意
 
 **iOS**
 - `project.yml`（XcodeGen）：
   - `options: { bundleIdPrefix: com.shiji, deploymentTarget: { iOS: "16.0" } }`
-  - target `Shiji` type application platform iOS，sources `Shiji`，`PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app`，`MARKETING_VERSION: 2.0.0`，`CURRENT_PROJECT_VERSION: 1`，`INFOPLIST_FILE: Shiji/Info.plist`，`ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`，`SWIFT_VERSION: 5.0`，`GENERATE_INFOPLIST_FILE: NO`，`TARGETED_DEVICE_FAMILY: "1,2"`。scheme 自动生成。
-- `Info.plist`：CFBundleDisplayName 时迹、CFBundleName Shiji、CFBundleShortVersionString 2.0.0、CFBundleVersion 1、CFBundleExecutable $(EXECUTABLE_NAME)、CFBundleIdentifier $(PRODUCT_BUNDLE_IDENTIFIER)、UILaunchScreen `{ UIColorName: LaunchBackground }`、UISupportedInterfaceOrientations（iPhone 竖屏 + iPad 全向）、NSAppTransportSecurity `{ NSAllowsArbitraryLoads: true }`（同步服务器可能是局域网 http）。
+  - target `Shiji` type application platform iOS，sources `Shiji`，`PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app`，`MARKETING_VERSION: 2.9.0`，`CURRENT_PROJECT_VERSION: 14`，`INFOPLIST_FILE: Shiji/Info.plist`，`ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`，`SWIFT_VERSION: 5.0`，`GENERATE_INFOPLIST_FILE: NO`，`TARGETED_DEVICE_FAMILY: "1,2"`。scheme 自动生成。
+- `Info.plist`：CFBundleDisplayName 时迹、CFBundleName Shiji、CFBundleShortVersionString 2.9.0、CFBundleVersion 1、CFBundleExecutable $(EXECUTABLE_NAME)、CFBundleIdentifier $(PRODUCT_BUNDLE_IDENTIFIER)、UILaunchScreen `{ UIColorName: LaunchBackground }`、UISupportedInterfaceOrientations（iPhone 竖屏 + iPad 全向）、NSAppTransportSecurity `{ NSAllowsArbitraryLoads: true }`（同步服务器可能是局域网 http）。
 - Assets.xcassets：`AppIcon.appiconset`（Contents.json：单尺寸 1024×1024，filename `AppIcon-1024.png`）+ `LaunchBackground.colorset`（light #f7f4ee / dark #161513）+ 可选 `AccentColor.colorset`。
 - 状态管理：`@MainActor final class AppStore: ObservableObject`，`@Published var state: AppState`，JSON 编解码用 `Codable`（未知字段允许丢弃，但已知字段名严格）。网络 `URLSession` + async/await，所有失败给中文提示。
 - 文件结构与命名自定，但代码要能一次通过 `xcodebuild`（Swift 5，避免 Swift 6 并发检查报错：不要给类加奇怪注解、避免 `Sendable` 冲突）。
@@ -213,7 +211,7 @@ hero（总览 / 顶部卡片可用）：`#1d5648` 底、`#f7f4ee` 字。
 **Android**
 - 依赖：AGP `8.7.3`（Gradle 8.9+），Kotlin `2.0.21` + `org.jetbrains.kotlin.plugin.compose`，Compose BOM `2024.12.01`（`androidx.compose.material3:material3`、`material-icons-extended`、`androidx.activity:activity-compose:1.9.3`、`androidx.lifecycle:lifecycle-runtime-ktx:2.8.7`、`androidx.core:core-ktx:1.15.0`、`androidx.core:core-splashscreen:1.0.1`、`kotlinx-coroutines-android:1.9.0`）。`compileOptions` / `kotlinOptions` 均 Java 17。`gradle.properties`：`android.useAndroidX=true`、`android.nonTransitiveRClass=true`、`org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8`。**不提交 gradle wrapper**（CI 用 gradle 命令）。
 - Manifest：`android.permission.INTERNET`、`android.permission.POST_NOTIFICATIONS`；`android:usesCleartextTraffic="true"`；application `android:name=".ShijiApplication"`（创建通知渠道）；MainActivity exported=true + launcher intent，主题 `Theme.Shiji.Starting`。
-- 主题：`values/themes.xml` 定义 `Theme.Shiji.Starting`（parent `Theme.SplashScreen`，`windowSplashScreenBackground=@color/splash_background`、`postSplashScreenTheme=@style/Theme.Shiji`）与 `Theme.Shiji`（parent `android:Theme.Material.Light.NoActionBar`）；`values-night/themes.xml` 的 `Theme.Shiji` parent `android:Theme.Material.NoActionBar`。MainActivity `installSplashScreen()` 后再 `setContent`。
+- 主题：`values/themes.xml` 定义 `Theme.Shiji.Starting`（parent `Theme.SplashScreen`，`windowSplashScreenBackground=@color/splash_background`、`postSplashScreenTheme=@style/Theme.Shiji`）与 `Theme.Shiji`（parent `android:Theme.Material.Light.NoActionBar`）。MainActivity `installSplashScreen()` 后再 `setContent`。
 - JSON：`org.json.JSONObject/JSONArray`（Android 内置）手写解析/序列化；数值统一 `Long`（毫秒时间戳）/`Double`。
 - 本地状态用 `StateFlow`/`mutableStateOf` 持有一个不可变 `AppState` data class；写盘 `Dispatchers.IO`。
 - 图标：`mipmap-anydpi-v26/ic_launcher.xml` + `ic_launcher_round.xml` 自适应图标引用 `@color/ic_launcher_background` 与 `@mipmap/ic_launcher_foreground`，并用 `monochrome` 层复用前景字形（Android 13+ 主题图标）；亮/暗 `values/colors.xml`、`values-night/colors.xml` 用品牌目录里的文件。
@@ -223,6 +221,6 @@ hero（总览 / 顶部卡片可用）：`#1d5648` 底、`#f7f4ee` 字。
 
 - 无 WebView/Capacitor/网页资源加载代码。
 - state JSON 结构能被 `sync-server.mjs` 的 `normalizeState` 接受；POST `/api/sync` 后返回内容与本地一致。
-- 核心流程：新建项目 → 加任务 → 新建日程（带提醒）→ 记一笔 → 新建笔记 → 切换深色 → 重启数据仍在。
+- 核心流程：新建项目 → 加任务 → 新建日程（带提醒）→ 记一笔 → 新建笔记 → 重启数据仍在。
 - 项目位置：编辑项目 → 获取当前位置（授权/拒绝两种路径都要有中文提示）→ 手填位置名称 → 选择导航能打开对应地图链接 → 保存后重开回显，重启后仍在；旧项目（无 `location`）正常读写。
 - 代码写完后自查编译错误（iOS 无本地 Xcode，CI 会编译；Android 本地有 JDK/Gradle 可用于验证）。

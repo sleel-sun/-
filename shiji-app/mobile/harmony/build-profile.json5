@@ -9,8 +9,8 @@
         "targetSdkVersion": "6.1.1(24)",
         "runtimeOS": "HarmonyOS",
         "bundleType": "app",
-        "versionCode": 2080100,
-        "versionName": "2.8.1"
+        "versionCode": 2090000,
+        "versionName": "2.9.0"
       }
     ],
     "buildModeSet": [

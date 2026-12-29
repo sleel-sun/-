@@ -1,6 +1,6 @@
 # 时迹 · 原生移动端（iOS SwiftUI / Android Jetpack Compose / HarmonyOS ArkTS）
 
-手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS、Android 与 HarmonyOS 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月 / 周；农历、节气、节日、节假日休 / 班徽标与黄历卡）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV，报销明细含账目附件文件名列）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、操作卡片确认后新增日程 / 项目 / 任务 / 记账、引用笔记、工作区概览、存为笔记）与笔记 AI 动作（摘要 / 润色 / 起标题 / 标签 / 续写，需手动应用）、设置（主题、预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
+手机端不再复用网页渲染层，也不再使用 WebView 或 Capacitor：iOS、Android 与 HarmonyOS 各有一套原生界面与逻辑，数据格式、同步协议、AI 与天气接口和网页端、桌面端完全互通，登录同一账号即可互相同步。两端功能对齐网页版：总览（问候、天气、今日日程、预算）、日历（月 / 周；农历、节气、节日、节假日休 / 班徽标与黄历卡）、项目（清单 + 甘特图 + 任务 + 项目账目；项目甘特图可导出 PNG）、账本（收支、预算、分类环形图、每日柱状；账目标签与按标签 / 日期导出报销明细表 CSV，报销明细含账目附件文件名列）、知识库（栏目、标签、置顶、Markdown 渲染、只读附件元数据）、AI 助手（多轮对话、操作卡片确认后新增日程 / 项目 / 任务 / 记账、引用笔记、工作区概览、存为笔记）与笔记 AI 动作（摘要 / 润色 / 起标题 / 标签 / 续写，需手动应用）、设置（预算、提醒、天气地点、AI、同步账号、JSON 导入导出、恢复示例、清空数据）。
 
 共同契约见 [`NATIVE_SPEC.md`](NATIVE_SPEC.md)（字段、校验、同步合并、颜色 token、页面功能）；鸿蒙端另有 [`harmony/ARCHITECTURE.md`](harmony/ARCHITECTURE.md) 记录 ArkTS / ArkUI 工程结构与逐页映射。
 
@@ -10,7 +10,7 @@
 mobile/
 ├─ NATIVE_SPEC.md                两端共同契约（字段/同步/页面/视觉）
 ├─ brand/                        品牌母版（图标、启动图；由根目录 npm run brand:assets 生成）
-├─ harmony/                      HarmonyOS 原生（ArkTS / ArkUI Stage 模型，com.shiji.app 2.8.1）
+├─ harmony/                      HarmonyOS 原生（ArkTS / ArkUI Stage 模型，com.shiji.app 2.9.0）
 │  ├─ ARCHITECTURE.md            工程结构、页面映射与构建说明
 │  ├─ AppScope/                  app.json5 与全局图标
 │  └─ entry/src/main/
@@ -26,7 +26,7 @@ mobile/
 │                                Reimbursement / Knowledge / NoteDetail / Assistant /
 │                                Settings 与各编辑页
 ├─ ios/                          原生 iOS（SwiftUI，XcodeGen 工程）
-│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.8.1）
+│  ├─ project.yml                工程定义（Shiji + ShijiWidget 两个 target，iOS 16.0+，com.shiji.app，2.9.0）
 │  ├─ Shared/WidgetSnapshot.swift    App Group 共享快照（组件展示用，App 与扩展都编译）
 │  ├─ ShijiWidget/               WidgetKit 桌面组件（ShijiWidget.swift / Info.plist / entitlements）
 │  └─ Shiji/                     Swift 源码 + Info.plist + Assets.xcassets
@@ -45,7 +45,7 @@ mobile/
    ├─ settings.gradle.kts build.gradle.kts gradle.properties
    └─ app/
       ├─ build.gradle.kts       AGP 8.7.3、Kotlin 2.0.21、Compose BOM 2024.12.01、
-      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.8.1 (18)
+      │                         minSdk 26 / compileSdk 35 / targetSdk 35，2.9.0 (19)
       └─ src/main/
          ├─ AndroidManifest.xml 网络权限、明文 HTTP、通知、底栏主题、ReminderReceiver
          ├─ res/                mipmap 图标（含自适应）、values / values-night 主题与颜色
@@ -90,7 +90,7 @@ cd mobile/ios
 ./build-ipa.sh
 ```
 
-要真机安装需在 Xcode 里配置 Team（或自签重签）。iOS 端最低 16.0，图标与启动背景来自 `brand/ios/` 与 `Assets.xcassets/LaunchBackground`（浅 #f7f4ee / 深 #161513），启动屏由系统 `UILaunchScreen` 生成。首次运行会在本机生成示例数据，状态保存在应用沙盒的 JSON 文件里。
+要真机安装需在 Xcode 里配置 Team（或自签重签）。iOS 端最低 16.0，图标与启动背景来自 `brand/ios/` 与 `Assets.xcassets/LaunchBackground`（浅色 #f6f1ea），启动屏由系统 `UILaunchScreen` 生成。首次运行会在本机生成示例数据，状态保存在应用沙盒的 JSON 文件里。
 
 ### Android（需要 JDK 17 + Android SDK + Gradle）
 
