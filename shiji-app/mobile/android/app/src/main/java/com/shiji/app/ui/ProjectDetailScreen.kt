@@ -657,7 +657,7 @@ private fun ProjectHero(project: Project, spent: Double, statusText: String) {
             .background(c.primary)
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        // 右上柔光，给深色卡一点呼吸。
+        // 右上柔光，给卡片一点呼吸。
         Box(
             Modifier
                 .align(Alignment.TopEnd)

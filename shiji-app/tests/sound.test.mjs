@@ -317,8 +317,8 @@ test('sound card, waveform and docs stay in sync with the master', async () => {
   const wave = await readText('brand/sound/shiji-reminder-wave-light.svg');
   assert.match(wave, /viewBox="0 0 920 180"/);
   assert.equal((wave.match(/<rect /g) || []).length, 180);
-  assert.match(wave, /stroke="#E26043"/);
-  assert.ok((await readText('brand/sound/shiji-reminder-wave.svg')).includes('<stop offset="0" stop-color="#1D5648"/>'));
+  assert.match(wave, /stroke="#B86B42"/);
+  assert.ok((await readText('brand/sound/shiji-reminder-wave.svg')).includes('<stop offset="0" stop-color="#6B442A"/>'));
   const soundDoc = await readText('brand/sound/README.md');
   assert.match(soundDoc, /−16\.0 LUFS/);
   assert.match(soundDoc, /1\.55 s/);

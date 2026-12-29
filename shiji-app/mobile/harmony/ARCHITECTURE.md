@@ -61,7 +61,7 @@ mobile/harmony/
 5. `Record<string, T>` 可用；`Map` 可用。不要用索引签名 `[k: string]: T`。
 6. UI：`@Component struct` + `build()`；`@State`、`@Prop`、`@Link`、`@Builder`、`@BuilderParam`、
    `@StorageLink` 可用；不要用 `@Observed` / `@ObjectLink`。
-7. 所有颜色写十六进制字符串（如 `'#1D5648'`），从 `Theme.ets` 的 `colors()` 取；禁止写死品牌色。
+7. 所有颜色写十六进制字符串（如 `'#6B442A'`），从 `Theme.ets` 的 `colors()` 取；禁止写死品牌色。
 8. 字符串里的中文标点直接用；注意 `$r('app.media.xxx')` 仅用于真实存在的资源。
 9. 导出的函数 / 类 / 接口都要写显式类型；禁止隐式 `any` 参数。
 10. 注释用中文，简洁说明「为什么」。
@@ -82,8 +82,7 @@ mobile/harmony/
 `build()` 中直接读 `Store.state.xxx`；写操作调用 `Store` 的方法（内部已 commit）。页面不持有
 `AppState` 副本，避免状态不同步。
 
-`Store` 还写入 `AppStorage` 的 `'isDark'`（boolean）供根组件切换状态栏；主题以
-`Store.state.settings.theme === 'dark'` 为准（`'light' | 'dark'`）。
+界面固定浅色配色，主题色板由 `Theme.ets` 统一提供。
 
 ## core 模块 API（其他文件只依赖这些签名）
 
@@ -255,7 +254,6 @@ export class Store {
   static update(mutator: (s: AppState) => void): void   // 修改后 commit
   static replaceState(next: AppState): void             // 同步合并后整体替换并落盘
   static saveNow(): void
-  static isDark(): boolean
   // 领域写操作（内部会维护 sync.revisions / tombstones，与 Web sync-merge 对齐）：
   static upsertProject(input: Project): void
   static deleteProject(id: string): void

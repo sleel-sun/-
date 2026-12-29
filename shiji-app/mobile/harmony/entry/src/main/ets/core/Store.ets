@@ -52,7 +52,7 @@ export class Store {
 
   /* ---------- 初始化与持久化 ---------- */
 
-  // 读取 state.json（不存在或损坏时写入示例数据），并建立 AppStorage 的 storeVersion / isDark 键
+  // 读取 state.json（不存在或损坏时写入示例数据），并建立 AppStorage 的 storeVersion 键
   static init(context: common.UIAbilityContext): void {
     Store.appContext = context;
     const path: string = context.filesDir + '/' + STORE_FILE_NAME;
@@ -75,14 +75,12 @@ export class Store {
     }
     Store.version = 1;
     AppStorage.setOrCreate('storeVersion', Store.version);
-    AppStorage.setOrCreate('isDark', Store.state.settings.theme === 'dark');
   }
 
-  // 提交一次变更：版本号 +1、通知界面刷新主题、300ms 防抖落盘
+  // 提交一次变更：版本号 +1、通知界面刷新、300ms 防抖落盘
   static commit(): void {
     Store.version = Store.version + 1;
     AppStorage.setOrCreate('storeVersion', Store.version);
-    AppStorage.setOrCreate('isDark', Store.state.settings.theme === 'dark');
     Store.scheduleSave();
   }
 
@@ -101,7 +99,6 @@ export class Store {
     Store.state = state;
     Store.version = Store.version + 1;
     AppStorage.setOrCreate('storeVersion', Store.version);
-    AppStorage.setOrCreate('isDark', Store.state.settings.theme === 'dark');
     Store.saveNow();
   }
 
@@ -128,11 +125,6 @@ export class Store {
       const error: BusinessError = e as BusinessError;
       console.error(`[Store] 保存状态失败：${error.code} ${error.message}`);
     }
-  }
-
-  // 当前是否深色主题
-  static isDark(): boolean {
-    return Store.state.settings.theme === 'dark';
   }
 
   private static scheduleSave(): void {

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 与网页背景色 / 主色对齐 -->
-    <color name="splash_background">#f7f4ee</color>
+    <!-- 与网页浅色背景 / 主色对齐 -->
+    <color name="splash_background">#f6f1ea</color>
 
-    <!-- 桌面组件（与 Web 浅色 token 对齐：宣纸底 / 墨字 / 松墨绿 / 朱砂） -->
-    <color name="widget_paper">#FDFBF7</color>
-    <color name="widget_ink">#1F1B16</color>
-    <color name="widget_muted">#5E554A</color>
-    <color name="widget_green">#1D5648</color>
-    <color name="widget_green_soft">#241D5648</color>
-    <color name="widget_cinnabar">#E26043</color>
-    <color name="widget_line">#1F1F1B16</color>
+    <!-- 桌面组件（与 Web 浅色 token 对齐：奶油底 / 墨棕字 / 咖啡棕 / 焦糖橙） -->
+    <color name="widget_paper">#FFFDF9</color>
+    <color name="widget_ink">#2E231A</color>
+    <color name="widget_muted">#6E5E50</color>
+    <color name="widget_green">#6B442A</color>
+    <color name="widget_green_soft">#246B442A</color>
+    <color name="widget_cinnabar">#B86B42</color>
+    <color name="widget_line">#1F2E231A</color>
 </resources>

@@ -260,7 +260,7 @@ function projectById(id) {
 
 function tint(hex, alpha = 0.14) {
   const match = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
-  if (!match) return `rgba(20, 99, 86, ${alpha})`;
+  if (!match) return `rgba(107, 68, 42, ${alpha})`;
   const number = Number.parseInt(match[1], 16);
   return `rgba(${(number >> 16) & 255}, ${(number >> 8) & 255}, ${number & 255}, ${alpha})`;
 }
@@ -682,17 +682,15 @@ function figureCard({ label, value, unit = '', sub = '', alert = false }) {
 }
 
 /* ---------- Rendering: chrome ---------- */
-function applyTheme(theme) {
-  const resolved = theme === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = resolved;
-  document.documentElement.style.colorScheme = resolved;
+function applyTheme() {
+  document.documentElement.dataset.theme = 'light';
+  document.documentElement.style.colorScheme = 'light';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#161513' : '#f7f4ee');
+  if (meta) meta.setAttribute('content', '#f6f1ea');
 }
 
 function renderChrome() {
   const today = todayStr();
-  const dark = state.settings.theme === 'dark';
   const todayCount = eventsOn(state, today).length;
   const activeProjects = state.projects.filter((project) => project.status === 'active').length;
   const navItems = [
@@ -729,11 +727,6 @@ function renderChrome() {
         <div><strong>${syncEnabled() ? '本地与云端同步已开启' : '本地保存已开启'}</strong>${syncEnabled() ? `已登录 ${esc(syncSession.username)}，数据会同步到账号。` : '数据只保存在这台设备上。'}</div>
       </div>
       <div class="side-utilities">
-        <button class="side-utility" type="button" data-action="toggle-theme" aria-label="${
-          dark ? '切换到浅色外观' : '切换到深色外观'
-        }">
-          ${icon(dark ? 'sun' : 'moon', 18)}<span>${dark ? '切换为浅色外观' : '切换为深色外观'}</span>
-        </button>
         <button class="side-utility" type="button" data-action="open-settings">
           ${icon('sliders', 18)}<span>设置与数据</span>
         </button>
@@ -842,7 +835,7 @@ function animateOdometer() {
 
 function renderApp() {
   state = state || loadState();
-  applyTheme(state.settings.theme);
+  applyTheme();
   renderChrome();
   const root = document.querySelector('#viewRoot');
   if (!root) return;
@@ -5375,15 +5368,6 @@ function setSettingsMessage(text, isError = false) {
   message.textContent = text;
 }
 
-function updateThemeControls() {
-  const dark = state.settings.theme === 'dark';
-  const label = dark ? '切换为浅色外观' : '切换为深色外观';
-  document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
-    button.innerHTML = `${icon(dark ? 'sun' : 'moon', 17)}<span data-theme-toggle-label>${label}</span>`;
-    button.setAttribute('aria-label', label);
-  });
-}
-
 /* ---------- 账号与多端同步 ---------- */
 
 function syncEnabled() {
@@ -5702,7 +5686,7 @@ async function syncNow(reason = 'manual') {
         adoptState(state);
         resetAiRuntime();
         aiChat = loadAiChat();
-        applyTheme(state.settings.theme);
+        applyTheme();
         renderApp();
         checkReminders();
         changed = true;
@@ -5738,7 +5722,6 @@ async function syncNow(reason = 'manual') {
 }
 
 function openSettingsModal() {
-  const dark = state.settings.theme === 'dark';
   openDialog(
     `<div class="modal-card">
       <div class="modal-head">
@@ -5767,13 +5750,6 @@ function openSettingsModal() {
               <p class="field-hint">例如 6500。只用于预算对比，不会限制记账。</p>
               <p class="field-error" data-error-for="monthlyBudget" hidden></p>
             </div>
-          </section>
-          <section class="settings-section">
-            <h3 class="settings-heading">${icon(dark ? 'sun' : 'moon', 17)} 外观</h3>
-            <p class="settings-desc">浅色适合白天，深色在晚上更柔和。选择会立即应用并记住。</p>
-            <button class="btn subtle" type="button" data-action="toggle-theme" data-theme-toggle>${
-              icon(dark ? 'sun' : 'moon', 17)
-            }<span data-theme-toggle-label>${dark ? '切换为浅色外观' : '切换为深色外观'}</span></button>
           </section>
           <section class="settings-section">
             <h3 class="settings-heading">${icon('cloud-sun', 17)} 天气</h3>
@@ -6126,7 +6102,7 @@ async function handleImportFile(input) {
         aiChat = loadAiChat();
         const ok = saveState(state);
         if (ok) scheduleSyncPush(400);
-        applyTheme(state.settings.theme);
+        applyTheme();
         renderApp();
         toast(ok ? '备份已导入' : '备份已导入，但浏览器存储不可用，刷新后可能丢失。', ok ? '' : 'danger');
       },
@@ -6437,23 +6413,6 @@ function navigate(view) {
   }
 }
 
-function toggleTheme() {
-  state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
-  const ok = saveState(state);
-  if (ok) scheduleSyncPush();
-  applyTheme(state.settings.theme);
-  renderApp();
-  updateThemeControls();
-  toast(
-    ok
-      ? state.settings.theme === 'dark'
-        ? '已切换到深色外观'
-        : '已切换到浅色外观'
-      : '外观已切换，但浏览器存储不可用，刷新后可能恢复。',
-    ok ? '' : 'danger',
-  );
-}
-
 const actions = {
   'close-modal'(el) {
     closeDialog(el.closest('dialog'));
@@ -6464,9 +6423,6 @@ const actions = {
     pendingConfirm = null;
     closeDialog(dialog);
     if (callback) callback();
-  },
-  'toggle-theme'() {
-    toggleTheme();
   },
   'open-settings'() {
     openSettingsModal();
@@ -7219,7 +7175,7 @@ const actions = {
         resetUiForData();
         const ok = saveState(state);
         if (ok) scheduleSyncPush(400);
-        applyTheme(state.settings.theme);
+        applyTheme();
         renderApp();
         toast(ok ? '示例数据已载入' : '示例已载入，但浏览器存储不可用，刷新后可能丢失。', ok ? '' : 'danger');
       },
@@ -7243,7 +7199,7 @@ const actions = {
         resetUiForData();
         const ok = saveState(state);
         if (ok) scheduleSyncPush(400);
-        applyTheme(state.settings.theme);
+        applyTheme();
         renderApp();
         toast(ok ? '所有数据已清空' : '数据已清空，但浏览器存储不可用。', ok ? '' : 'danger');
       },
@@ -7409,7 +7365,7 @@ function toast(message, tone = '') {
 function commit(message = '') {
   const ok = saveState(state);
   if (ok) scheduleSyncPush();
-  applyTheme(state.settings.theme);
+  applyTheme();
   renderApp();
   checkReminders();
   if (message) {
@@ -7684,7 +7640,7 @@ function initDesktopShell() {
 }
 
 function init() {
-  applyTheme(state.settings.theme);
+  applyTheme();
   initWeather();
   if (syncEnabled()) scheduleSyncPush(600);
   renderApp();

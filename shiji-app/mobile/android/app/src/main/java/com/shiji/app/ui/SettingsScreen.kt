@@ -35,18 +35,15 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -128,12 +125,6 @@ fun SettingsScreen(
                     .navigationBarsPadding()
                     .padding(bottom = OverlayBottomPadding()),
             ) {
-                AppearanceSection(
-                    theme = state.settings.theme,
-                    onTheme = { value ->
-                        store.update { it.copy(settings = it.settings.copy(theme = value)) }
-                    },
-                )
                 ScheduleSection(state = state, store = store)
                 WeatherSection(state = state, store = store)
                 AiSection(state = state, store = store)
@@ -156,115 +147,6 @@ fun SettingsScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-            }
-        }
-    }
-}
-
-/* ---------- 外观 ---------- */
-
-@Composable
-private fun AppearanceSection(theme: String, onTheme: (String) -> Unit) {
-    val c = shijiColors()
-    SectionHeader(
-        index = "01",
-        title = "外观",
-        trailing = { Icon(Icons.Rounded.Palette, contentDescription = null, tint = c.muted2, modifier = Modifier.size(16.dp)) },
-    )
-    SectionCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ThemePreviewCard(
-                dark = false,
-                label = "浅色",
-                caption = "宣纸暖白",
-                icon = Icons.Rounded.LightMode,
-                selected = theme != "dark",
-                onClick = { onTheme("light") },
-                modifier = Modifier.weight(1f),
-            )
-            ThemePreviewCard(
-                dark = true,
-                label = "深色",
-                caption = "夜墨松烟",
-                icon = Icons.Rounded.DarkMode,
-                selected = theme == "dark",
-                onClick = { onTheme("dark") },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        HintText("切换后立即生效；主题会随设置同步到其他设备，天气位置与 API Key 只留在本机。")
-    }
-}
-
-@Composable
-private fun ThemePreviewCard(
-    dark: Boolean,
-    label: String,
-    caption: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = shijiColors()
-    val previewBg = if (dark) Color(0xFF161513) else Color(0xFFF7F4EE)
-    val previewSurface = if (dark) Color(0xFF1C1A18) else Color(0xFFFDFBF7)
-    val previewInk = if (dark) Color(0xFFEFE9DE) else Color(0xFF1F1B16)
-    val previewPrimary = if (dark) Color(0xFF6FB3A0) else Color(0xFF1D5648)
-    val previewAccent = if (dark) Color(0xFFE0684F) else Color(0xFFC2402A)
-    val shape = RoundedCornerShape(16.dp)
-
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) c.primarySoft else c.surface)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) c.primary else c.line, shape)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(10.dp),
-    ) {
-        // 缩略的宣纸页面：印章、标题、内容卡与主按钮
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(88.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(previewBg)
-                .padding(9.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(previewPrimary))
-                    Spacer(Modifier.width(4.dp))
-                    Box(Modifier.width(24.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(previewInk.copy(alpha = 0.55f)))
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(previewAccent))
-                }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(25.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(previewSurface),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(previewPrimary.copy(alpha = 0.9f)))
-                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(previewSurface))
-                }
-            }
-        }
-        Spacer(Modifier.height(9.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = if (selected) c.primary else c.muted, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(5.dp))
-            Column(Modifier.weight(1f)) {
-                Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = if (selected) c.primary else c.ink)
-                Text(caption, fontSize = 10.5.sp, color = c.muted2, letterSpacing = 0.3.sp)
-            }
-            if (selected) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = "已选", tint = c.primary, modifier = Modifier.size(17.dp))
-            } else {
-                Box(Modifier.size(16.dp).border(1.2.dp, c.lineStrong, CircleShape))
             }
         }
     }

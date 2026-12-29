@@ -440,7 +440,7 @@ private fun BalanceHero(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(c.hero, if (c.isDark) Color(0xFF173F34) else Color(0xFF17483C)),
+                    listOf(c.hero, Color(0xFFF3E9DA)),
                 ),
             )
             .clickable(onClick = onClick),
@@ -454,7 +454,7 @@ private fun BalanceHero(
                     val glowRadius = size.width * 0.72f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0x70D9784F), Color(0x24D9784F), Color.Transparent),
+                            colors = listOf(Color(0x40B56235), Color(0x14B56235), Color.Transparent),
                             center = glowCenter,
                             radius = glowRadius,
                         ),

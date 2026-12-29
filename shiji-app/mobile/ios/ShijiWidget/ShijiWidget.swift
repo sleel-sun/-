@@ -2,29 +2,26 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-// MARK: - 品牌色（与 Theme.swift 的浅色 / 深色 token 对齐：纸面 / 墨字 / 松墨绿 / 朱砂）
+// MARK: - 品牌色（与 Theme.swift 的浅色 token 对齐：奶油纸 / 墨棕字 / 咖啡棕 / 焦糖橙）
 
 private func dynamicColor(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
-    Color(UIColor { trait in
-        let isDark = trait.userInterfaceStyle == .dark
-        let hex = isDark ? dark : light
-        let alpha = isDark ? darkAlpha : lightAlpha
-        return UIColor(
-            red: CGFloat((hex >> 16) & 0xFF) / 255,
-            green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255,
-            alpha: alpha
-        )
-    })
+    let hex = light
+    let alpha = lightAlpha
+    return Color(UIColor(
+        red: CGFloat((hex >> 16) & 0xFF) / 255,
+        green: CGFloat((hex >> 8) & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255,
+        alpha: alpha
+    ))
 }
 
 private enum WP {
-    static let paper = dynamicColor(light: 0xFDFBF7, dark: 0x1C1A18)
-    static let ink = dynamicColor(light: 0x1F1B16, dark: 0xEFE9DE)
-    static let muted = dynamicColor(light: 0x5E554A, dark: 0xAAA398)
-    static let green = dynamicColor(light: 0x1D5648, dark: 0x6FB3A0)
-    static let cinnabar = dynamicColor(light: 0xC2402A, dark: 0xE0684F)
-    static let line = dynamicColor(light: 0x1F1B16, dark: 0xEFE9DE, lightAlpha: 0.12, darkAlpha: 0.13)
+    static let paper = dynamicColor(light: 0xFFFDF9, dark: 0xFFFDF9)
+    static let ink = dynamicColor(light: 0x2E231A, dark: 0x2E231A)
+    static let muted = dynamicColor(light: 0x6E5E50, dark: 0x6E5E50)
+    static let green = dynamicColor(light: 0x6B442A, dark: 0x6B442A)
+    static let cinnabar = dynamicColor(light: 0xB56235, dark: 0xB56235)
+    static let line = dynamicColor(light: 0x2E231A, dark: 0x2E231A, lightAlpha: 0.12, darkAlpha: 0.12)
 }
 
 // MARK: - 入口

@@ -70,7 +70,7 @@ enum ShijiConst {
     static let stateVersion = 1
     static let expenseCategories = ["餐饮", "交通", "居住", "购物", "娱乐", "医疗", "学习", "其他"]
     static let incomeCategories = ["工资", "奖金", "理财", "兼职", "其他收入"]
-    static let projectColors = ["#146356", "#D96A3B", "#3B6E9A", "#6C8A5B", "#B4853E", "#8C5B7A"]
+    static let projectColors = ["#6B442A", "#B56235", "#4A708A", "#5C7F60", "#A57A3C", "#86657D"]
     static let projectStatuses = ["active", "paused", "done"]
     static let noteCollections = ["工作方法", "设计笔记", "读书摘录", "生活灵感"]
     static let noteMaxTitle = 120
@@ -103,7 +103,7 @@ enum ShijiConst {
     static func colorHex(_ hex: String) -> String {
         let s = hex.trimmed
         if s.count == 7, s.hasPrefix("#"), s.dropFirst().allSatisfy({ $0.isHexDigit }) { return s.uppercased() }
-        return "#146356"
+        return "#6B442A"
     }
 
     static func isHexColor(_ s: String) -> Bool {

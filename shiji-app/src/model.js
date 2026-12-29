@@ -7,12 +7,12 @@ export const STORE_KEY = 'shiji.app.v1';
 let lastSyncSnapshot = null;
 
 export const PROJECT_COLORS = [
-  '#146356',
-  '#D96A3B',
-  '#3B6E9A',
-  '#6C8A5B',
-  '#B4853E',
-  '#8C5B7A',
+  '#6b442a',
+  '#B56235',
+  '#4A708A',
+  '#5C7F60',
+  '#A57A3C',
+  '#86657D',
 ];
 
 export const PROJECT_STATUS = {
@@ -42,12 +42,12 @@ export const CATEGORY_META = {
   交通: { icon: 'bus', color: '#3E7C9B' },
   居住: { icon: 'home', color: '#8069A3' },
   购物: { icon: 'shopping-bag', color: '#C26182' },
-  娱乐: { icon: 'ticket', color: '#D96A3B' },
+  娱乐: { icon: 'ticket', color: '#B56235' },
   医疗: { icon: 'heart-pulse', color: '#C94A40' },
   学习: { icon: 'book-open', color: '#2F8C8C' },
   其他: { icon: 'more-horizontal', color: '#7C857B' },
   工资: { icon: 'briefcase', color: '#2E7D55' },
-  奖金: { icon: 'award', color: '#B4853E' },
+  奖金: { icon: 'award', color: '#A57A3C' },
   理财: { icon: 'trending-up', color: '#17847A' },
   兼职: { icon: 'clock', color: '#5A6FA6' },
   其他收入: { icon: 'plus-circle', color: '#7C857B' },
@@ -1216,7 +1216,6 @@ export function seedState(now = new Date()) {
 - 数字用等宽字体，表格列不跳动
 - 空状态要有下一步动作，而不只是「暂无数据」
 - 标题层级用字号和字重区分，不靠装饰
-- 深色模式重新看一遍对比度
 
 ## 间距
 

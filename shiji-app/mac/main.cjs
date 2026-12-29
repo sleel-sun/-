@@ -237,7 +237,7 @@ function createWindow() {
     resizable: shellMode !== 'phone',
     show: false,
     title: APP_NAME,
-    backgroundColor: IS_MAC ? '#00000000' : '#f4f1ea',
+    backgroundColor: IS_MAC ? '#00000000' : '#f6f1ea',
     titleBarStyle: IS_MAC ? 'hiddenInset' : 'default',
     trafficLightPosition: IS_MAC ? { x: 18, y: 20 } : undefined,
     vibrancy: IS_MAC ? 'under-window' : undefined,

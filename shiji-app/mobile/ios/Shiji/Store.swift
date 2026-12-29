@@ -331,14 +331,6 @@ final class Store: ObservableObject {
         commit { s in mutate(&s.settings) }
     }
 
-    var isDark: Bool { state.settings.theme == "dark" }
-
-    func setTheme(_ theme: String) {
-        let value = theme == "dark" ? "dark" : "light"
-        guard state.settings.theme != value else { return }
-        updateSettings { $0.theme = value }
-    }
-
     func setMonthlyBudget(_ value: Double) {
         updateSettings { $0.monthlyBudget = value }
     }

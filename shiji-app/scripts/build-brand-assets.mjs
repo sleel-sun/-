@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 统一品牌资产：按「时印」标识（松墨绿方印 + 几何“时” + 朱砂落点）生成各平台图标与开屏图。
+// 统一品牌资产：按「时印」标识（咖啡棕方印 + 几何“时” + 焦糖落点）生成各平台图标与开屏图。
 // - Web/PWA：apple-touch-icon.png（icon-maskable.svg 已随仓库提交，manifest 引用）
 // - iOS：mobile/brand/ios 下 AppIcon-512@2x.png（1024 满版，系统自己切圆角）、Splash.imageset 三张 2732²
 // - Android：mobile/brand/android/res 下 legacy ic_launcher / ic_launcher_round、adaptive 前景 ic_launcher_foreground
@@ -22,11 +22,11 @@ const iosAssets = path.join(rootDir, 'mobile/brand/ios');
 const androidRes = path.join(rootDir, 'mobile/brand/android/res');
 
 const BRAND = {
-  green: '#1d5648',
-  greenLift: '#236454',
-  greenDeep: '#17453a',
-  paper: '#fdfbf7',
-  red: '#e26043',
+  green: '#6b442a',
+  greenLift: '#8c5a37',
+  greenDeep: '#553520',
+  paper: '#fffdf9',
+  red: '#b86b42',
 };
 
 // 512 网格上的「时」字形 + 朱砂点；与 icon.svg、index.html 开屏、src/icons.js 同几何。
@@ -106,24 +106,16 @@ function fullBleedHtml(svg, size) {
 
 // iOS 开屏是 2732² 方图、全屏 aspectFill：可见区是居中的 393×852 手机画面（占方图 46% 宽）。
 // 环境光直接画在整张方图上，光斑位置/半径按「方图内的手机条带」换算，避免拼贴接缝。
-// 亮/暗两套与网页 #boot-critical 的 :root / :root[data-theme="dark"] 数值一致。
+// 与网页 #boot-critical 的 :root 浅色数值一致。
 const SPLASH_THEMES = {
   light: {
-    word: '#1f1b16',
+    word: '#2e231a',
     bg: `
         radial-gradient(26.8% 62% at 33.3% 16%, rgba(232,176,122,.32) 0%, transparent 62%),
-        radial-gradient(24.9% 58% at 66.6% 18%, rgba(127,174,154,.28) 0%, transparent 62%),
-        radial-gradient(27.7% 62% at 50% 92%, rgba(143,177,201,.26) 0%, transparent 64%),
-        radial-gradient(20.3% 50% at 68.4% 80%, rgba(180,155,189,.16) 0%, transparent 58%),
-        linear-gradient(180deg,#f5efe3,#f1eadc)`,
-  },
-  dark: {
-    word: '#efe9de',
-    bg: `
-        radial-gradient(25.8% 62% at 34.3% 18%, rgba(111,179,160,.16) 0%, transparent 64%),
-        radial-gradient(24.0% 58% at 65.6% 20%, rgba(224,104,79,.12) 0%, transparent 62%),
-        radial-gradient(26.8% 60% at 50% 90%, rgba(143,177,201,.12) 0%, transparent 64%),
-        linear-gradient(180deg,#161513,#161513)`,
+        radial-gradient(24.9% 58% at 66.6% 18%, rgba(181,98,53,.14) 0%, transparent 62%),
+        radial-gradient(27.7% 62% at 50% 92%, rgba(143,177,201,.22) 0%, transparent 64%),
+        radial-gradient(20.3% 50% at 68.4% 80%, rgba(180,155,189,.14) 0%, transparent 58%),
+        linear-gradient(180deg,#f8f2e9,#f6f1ea)`,
   },
 };
 
@@ -198,17 +190,14 @@ async function main() {
 
     const splashDir = path.join(iosAssets, 'Splash.imageset');
     await mkdir(splashDir, { recursive: true });
-    const splashNames = {
-      light: ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png'],
-      dark: ['splash-2732x2732-dark.png', 'splash-2732x2732-1-dark.png', 'splash-2732x2732-2-dark.png'],
-    };
-    for (const theme of ['light', 'dark']) {
+    const splashNames = ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png'];
+    for (const theme of ['light']) {
       const png = await renderPng(browser, iosSplashHtml(theme, brandFont), { width: 852, height: 852, dsf: 2732 / 852 });
-      for (const name of splashNames[theme]) {
+      for (const name of splashNames) {
         await writeFile(path.join(splashDir, name), png);
       }
     }
-    // 暗色外观：在 Contents.json 中为每个 scale 增加 dark appearance 条目。
+    // 浅色外观：Contents.json 只保留三档普通条目。
     await writeFile(
       path.join(splashDir, 'Contents.json'),
       `${JSON.stringify(
@@ -217,24 +206,6 @@ async function main() {
             { idiom: 'universal', filename: 'splash-2732x2732-2.png', scale: '1x' },
             { idiom: 'universal', filename: 'splash-2732x2732-1.png', scale: '2x' },
             { idiom: 'universal', filename: 'splash-2732x2732.png', scale: '3x' },
-            {
-              appearances: [{ appearance: 'luminosity', value: 'dark' }],
-              idiom: 'universal',
-              filename: 'splash-2732x2732-2-dark.png',
-              scale: '1x',
-            },
-            {
-              appearances: [{ appearance: 'luminosity', value: 'dark' }],
-              idiom: 'universal',
-              filename: 'splash-2732x2732-1-dark.png',
-              scale: '2x',
-            },
-            {
-              appearances: [{ appearance: 'luminosity', value: 'dark' }],
-              idiom: 'universal',
-              filename: 'splash-2732x2732-dark.png',
-              scale: '3x',
-            },
           ],
           info: { version: 1, author: 'xcode' },
         },
@@ -277,15 +248,15 @@ async function main() {
     );
     await writeFile(
       path.join(androidRes, 'values', 'colors.xml'),
-      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <!-- 与网页背景色 / 主色对齐 -->\n    <color name="splash_background">#f7f4ee</color>\n</resources>\n`,
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <!-- 与网页背景色 / 主色对齐 -->\n    <color name="splash_background">#f6f1ea</color>\n</resources>\n`,
     );
     await writeFile(
       path.join(androidRes, 'values-night', 'colors.xml'),
-      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="splash_background">#161513</color>\n</resources>\n`,
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="splash_background">#f6f1ea</color>\n</resources>\n`,
     );
 
     console.log(
-      `[brand] apple-touch-icon 180; iOS AppIcon 1024 + Splash 2732×3（亮/暗）; Android ${mipmaps.length} 组 mipmap 已更新（${BRAND.green} / ${BRAND.paper} / ${BRAND.red}）`,
+      `[brand] apple-touch-icon 180; iOS AppIcon 1024 + Splash 2732×3（浅色）; Android ${mipmaps.length} 组 mipmap 已更新（${BRAND.green} / ${BRAND.paper} / ${BRAND.red}）`,
     );
   } finally {
     await browser.close();

@@ -47,12 +47,11 @@ export default class EntryAbility extends UIAbility {
   private applySystemBar(windowStage: window.WindowStage): void {
     try {
       const mainWindow: window.Window = windowStage.getMainWindowSync();
-      const dark: boolean = Store.state.settings.theme === 'dark';
       mainWindow.setWindowSystemBarProperties({
-        statusBarColor: dark ? '#161513' : '#F7F4EE',
-        statusBarContentColor: dark ? '#EFE9DE' : '#1F1B16',
-        navigationBarColor: dark ? '#161513' : '#F7F4EE',
-        navigationBarContentColor: dark ? '#EFE9DE' : '#1F1B16'
+        statusBarColor: '#F6F1EA',
+        statusBarContentColor: '#2E231A',
+        navigationBarColor: '#F6F1EA',
+        navigationBarContentColor: '#2E231A'
       }).catch((e: Error) => {
         hilog.warn(DOMAIN, TAG, 'setWindowSystemBarProperties failed: %{public}s', e.message);
       });

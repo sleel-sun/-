@@ -1326,12 +1326,12 @@ struct ProjectEditorView: View {
     @State private var errorText = ""
 
     private let palette: [(hex: String, name: String)] = [
-        ("#146356", "松墨"),
-        ("#D96A3B", "朱砂"),
-        ("#3B6E9A", "黛蓝"),
-        ("#6C8A5B", "苔绿"),
-        ("#B4853E", "赭金"),
-        ("#8C5B7A", "檀紫")
+        ("#6B442A", "咖啡"),
+        ("#B56235", "焦糖"),
+        ("#4A708A", "雾蓝"),
+        ("#5C7F60", "苔绿"),
+        ("#A57A3C", "赭金"),
+        ("#86657D", "檀紫")
     ]
 
     private var isEditing: Bool { projectId != nil }
@@ -1703,13 +1703,13 @@ private enum GanttExporter {
 
     private enum P {
         static let bg = UIColor(hex: 0xF4F0E8)
-        static let card = UIColor(hex: 0xFDFBF7)
+        static let card = UIColor(hex: 0xFFFDF9)
         static let ink = UIColor(hex: 0x1F1B16)
         static let inkSoft = UIColor(hex: 0x4A4238)
         static let muted = UIColor(hex: 0x5E554A)
         static let muted2 = UIColor(hex: 0x7B7266)
         static let accent = UIColor(hex: 0xC2402A)
-        static let primary = UIColor(hex: 0x1D5648)
+        static let primary = UIColor(hex: 0xFF6B442A)
         static let chartBg = UIColor(hex: 0xFBF9F4)
         static let headBg = UIColor(hex: 0xF6F1E9)
     }
@@ -2243,13 +2243,13 @@ private enum GanttExporter {
     private static func projectUIColor(_ raw: String) -> UIColor {
         let hex = raw.trimmed
         if ShijiConst.isHexColor(hex) { return UIColor(hexString: hex) }
-        return UIColor(hex: 0x1D5648)
+        return UIColor(hex: 0xFF6B442A)
     }
 
     private static func statusPalette(_ status: String) -> (fg: UIColor, bg: UIColor) {
         switch status {
         case "active":
-            return (UIColor(hex: 0x1D5648), UIColor(hex: 0xE3EBE7))
+            return (UIColor(hex: 0xFF6B442A), UIColor(hex: 0xFFF0E7DC))
         case "paused":
             return (UIColor(hex: 0x8A6A2F), UIColor(hex: 0xF3EAD8))
         case "done":

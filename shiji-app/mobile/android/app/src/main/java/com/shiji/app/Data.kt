@@ -143,7 +143,7 @@ data class AppState(
 
 /* ---------- 常量 ---------- */
 
-val PROJECT_COLORS = listOf("#146356", "#D96A3B", "#3B6E9A", "#6C8A5B", "#B4853E", "#8C5B7A")
+val PROJECT_COLORS = listOf("#6B442A", "#B56235", "#4A708A", "#5C7F60", "#A57A3C", "#86657D")
 val EXPENSE_CATEGORIES = listOf("餐饮", "交通", "居住", "购物", "娱乐", "医疗", "学习", "其他")
 val INCOME_CATEGORIES = listOf("工资", "奖金", "理财", "兼职", "其他收入")
 val NOTE_COLLECTION_SUGGESTIONS = listOf("工作方法", "设计笔记", "读书摘录", "生活灵感")

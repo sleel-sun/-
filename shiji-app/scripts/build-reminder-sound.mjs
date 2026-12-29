@@ -137,7 +137,7 @@ function wavBytes(samples) {
 }
 
 // 与声音同源的波形图：声音母版一变，波形与品牌卡也不会停留在旧版本。
-function waveSvg(samples, peak, ink = '#1D5648') {
+function waveSvg(samples, peak, ink = '#6B442A') {
   const bins = 180;
   const left = 10;
   const span = 900;
@@ -167,8 +167,8 @@ function waveSvg(samples, peak, ink = '#1D5648') {
     </linearGradient>
   </defs>
   <g fill="url(#wave)">${bars.join('')}</g>
-  <line x1="${dotX.toFixed(1)}" x2="${dotX.toFixed(1)}" y1="16" y2="168" stroke="#E26043" stroke-width="1.4" opacity="0.85"/>
-  <circle cx="${dotX.toFixed(1)}" cy="14" r="3.6" fill="#E26043"/>
+  <line x1="${dotX.toFixed(1)}" x2="${dotX.toFixed(1)}" y1="16" y2="168" stroke="#B86B42" stroke-width="1.4" opacity="0.85"/>
+  <circle cx="${dotX.toFixed(1)}" cy="14" r="3.6" fill="#B86B42"/>
 </svg>
 `;
 }
@@ -183,7 +183,7 @@ for (const target of TARGETS) {
 }
 mkdirSync(path.join(ROOT, 'brand/sound'), { recursive: true });
 writeFileSync(path.join(ROOT, 'brand/sound/shiji-reminder-wave.svg'), waveSvg(samples, peak));
-writeFileSync(path.join(ROOT, 'brand/sound/shiji-reminder-wave-light.svg'), waveSvg(samples, peak, '#FDFBF7'));
+writeFileSync(path.join(ROOT, 'brand/sound/shiji-reminder-wave-light.svg'), waveSvg(samples, peak, '#FFFDF9'));
 const db = (value) => (20 * Math.log10(value)).toFixed(1);
 console.log('「时印 · 落印」提醒音已生成');
 console.log(`  ${REMINDER_SOUND.duration.toFixed(2)}s · ${SR}Hz · 16-bit mono · ${bytes.length} bytes`);

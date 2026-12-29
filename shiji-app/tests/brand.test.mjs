@@ -34,26 +34,26 @@ test('root app icons are copies of the brand masters', async () => {
 test('mark geometry, palette and wordmark dot are fixed in the master', async () => {
   const mark = await read('brand/shiji-mark.svg');
   assert.match(mark, /viewBox="0 0 512 512"/);
-  assert.match(mark, /<rect width="512" height="512" rx="168" fill="#1D5648"\/>/);
-  assert.match(mark, /stroke="#FDFBF7" stroke-width="38"/);
+  assert.match(mark, /<rect width="512" height="512" rx="168" fill="#6B442A"\/>/);
+  assert.match(mark, /stroke="#FFFDF9" stroke-width="38"/);
   assert.match(mark, /<rect x="101" y="134" width="126" height="244" rx="33"\/>/);
   assert.match(mark, /<path d="M101 256h126"\/>/);
   assert.match(mark, /<path d="M279 170h112"\/>/);
   assert.match(mark, /<path d="M335 116v254c0 22-16 34-42 30l-24-4"\/>/);
-  assert.match(mark, /<circle cx="397" cy="320" r="34" fill="#E26043"\/>/);
+  assert.match(mark, /<circle cx="397" cy="320" r="34" fill="#B86B42"\/>/);
 
   // 安全区：满版图标把字形缩到 0.85，圆形头像缩到 0.92。
-  assert.match(await read('brand/shiji-mark-maskable.svg'), /<rect width="512" height="512" fill="#1D5648"\/>/);
+  assert.match(await read('brand/shiji-mark-maskable.svg'), /<rect width="512" height="512" fill="#6B442A"\/>/);
   assert.match(await read('brand/shiji-mark-maskable.svg'), /scale\(0\.85\)/);
-  assert.match(await read('brand/shiji-mark-round.svg'), /<circle cx="256" cy="256" r="256" fill="#1D5648"\/>/);
+  assert.match(await read('brand/shiji-mark-round.svg'), /<circle cx="256" cy="256" r="256" fill="#6B442A"\/>/);
   assert.match(await read('brand/shiji-mark-round.svg'), /scale\(0\.92\)/);
 
   const logo = await read('brand/shiji-logo.svg');
   assert.match(logo, /viewBox="0 0 540 232"/);
-  assert.match(logo, /<circle cx="397" cy="320" r="34" fill="#E26043"\/>/);
+  assert.match(logo, /<circle cx="397" cy="320" r="34" fill="#B86B42"\/>/);
   assert.match(await read('brand/shiji-logo-stacked.svg'), /viewBox="0 0 400 400"/);
-  assert.match(await read('brand/shiji-wordmark-dot.svg'), /#E26043/);
-  assert.ok(!(await read('brand/shiji-wordmark.svg')).includes('#E26043'));
+  assert.match(await read('brand/shiji-wordmark-dot.svg'), /#B86B42/);
+  assert.ok(!(await read('brand/shiji-wordmark.svg')).includes('#B86B42'));
 });
 
 test('brand card glyph uses the same 512-grid mark and cinnabar dot', async () => {
@@ -65,7 +65,7 @@ test('brand card glyph uses the same 512-grid mark and cinnabar dot', async () =
     'M279 170h112',
     'M335 116v254c0 22-16 34-42 30l-24-4',
     'cx="397" cy="320" r="34"',
-    '#e26043',
+    '#b86b42',
   ]) {
     assert.ok(icons.includes(snippet), `brandMark()/icons.js missing ${snippet}`);
   }
@@ -79,10 +79,10 @@ test('brand tokens, serif face and mark radius live in styles.css', async () => 
   assert.match(css, /@font-face\s*\{[^}]*font-family:\s*"Shiji Serif"[^}]*url\("\.\/assets\/fonts\/shiji-serif-600\.woff2"\)[^}]*font-weight:\s*600[^}]*unicode-range:\s*U\+65F6,\s*U\+8FF9/);
   for (const token of [
     '--font-brand: "Shiji Serif", "Noto Serif SC", "Songti SC", serif;',
-    '--brand-green: #1d5648;',
-    '--brand-green-deep: #17453a;',
-    '--brand-paper: #fdfbf7;',
-    '--brand-red: #e26043;',
+    '--brand-green: #6b442a;',
+    '--brand-green-deep: #553520;',
+    '--brand-paper: #fffdf9;',
+    '--brand-red: #b86b42;',
   ]) {
     assert.ok(css.includes(token), `styles.css missing ${token}`);
   }
@@ -92,14 +92,13 @@ test('brand tokens, serif face and mark radius live in styles.css', async () => 
   assert.match(baseBlock[1], /background:\s*var\(--brand-green\)/);
   assert.match(baseBlock[1], /color:\s*var\(--brand-paper\)/);
   const darkBlock = css.match(/:root\[data-theme="dark"\]\s+\.brand-mark\s*\{([^}]*)\}/);
-  assert.ok(darkBlock, 'dark .brand-mark block missing');
-  assert.match(darkBlock[1], /background:\s*var\(--brand-green\)/);
-  assert.match(darkBlock[1], /color:\s*var\(--brand-paper\)/);
+  assert.equal(darkBlock, null, 'light-only theme should not contain dark .brand-mark block');
+  assert.doesNotMatch(css, /data-theme="dark"/);
   // 回归守卫：别处不能再出现给 .brand-mark 重新声明圆角的选择器（曾让 33% 被 8px 覆盖）。
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selector = match[1];
     if (!selector.includes('.brand-mark')) continue;
-    if (selector.trim() === '.brand-mark' || selector.includes('[data-theme="dark"]')) continue;
+    if (selector.trim() === '.brand-mark') continue;
     assert.ok(!/border-radius/.test(match[2]), `unexpected .brand-mark radius override in ${selector.trim()}`);
   }
 });
@@ -146,7 +145,7 @@ test('generated platform assets exist and use the new brand colours', async () =
   ]) {
     assert.ok(await exists(file), `missing generated brand asset ${file}`);
   }
-  assert.match(await read('mobile/brand/android/res/values/ic_launcher_background.xml'), /#1d5648/i);
+  assert.match(await read('mobile/brand/android/res/values/ic_launcher_background.xml'), /#6b442a/i);
   assert.match(await read('mobile/ios/Shiji/Assets.xcassets/LaunchBackground.colorset/Contents.json'), /0\.969/);
   assert.match(await read('mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), /<monochrome android:drawable="@mipmap\/ic_launcher_foreground" \/>/);
 });

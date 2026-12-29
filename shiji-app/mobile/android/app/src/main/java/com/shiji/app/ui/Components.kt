@@ -206,7 +206,7 @@ fun wordCountText(text: String): Int = text.replace(Regex("\\s+"), "").length
 
 /* ---------- 宣纸底、页头、卡片 ---------- */
 
-/** 宣纸暖白底：两团极柔光 + 细纤维点，深色下自动收敛为近黑暖调。 */
+/** 奶油暖白底：两团极柔光 + 细纤维点。 */
 @Composable
 fun PaperBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val c = shijiColors()
@@ -217,14 +217,14 @@ fun PaperBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Unit
             .drawBehind {
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(c.primary.copy(alpha = if (c.isDark) 0.10f else 0.075f), Color.Transparent),
+                        colors = listOf(c.primary.copy(alpha = 0.075f), Color.Transparent),
                         center = Offset(size.width * 0.96f, -size.height * 0.02f),
                         radius = max(size.width, size.height) * 0.72f,
                     ),
                 )
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(c.accent.copy(alpha = if (c.isDark) 0.07f else 0.045f), Color.Transparent),
+                        colors = listOf(c.accent.copy(alpha = 0.045f), Color.Transparent),
                         center = Offset(-size.width * 0.08f, size.height * 0.92f),
                         radius = size.width * 0.86f,
                     ),
@@ -241,7 +241,7 @@ fun PaperBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Unit
                     seed = (seed * 6364136223846793005L + 1442695040888963407L)
                     val y = (((seed ushr 16) and 0xFFFF).toFloat() / 65535f) * size.height
                     drawCircle(
-                        color = c.ink.copy(alpha = if (c.isDark) 0.035f else 0.04f),
+                        color = c.ink.copy(alpha = 0.04f),
                         radius = dot,
                         center = Offset(x, y),
                     )

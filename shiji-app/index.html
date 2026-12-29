@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f7f4ee" />
+    <meta name="theme-color" content="#f6f1ea" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,11 +20,11 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <style id="boot-critical">
       :root {
-        --boot-ink: #1f1b16;
-        --boot-bg: #f7f4ee;
-        --boot-primary: #1d5648;
-        --boot-primary-ink: #fdfbf7;
-        --boot-glass: #fdfbf7;
+        --boot-ink: #2e231a;
+        --boot-bg: #f6f1ea;
+        --boot-primary: #6b442a;
+        --boot-primary-ink: #fffdf9;
+        --boot-glass: #fffdf9;
       }
       html,
       body {
@@ -51,10 +51,10 @@
         display: block;
         pointer-events: none;
         background:
-          radial-gradient(58% 62% at 14% 16%, rgba(232, 176, 122, 0.3) 0%, transparent 62%),
-          radial-gradient(54% 58% at 86% 18%, rgba(127, 174, 154, 0.26) 0%, transparent 62%),
-          radial-gradient(60% 62% at 50% 92%, rgba(143, 177, 201, 0.24) 0%, transparent 64%),
-          radial-gradient(44% 50% at 90% 80%, rgba(180, 155, 189, 0.16) 0%, transparent 58%),
+          radial-gradient(58% 62% at 14% 16%, rgba(223, 168, 120, 0.24) 0%, transparent 62%),
+          radial-gradient(54% 58% at 86% 18%, rgba(159, 179, 164, 0.22) 0%, transparent 62%),
+          radial-gradient(60% 62% at 50% 92%, rgba(162, 189, 208, 0.22) 0%, transparent 64%),
+          radial-gradient(44% 50% at 90% 80%, rgba(184, 165, 186, 0.14) 0%, transparent 58%),
           var(--boot-bg);
       }
       #splash {
@@ -81,14 +81,14 @@
         border: 1px solid rgba(255, 255, 255, 0.16);
         background: linear-gradient(
           154deg,
-          #236454 0%,
+          #8f6444 0%,
           var(--boot-primary) 55%,
-          #17453a 100%
+          #553520 100%
         );
         box-shadow:
-          inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
-          0 20px 40px -20px rgba(23, 69, 58, 0.58),
-          0 6px 14px -10px rgba(31, 27, 22, 0.35);
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.26),
+          0 20px 40px -20px rgba(107, 68, 42, 0.38),
+          0 6px 14px -10px rgba(46, 35, 26, 0.22);
         overflow: hidden;
       }
       .splash-mark {
@@ -114,18 +114,6 @@
         background: transparent;
         border-radius: 26px;
       }
-      :root[data-theme="dark"] {
-        --boot-ink: #efe9de;
-        --boot-bg: #161513;
-        --boot-glass: #1c1a18;
-      }
-      :root[data-theme="dark"] .boot-ambient {
-        background:
-          radial-gradient(56% 62% at 16% 18%, rgba(111, 179, 160, 0.16) 0%, transparent 64%),
-          radial-gradient(52% 58% at 84% 20%, rgba(224, 104, 79, 0.12) 0%, transparent 62%),
-          radial-gradient(58% 60% at 50% 90%, rgba(143, 177, 201, 0.12) 0%, transparent 64%),
-          var(--boot-bg);
-      }
       button:active {
         transform: scale(0.96);
       }
@@ -149,12 +137,11 @@
     <div id="splash" class="boot-splash" aria-hidden="true">
       <div class="splash-inner">
         <div class="splash-prism">
-          <svg class="splash-mark" viewBox="0 0 512 512" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/></g><circle cx="397" cy="320" r="34" fill="#e26043"/></svg>
+          <svg class="splash-mark" viewBox="0 0 512 512" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/></g><circle cx="397" cy="320" r="34" fill="#b86b42"/></svg>
         </div>
         <span class="splash-word">时迹</span>
       </div>
     </div>
-    <div class="boot-ambient" aria-hidden="true"></div>
     <div class="app-shell">
       <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
       <div class="workspace">

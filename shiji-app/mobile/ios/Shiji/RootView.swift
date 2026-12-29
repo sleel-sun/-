@@ -120,7 +120,7 @@ extension View {
     /// 把 settings.theme 落实为界面外观，并统一 tint。
     func shijiTheme(_ store: Store) -> some View {
         self
-            .preferredColorScheme(store.state.settings.theme == "dark" ? .dark : .light)
+            .preferredColorScheme(.light)
             .tint(Theme.primary)
     }
 }

@@ -33,52 +33,46 @@ extension Color {
     }
 }
 
-/// 设计 token：宣纸暖白 / 松墨绿 / 朱砂橙，颜色随系统外观（由 settings.theme 驱动）自动切换。
+/// 设计 token：奶油底 / 咖啡棕 / 焦糖橙（统一浅色风格）。
 enum Theme {
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        Color(UIColor { trait in
-            trait.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light)
-        })
+        Color(UIColor(hex: light))
     }
 
     private static func dynamicAlpha(light: UInt32, lightAlpha: CGFloat, dark: UInt32, darkAlpha: CGFloat) -> Color {
-        Color(UIColor { trait in
-            trait.userInterfaceStyle == .dark
-                ? UIColor(hex: dark, alpha: darkAlpha)
-                : UIColor(hex: light, alpha: lightAlpha)
-        })
+        Color(UIColor(hex: light, alpha: lightAlpha))
     }
 
     // 基础
-    static let bg = dynamic(light: 0xF7F4EE, dark: 0x161513)
-    static let surface = dynamic(light: 0xFDFBF7, dark: 0x1C1A18)
-    static let bgSoft = dynamic(light: 0xEFE9DF, dark: 0x242120)
-    static let ink = dynamic(light: 0x1F1B16, dark: 0xEFE9DE)
-    static let inkSoft = dynamic(light: 0x4A4238, dark: 0xC9C1B4)
-    static let muted = dynamic(light: 0x5E554A, dark: 0xAAA398)
-    static let muted2 = dynamic(light: 0x7B7266, dark: 0x8A847A)
-    static let line = dynamicAlpha(light: 0x1F1B16, lightAlpha: 0.12, dark: 0xEFE9DE, darkAlpha: 0.13)
-    static let lineStrong = dynamicAlpha(light: 0x1F1B16, lightAlpha: 0.24, dark: 0xEFE9DE, darkAlpha: 0.26)
+    static let bg = dynamic(light: 0xF6F1EA, dark: 0xF6F1EA)
+    static let surface = dynamic(light: 0xFFFDF9, dark: 0xFFFDF9)
+    static let bgSoft = dynamic(light: 0xEBE2D6, dark: 0xEBE2D6)
+    static let ink = dynamic(light: 0x2E231A, dark: 0x2E231A)
+    static let inkSoft = dynamic(light: 0x56483B, dark: 0x56483B)
+    static let muted = dynamic(light: 0x6E5E50, dark: 0x6E5E50)
+    static let muted2 = dynamic(light: 0x8D7C6E, dark: 0x8D7C6E)
+    static let line = dynamicAlpha(light: 0x2E231A, lightAlpha: 0.12, dark: 0x2E231A, darkAlpha: 0.12)
+    static let lineStrong = dynamicAlpha(light: 0x2E231A, lightAlpha: 0.24, dark: 0x2E231A, darkAlpha: 0.24)
 
     // 主色 / 强调色
-    static let primary = dynamic(light: 0x1D5648, dark: 0x6FB3A0)
-    static let primarySoft = dynamic(light: 0xE3EBE7, dark: 0x1F2D28)
-    static let primaryInk = dynamic(light: 0xFDFBF7, dark: 0x10201B)
-    static let accent = dynamic(light: 0xC2402A, dark: 0xE0684F)
-    static let accentSoft = dynamic(light: 0xF3E2DC, dark: 0x35211C)
+    static let primary = dynamic(light: 0x6B442A, dark: 0x6B442A)
+    static let primarySoft = dynamic(light: 0xF0E7DC, dark: 0xF0E7DC)
+    static let primaryInk = dynamic(light: 0xFFFDF9, dark: 0xFFFDF9)
+    static let accent = dynamic(light: 0xB56235, dark: 0xB56235)
+    static let accentSoft = dynamic(light: 0xF5E6D8, dark: 0xF5E6D8)
 
     // 语义色
-    static let blue = dynamic(light: 0x355F7D, dark: 0x8FB3CF)
-    static let green = dynamic(light: 0x2F6B4F, dark: 0x7FB596)
-    static let gold = dynamic(light: 0x86601F, dark: 0xCFA96A)
-    static let violet = dynamic(light: 0x5D5476, dark: 0xB3A8CC)
-    static let red = dynamic(light: 0xA3352C, dark: 0xE08B80)
+    static let blue = dynamic(light: 0x4A708A, dark: 0x4A708A)
+    static let green = dynamic(light: 0x4E7A5A, dark: 0x4E7A5A)
+    static let gold = dynamic(light: 0x9A6F2E, dark: 0x9A6F2E)
+    static let violet = dynamic(light: 0x7A667C, dark: 0x7A667C)
+    static let red = dynamic(light: 0xA95833, dark: 0xA95833)
 
-    // hero（总览天气卡 / 顶部卡片），深色下略提亮墨绿
-    static let heroBg = dynamic(light: 0x1D5648, dark: 0x24473D)
-    static let heroInk = Color(hex: 0xF7F4EE)
-    static let heroInkSoft = Color(hex: 0xF7F4EE).opacity(0.74)
-    static let heroLine = Color(hex: 0xF7F4EE).opacity(0.18)
+    // hero（总览今日卡片）：浅色奶油玻璃
+    static let heroBg = dynamic(light: 0xF8F2E9, dark: 0xF8F2E9)
+    static let heroInk = Color(hex: 0x2E231A)
+    static let heroInkSoft = Color(hex: 0x6E5E50)
+    static let heroLine = Color(hex: 0x6B442A).opacity(0.18)
 
     // 间距
     static let pagePadding: CGFloat = 16
@@ -87,17 +81,7 @@ enum Theme {
     static func projectColor(_ hex: String?) -> Color {
         let raw = (hex ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if ShijiConst.isHexColor(raw) {
-            // 深色模式里把项目色稍微提亮，避免在深底上发闷
-            return Color(UIColor { trait in
-                let base = UIColor(hexString: raw)
-                if trait.userInterfaceStyle == .dark {
-                    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                    base.getRed(&r, green: &g, blue: &b, alpha: &a)
-                    let mix: CGFloat = 0.28
-                    return UIColor(red: min(1, r + (1 - r) * mix), green: min(1, g + (1 - g) * mix), blue: min(1, b + (1 - b) * mix), alpha: a)
-                }
-                return base
-            })
+            return Color(UIColor(hexString: raw))
         }
         return primary
     }
@@ -105,7 +89,7 @@ enum Theme {
     static func statusColors(_ status: String) -> (fg: Color, bg: Color) {
         switch status {
         case "active": return (primary, primarySoft)
-        case "paused": return (gold, dynamicAlpha(light: 0x86601F, lightAlpha: 0.14, dark: 0xCFA96A, darkAlpha: 0.16))
+        case "paused": return (gold, dynamicAlpha(light: 0x9A6F2E, lightAlpha: 0.14, dark: 0x9A6F2E, darkAlpha: 0.14))
         case "done": return (muted, bgSoft)
         default: return (inkSoft, bgSoft)
         }

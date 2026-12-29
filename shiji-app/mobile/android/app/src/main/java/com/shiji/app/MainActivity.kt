@@ -74,13 +74,12 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val state by store.state.collectAsState()
-            val dark = state.settings.theme == "dark"
-            LaunchedEffect(dark) {
+            LaunchedEffect(Unit) {
                 val controller = WindowCompat.getInsetsController(this@MainActivity.window, this@MainActivity.window.decorView)
-                controller.isAppearanceLightStatusBars = !dark
-                controller.isAppearanceLightNavigationBars = !dark
+                controller.isAppearanceLightStatusBars = true
+                controller.isAppearanceLightNavigationBars = true
             }
-            ShijiTheme(dark = dark) {
+            ShijiTheme {
                 AppRoot(state = state, store = store, pendingShortcut = pendingShortcut)
             }
         }

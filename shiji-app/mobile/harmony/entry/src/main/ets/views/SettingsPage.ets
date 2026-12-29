@@ -142,25 +142,6 @@ export struct SettingsPage {
     return `${d.getMonth() + 1}-${d.getDate()} ${hh}:${mm}`;
   }
 
-  // ---------- 外观 ----------
-
-  private themeIndex(): number {
-    if (this.storeVersion < 0) {
-      return 0;
-    }
-    return Store.state.settings.theme === 'dark' ? 1 : 0;
-  }
-
-  private setTheme(index: number): void {
-    const theme: string = index === 0 ? 'light' : 'dark';
-    if (Store.state.settings.theme === theme) {
-      return;
-    }
-    const patch: SettingsPatch = { theme: theme };
-    Store.updateSettings(patch);
-    Nav.toast(theme === 'dark' ? '已切换为深色外观' : '已切换为浅色外观');
-  }
-
   // ---------- 日程与提醒 ----------
 
   private reminderIndex(value: number | null): number {
@@ -676,32 +657,6 @@ export struct SettingsPage {
     .border({ width: 1, color: colors().line })
     .margin({ bottom: SPACE_SM })
     .alignItems(VerticalAlign.Center)
-  }
-
-  // ---------- 区块：外观 ----------
-
-  @Builder
-  appearanceSection() {
-    Column() {
-      SectionTitle({ text: '外观' })
-      Column() {
-        Card({ cardPadding: SPACE_LG }) {
-          Column() {
-            Segmented({
-              options: ['浅色', '深色'],
-              selected: this.themeIndex(),
-              onSelect: (index: number) => this.setTheme(index),
-            })
-            this.hintText('切换后立即生效；主题会随设置同步到其他设备，天气位置与 API Key 只留在本机。')
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start)
-        }
-      }
-      .width('100%')
-    }
-    .width('100%')
-    .margin({ bottom: SPACE_XL })
   }
 
   // ---------- 区块：日程与提醒 ----------
@@ -1366,7 +1321,6 @@ export struct SettingsPage {
         .alignItems(HorizontalAlign.Start)
         .margin({ top: SPACE_SM, bottom: SPACE_LG })
 
-        this.appearanceSection()
         this.scheduleSection()
         this.weatherSection()
         this.aiSection()

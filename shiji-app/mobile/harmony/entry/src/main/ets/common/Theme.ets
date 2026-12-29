@@ -24,61 +24,32 @@ export interface Palette {
 }
 
 const LIGHT: Palette = {
-  bg: '#F7F4EE',
-  surface: '#FDFBF7',
-  bgSoft: '#EFE9DF',
-  ink: '#1F1B16',
-  inkSoft: '#4A4238',
-  muted: '#5E554A',
-  muted2: '#7B7266',
-  line: '#1F1F1B16',
-  lineStrong: '#3D1F1B16',
-  primary: '#1D5648',
-  primarySoft: '#E3EBE7',
-  primaryInk: '#FDFBF7',
-  accent: '#C2402A',
-  accentSoft: '#F3E2DC',
-  blue: '#355F7D',
-  green: '#2F6B4F',
-  gold: '#86601F',
-  violet: '#5D5476',
-  red: '#A3352C',
-  hero: '#1D5648',
-  heroInk: '#F7F4EE'
+  bg: '#F6F1EA',
+  surface: '#FFFDF9',
+  bgSoft: '#EBE2D6',
+  ink: '#2E231A',
+  inkSoft: '#56483B',
+  muted: '#6E5E50',
+  muted2: '#8D7C6E',
+  line: '#1F2E231A',
+  lineStrong: '#3D2E231A',
+  primary: '#6B442A',
+  primarySoft: '#F0E7DC',
+  primaryInk: '#FFFDF9',
+  accent: '#B56235',
+  accentSoft: '#F5E6D8',
+  blue: '#4A708A',
+  green: '#4E7A5A',
+  gold: '#9A6F2E',
+  violet: '#7A667C',
+  red: '#A95833',
+  hero: '#F8F2E9',
+  heroInk: '#2E231A'
 };
 
-const DARK: Palette = {
-  bg: '#161513',
-  surface: '#1C1A18',
-  bgSoft: '#242120',
-  ink: '#EFE9DE',
-  inkSoft: '#C9C1B4',
-  muted: '#AAA398',
-  muted2: '#8A847A',
-  line: '#21EFE9DE',
-  lineStrong: '#42EFE9DE',
-  primary: '#6FB3A0',
-  primarySoft: '#1F2D28',
-  primaryInk: '#10201B',
-  accent: '#E0684F',
-  accentSoft: '#35211C',
-  blue: '#8FB3CF',
-  green: '#7FB596',
-  gold: '#CFA96A',
-  violet: '#B3A8CC',
-  red: '#E08B80',
-  hero: '#1D5648',
-  heroInk: '#F7F4EE'
-};
-
-// 当前主题色板。读取 AppStorage 的 'isDark'（由 Store.commit / 页面切换主题时写入）。
+// 当前主题色板：统一浅色奶油咖啡。
 export function colors(): Palette {
-  const dark: boolean = AppStorage.get<boolean>('isDark') ?? false;
-  return dark ? DARK : LIGHT;
-}
-
-export function isDarkMode(): boolean {
-  return AppStorage.get<boolean>('isDark') ?? false;
+  return LIGHT;
 }
 
 // 间距与圆角

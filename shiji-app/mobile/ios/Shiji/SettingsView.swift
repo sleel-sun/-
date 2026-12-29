@@ -115,25 +115,6 @@ struct SettingsView: View {
     private var prefsSection: some View {
         SettingsSection("日程与提醒", symbol: "bell") {
             VStack(alignment: .leading, spacing: 12) {
-                fieldBlock("外观主题（立即生效）") {
-                    HStack(spacing: 8) {
-                        ChipButton(
-                            title: "浅色 · 宣纸",
-                            selected: store.state.settings.theme == "light",
-                            dotColor: Theme.gold
-                        ) {
-                            store.setTheme("light")
-                        }
-                        ChipButton(
-                            title: "深色 · 松烟",
-                            selected: store.state.settings.theme == "dark",
-                            dotColor: Theme.violet
-                        ) {
-                            store.setTheme("dark")
-                        }
-                    }
-                }
-
                 fieldBlock("月度预算（元，0 表示不设预算）") {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {

@@ -145,12 +145,12 @@ export interface CategoryInfo {
 
 // 项目可选颜色（对齐 model.js PROJECT_COLORS）
 export const PROJECT_COLORS: string[] = [
-  '#146356',
-  '#D96A3B',
-  '#3B6E9A',
-  '#6C8A5B',
-  '#B4853E',
-  '#8C5B7A',
+  '#6B442A',
+  '#B56235',
+  '#4A708A',
+  '#5C7F60',
+  '#A57A3C',
+  '#86657D',
 ];
 
 export const PROJECT_STATUS_ACTIVE: string = 'active';
@@ -195,7 +195,7 @@ export const CATEGORY_META: Record<string, CategoryInfo> = {
   '交通': { key: '交通', label: '交通', color: '#3E7C9B', icon: 'bus' },
   '居住': { key: '居住', label: '居住', color: '#8069A3', icon: 'home' },
   '购物': { key: '购物', label: '购物', color: '#C26182', icon: 'shopping-bag' },
-  '娱乐': { key: '娱乐', label: '娱乐', color: '#D96A3B', icon: 'ticket' },
+  '娱乐': { key: '娱乐', label: '娱乐', color: '#B56235', icon: 'ticket' },
   '医疗': { key: '医疗', label: '医疗', color: '#C94A40', icon: 'heart-pulse' },
   '学习': { key: '学习', label: '学习', color: '#2F8C8C', icon: 'book-open' },
   '其他': { key: '其他', label: '其他', color: '#7C857B', icon: 'more-horizontal' },
