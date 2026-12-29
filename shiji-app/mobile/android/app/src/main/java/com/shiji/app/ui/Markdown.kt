@@ -128,6 +128,7 @@ private fun parseMarkdown(source: String): List<MdBlock> {
 /** 行内格式：**粗体**、*斜体*、`代码`，以及裸露的 markdown 链接收敛为「文字 (地址)」。 */
 @Composable
 fun inlineMarkdown(text: String, color: Color, baseStyle: TextStyle): AnnotatedString {
+    val c = shijiColors()
     val linkRe = Regex("\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)")
     return remember(text, color) {
         val prepared = linkRe.replace(text) { m -> "${m.groupValues[1]}（${m.groupValues[2]}）" }
