@@ -607,3 +607,135 @@ SwiftCompile normal arm64 Compiling\ AIClient.swift,\ AssistantActions.swift,\ A
 CompileSwift normal arm64 (in target 'Shiji' from project 'Shiji')
     cd /Users/runner/work/-/-/shiji-app/mobile/ios
     
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:7:41: warning: conformance of 'LocationProvider' to protocol 'CLLocationManagerDelegate' crosses into main actor-isolated code and can cause data races; this is an error in the Swift 6 language mode
+final class LocationProvider: NSObject, CLLocationManagerDelegate {
+                                        ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:7:41: note: isolate this conformance to the main actor with '@MainActor'
+final class LocationProvider: NSObject, CLLocationManagerDelegate {
+                                        ^
+                                        @MainActor 
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:7:13: note: mark all declarations used in the conformance 'nonisolated'
+final class LocationProvider: NSObject, CLLocationManagerDelegate {
+            ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:7:41: note: turn data races into runtime errors with '@preconcurrency'
+final class LocationProvider: NSObject, CLLocationManagerDelegate {
+                                        ^
+                                        @preconcurrency 
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:61:10: note: main actor-isolated instance method 'locationManager(_:didUpdateLocations:)' cannot satisfy nonisolated requirement
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+         ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:65:10: note: main actor-isolated instance method 'locationManager(_:didFailWithError:)' cannot satisfy nonisolated requirement
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+         ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LocationProvider.swift:49:10: note: main actor-isolated instance method 'locationManagerDidChangeAuthorization' cannot satisfy nonisolated requirement
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+         ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:145:48: warning: conformance of 'ProjectLocationProvider' to protocol 'CLLocationManagerDelegate' crosses into main actor-isolated code and can cause data races; this is an error in the Swift 6 language mode
+final class ProjectLocationProvider: NSObject, CLLocationManagerDelegate {
+                                               ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:145:48: note: isolate this conformance to the main actor with '@MainActor'
+final class ProjectLocationProvider: NSObject, CLLocationManagerDelegate {
+                                               ^
+                                               @MainActor 
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:145:13: note: mark all declarations used in the conformance 'nonisolated'
+final class ProjectLocationProvider: NSObject, CLLocationManagerDelegate {
+            ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:145:48: note: turn data races into runtime errors with '@preconcurrency'
+final class ProjectLocationProvider: NSObject, CLLocationManagerDelegate {
+                                               ^
+                                               @preconcurrency 
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:204:10: note: main actor-isolated instance method 'locationManager(_:didUpdateLocations:)' cannot satisfy nonisolated requirement
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+         ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:211:10: note: main actor-isolated instance method 'locationManager(_:didFailWithError:)' cannot satisfy nonisolated requirement
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+         ^
+/Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/ProjectGeo.swift:192:10: note: main actor-isolated instance method 'locationManagerDidChangeAuthorization' cannot satisfy nonisolated requirement
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+         ^
+
+LinkAssetCatalog /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Assets.xcassets (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-linkAssetCatalog --thinned /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --plist-output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/AppIcon76x76@2x~ipad.png (in target 'Shiji' from project 'Shiji')
+note: Emplaced /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Assets.car (in target 'Shiji' from project 'Shiji')
+note: Emplaced /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/AppIcon60x60@2x.png (in target 'Shiji' from project 'Shiji')
+
+SwiftDriverJobDiscovery normal arm64 Compiling AIClient.swift, AssistantActions.swift, AssistantView.swift, AttachmentStore.swift, CalendarView.swift, Components.swift, DateUtils.swift, EventEditorView.swift, FlowLayout.swift, KnowledgeView.swift, LedgerView.swift, LocationProvider.swift, Lunar.swift, LunarViews.swift, MarkdownView.swift, Models.swift, NoteEditorView.swift, OverviewView.swift, ProjectGeo.swift, ProjectsView.swift, ReimbursementExportView.swift, Reminders.swift, RootView.swift, Rows.swift, Seed.swift, SettingsView.swift, ShijiApp.swift, Store.swift, SyncClient.swift, Theme.swift, TransactionEditorView.swift, WeatherService.swift, WidgetBridge.swift, WidgetSnapshot.swift, GeneratedAssetSymbols.swift (in target 'Shiji' from project 'Shiji')
+
+SwiftDriver\ Compilation\ Requirements Shiji normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Shiji -O -whole-module-optimization @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -target arm64-apple-ios16.0 -g -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/SDKStatCaches.noindex/iphoneos26.5-23F81a-688ef53f1462e2c8f657fdc38a81448fee66e23052a0157c865c76b268046726.sdkstatcache -output-file-map /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-generated-files.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-own-target-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-project-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-Swift.h -working-directory /Users/runner/work/-/-/shiji-app/mobile/ios -no-emit-module-separately-wmo
+
+SwiftMergeGeneratedHeaders /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/Shiji-Swift.h /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-Swift.h (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-Swift.h -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/Shiji-Swift.h
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/arm64-apple-ios.swiftmodule /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftmodule (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftmodule /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/arm64-apple-ios.swiftmodule
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftdoc (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftdoc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.abi.json (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.abi.json /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/arm64-apple-ios.abi.json
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftsourceinfo (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftsourceinfo /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo
+
+Ld /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji normal (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0 -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -Os -L/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -L/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -F/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -filelist /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_lto.o -Xlinker -dependency_info -Xlinker /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftmodule @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-linker-args.resp -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns/ShijiWidget.appex /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks -remove-static-executable /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns
+
+ProcessInfoPlistFile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Info.plist (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-infoPlistUtility /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PkgInfo -expandbuildsettings -format binary -platform iphoneos -additionalcontentfile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist -scanforprivacyfile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns/ShijiWidget.appex -requiredArchitecture arm64 -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist
+
+CopySwiftLibs /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Frameworks --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/SystemExtensions --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Extensions --platform iphoneos --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.Z8gbC4/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.Z8gbC4/Metal.xctoolchain --module-name Shiji --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.shiji.app --output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --target-triple arm64-apple-ios16.0 --binary-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji --dependency-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_dependency_info.dat --stringsdata-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftFileList --metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-30 09:09:09.830 appintentsmetadataprocessor[3954:15497] Starting appintentsmetadataprocessor export
+2026-12-30 09:09:09.862 appintentsmetadataprocessor[3954:15497] Extracted no relevant App Intents symbols, skipping writing output
+
+ValidateEmbeddedBinary /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns/ShijiWidget.appex (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns/ShijiWidget.appex -info-plist-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist
+
+GenerateDSYMFile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app.dSYM /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app.dSYM
+
+AppIntentsSSUTraining (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist --temp-dir-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/ssu --bundle-id com.shiji.app --product-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --extracted-metadata-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Metadata.appintents --metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji.DependencyMetadataFileList --source-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist --archive-ssu-assets
+2026-12-30 09:09:10.133 appintentsnltrainingprocessor[3988:15568] Parsing options for appintentsnltrainingprocessor
+2026-12-30 09:09:10.134 appintentsnltrainingprocessor[3988:15568] Starting AppIntents SSU YAML Generation
+2026-12-30 09:09:10.134 appintentsnltrainingprocessor[3988:15568] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app
+
+Validate /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-validationUtility /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /usr/bin/touch -c /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app
+
+** BUILD SUCCEEDED **
+
