@@ -313,9 +313,24 @@ jobs:
           logs = []
           for log_path in sorted(root.rglob("*.log")) if root.exists() else []:
               try:
+                  text = log_path.read_text(encoding="utf-8", errors="replace")
+                  error_lines = [
+                      line.strip()[:500]
+                      for line in text.splitlines()
+                      if not line.strip().startswith("at ")
+                      and (
+                          line.lstrip().startswith("e: ")
+                          or "error:" in line.lower()
+                          or "error message:" in line.lower()
+                          or "what went wrong" in line.lower()
+                          or "execution failed" in line.lower()
+                          or "build failed" in line.lower()
+                      )
+                  ]
                   logs.append({
                       "path": str(log_path),
-                      "tail": log_path.read_text(encoding="utf-8", errors="replace")[-12000:],
+                      "tail": text[-12000:],
+                      "errors": error_lines[-80:],
                   })
               except Exception as error:
                   logs.append({"path": str(log_path), "error": str(error)})

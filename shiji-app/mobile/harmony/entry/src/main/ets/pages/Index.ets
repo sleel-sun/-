@@ -99,7 +99,7 @@ struct Index {
   @Builder
   topBar() {
     Row() {
-      BrandMark({ size: 38 })
+      BrandMark({ markSize: 38 })
       Column() {
         Text('时迹')
           .fontSize(FONT_XL)

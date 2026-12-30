@@ -35,23 +35,23 @@ export struct Icon {
 // 品牌标识：墨绿方印 + 米白「时」字 + 朱红落点。两套主题下均为常量，深色不反色。
 @Component
 export struct BrandMark {
-  @Prop size: number = 36;
+  @Prop markSize: number = 36;
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
       Text('时')
-        .fontSize(this.size * 0.5)
+        .fontSize(this.markSize * 0.5)
         .fontWeight(FontWeight.Bold)
         .fontColor(BRAND_PAPER)
       Circle()
-        .width(this.size * 0.17)
-        .height(this.size * 0.17)
+        .width(this.markSize * 0.17)
+        .height(this.markSize * 0.17)
         .fill(BRAND_RED)
-        .position({ x: this.size * 0.64, y: this.size * 0.64 })
+        .position({ x: this.markSize * 0.64, y: this.markSize * 0.64 })
     }
-    .width(this.size)
-    .height(this.size)
-    .borderRadius(this.size * 0.33)
+    .width(this.markSize)
+    .height(this.markSize)
+    .borderRadius(this.markSize * 0.33)
     .backgroundColor(BRAND_GREEN)
     .clip(true)
   }
