@@ -316,3 +316,60 @@ test('buildDmg retries hdiutil detach after transient Resource busy and falls ba
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+test('buildDmg retries hdiutil convert and falls back to srcfolder create when the image stays busy', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-convert-'));
+  try {
+    const appPath = path.join(tmp, 'Shiji.app');
+    await mkdir(appPath);
+    await writeFile(path.join(appPath, 'Info.plist'), 'plist');
+    const dmgPath = path.join(tmp, 'Shiji-macOS-x64.dmg');
+    let mountDir = null;
+    let convertFailures = 1;
+    const convertCalls = [];
+    const createCalls = [];
+    const fakeRun = (cmd, args) => {
+      if (cmd === 'hdiutil' && args[0] === 'attach') mountDir = args[args.indexOf('-mountpoint') + 1];
+      if (cmd === 'osascript') writeFileSync(path.join(mountDir, '.DS_Store'), 'ds-store');
+      if (cmd === 'hdiutil' && args[0] === 'convert') {
+        convertCalls.push(args);
+        if (convertCalls.length <= convertFailures) throw new Error('hdiutil: convert failed - Resource temporarily unavailable');
+        writeFileSync(args[args.indexOf('-o') + 1], 'dmg-bytes');
+      }
+      if (cmd === 'hdiutil' && args[0] === 'create') {
+        createCalls.push(args);
+        if (args.join(' ').includes('-format UDZO')) writeFileSync(args[args.indexOf('-o') + 1], 'dmg-bytes');
+      }
+    };
+    await buildDmg({
+      appPath,
+      dmgPath,
+      platform: 'darwin',
+      run: fakeRun,
+      log: () => {},
+      convertRetryDelayMs: 1,
+    });
+    assert.equal(convertCalls.length, 2, 'transient convert failure should be retried');
+    assert.equal((await stat(dmgPath)).size, 9);
+
+    // 持续失败：必须退回 srcfolder 方式且仍产出 DMG
+    const dmg2 = path.join(tmp, 'Shiji-macOS-arm64.dmg');
+    convertFailures = Number.MAX_SAFE_INTEGER;
+    convertCalls.length = 0;
+    createCalls.length = 0;
+    await buildDmg({
+      appPath,
+      dmgPath: dmg2,
+      platform: 'darwin',
+      run: fakeRun,
+      log: () => {},
+      convertRetryDelayMs: 1,
+    });
+    const udzo = createCalls.find((args) => args.join(' ').includes('-format UDZO'));
+    assert.ok(udzo, 'fallback should call hdiutil create -format UDZO');
+    assert.ok(udzo.join(' ').includes('-srcfolder'));
+    assert.equal((await stat(dmg2)).size, 9);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});

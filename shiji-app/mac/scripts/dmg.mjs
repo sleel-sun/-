@@ -207,6 +207,63 @@ async function createReadWriteImage({ run, log, stageDir, rwPath, mountDir, retr
   return 'blank';
 }
 
+// 把挂载卷里生成的布局文件复制回 stage，供 convert 失败时用 srcfolder 直接打包。
+async function copyLayoutIntoStage({ mountDir, stageDir }) {
+  const entries = ['.DS_Store', '.VolumeIcon.icns', DMG_BRAND.backgroundFolder];
+  for (const name of entries) {
+    const source = path.join(mountDir, name);
+    if (!existsSync(source)) continue;
+    const target = path.join(stageDir, name);
+    await rm(target, { recursive: true, force: true });
+    await cp(source, target, { recursive: true });
+  }
+}
+
+// 在 CI 上 detach 后立刻 convert 偶发 "Resource temporarily unavailable"（卷刚卸载、
+// 镜像句柄还没释放）。重试几次；仍失败就退回 hdiutil create -srcfolder（布局文件已复制回 stage）。
+async function convertToDmg({ run, log, rwPath, mountDir, stageDir, dmgPath, retryDelayMs = 3000 }) {
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      await rm(dmgPath, { force: true });
+      run('hdiutil', ['convert', rwPath, '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', '-o', dmgPath], {
+        capture: true,
+        timeout: 300000,
+      });
+      return 'convert';
+    } catch (error) {
+      lastError = error;
+      log(`[dmg] hdiutil convert 第 ${attempt} 次失败（${firstErrorLine(error)}）${attempt < 4 ? '，稍后重试…' : '，改用 srcfolder 直接打包'}`);
+      if (attempt < 4) {
+        try {
+          run('hdiutil', ['detach', mountDir, '-force'], { capture: true, timeout: 120000 });
+        } catch {
+          // ignore
+        }
+        await sleep(retryDelayMs * attempt);
+      }
+    }
+  }
+  await copyLayoutIntoStage({ mountDir, stageDir });
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      await rm(dmgPath, { force: true });
+      run(
+        'hdiutil',
+        ['create', '-srcfolder', stageDir, '-format', 'UDZO', '-volname', DMG_BRAND.volumeName, '-fs', 'HFS+', '-ov', '-o', dmgPath],
+        { capture: true, timeout: 300000 }
+      );
+      log('[dmg] 已改用 hdiutil create -srcfolder 直接生成压缩 DMG');
+      return 'srcfolder';
+    } catch (error) {
+      lastError = error;
+      log(`[dmg] hdiutil create（UDZO）第 ${attempt} 次失败（${firstErrorLine(error)}）${attempt < 4 ? '，稍后重试…' : ''}`);
+      if (attempt < 4) await sleep(retryDelayMs * attempt);
+    }
+  }
+  throw lastError;
+}
+
 export async function buildDmg({
   appPath,
   dmgPath,
@@ -219,6 +276,7 @@ export async function buildDmg({
   python = 'python3',
   createRetryDelayMs = 3000,
   detachRetryDelayMs = 3000,
+  convertRetryDelayMs = 3000,
 } = {}) {
   if (platform !== 'darwin') throw new Error('DMG 只能在 macOS 上构建（Linux 交叉打包只产出 zip）');
   if (!appPath || !dmgPath) throw new Error('buildDmg 需要 appPath 与 dmgPath');
@@ -308,7 +366,15 @@ export async function buildDmg({
     mounted = false;
 
     // 4) 压缩
-    run('hdiutil', ['convert', rwPath, '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-ov', '-o', dmgPath]);
+    await convertToDmg({
+      run,
+      log,
+      rwPath,
+      mountDir,
+      stageDir,
+      dmgPath,
+      retryDelayMs: convertRetryDelayMs,
+    });
     const size = (await stat(dmgPath)).size;
     log(
       `[dmg] ${dmgPath} (${(size / 1024 / 1024).toFixed(1)} MiB) · 背景 ${background} · 卷图标 ${volumeIcon ? '已设' : '未设'} · 窗口布局 ${layout ? '已写入' : '未写入'}`
