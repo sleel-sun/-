@@ -7,3 +7,4 @@ Build settings from command line:
     CODE_SIGNING_REQUIRED = NO
     SDKROOT = iphoneos26.5
 
+note: Using codesigning identity override: 
