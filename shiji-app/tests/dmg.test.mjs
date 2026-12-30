@@ -258,3 +258,61 @@ test('buildDmg retries hdiutil create after transient Resource busy', async () =
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+test('buildDmg retries hdiutil detach after transient Resource busy and falls back to -force', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'shiji-dmg-detach-'));
+  try {
+    const appPath = path.join(tmp, 'Shiji.app');
+    await mkdir(appPath);
+    await writeFile(path.join(appPath, 'Info.plist'), 'plist');
+    const dmgPath = path.join(tmp, 'Shiji-macOS-x64.dmg');
+    let mountDir = null;
+    const detachCalls = [];
+    let alwaysBusy = false;
+    let mountCount = 0;
+    const fakeRun = (cmd, args) => {
+      if (cmd === 'hdiutil' && args[0] === 'attach') {
+        mountDir = args[args.indexOf('-mountpoint') + 1];
+        mountCount += 1;
+      }
+      if (cmd === 'osascript') writeFileSync(path.join(mountDir, '.DS_Store'), 'ds-store');
+      if (cmd === 'hdiutil' && args[0] === 'detach') {
+        detachCalls.push(args);
+        if (args.includes('-force')) return;
+        if (alwaysBusy || (mountCount === 1 && detachCalls.length === 1)) {
+          throw new Error('hdiutil: detach failed - Resource busy');
+        }
+      }
+      if (cmd === 'hdiutil' && args[0] === 'convert') writeFileSync(args[args.indexOf('-o') + 1], 'dmg-bytes');
+    };
+    await buildDmg({
+      appPath,
+      dmgPath,
+      platform: 'darwin',
+      run: fakeRun,
+      log: () => {},
+      detachRetryDelayMs: 1,
+    });
+    assert.equal(detachCalls.length, 2, 'first detach should fail once then retry');
+    assert.ok(detachCalls.every((a) => !a.includes('-force')));
+
+    // 持续 Resource busy：重试用尽后必须用 -force 完成卸载
+    const dmg2 = path.join(tmp, 'Shiji-macOS-arm64.dmg');
+    alwaysBusy = true;
+    detachCalls.length = 0;
+    await buildDmg({
+      appPath,
+      dmgPath: dmg2,
+      platform: 'darwin',
+      run: fakeRun,
+      log: () => {},
+      detachRetryDelayMs: 1,
+    });
+    const nonForce = detachCalls.filter((a) => !a.includes('-force'));
+    assert.ok(nonForce.length >= 2);
+    assert.ok(detachCalls.some((a) => a.includes('-force')));
+    assert.equal((await stat(dmg2)).size, 9);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});

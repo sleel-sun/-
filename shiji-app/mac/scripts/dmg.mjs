@@ -141,6 +141,36 @@ export async function findAbsoluteSymlinks(root) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// CI 上连续两次挂载同名卷（「时迹」）时，第二次 detach 常报 Resource busy
+// （Spotlight / Finder 仍在读卷）。重试几次，最后再用 -force 兜底；
+// 若 hdiutil 明确说卷已经不在（not mounted / No such file），也视为卸载完成。
+async function detachVolume({ run, log, mountDir, retryDelayMs = 3000 }) {
+  let lastError;
+  const alreadyGone = (text) => /not mounted|not currently mounted|no such file|no such device|not mounted/i.test(text);
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      run('hdiutil', ['detach', mountDir], { capture: true, timeout: 120000 });
+      return;
+    } catch (error) {
+      lastError = error;
+      const detail = firstErrorLine(error);
+      if (alreadyGone(detail)) {
+        log(`[dmg] hdiutil detach 提示卷已不在（${detail}），继续后续步骤`);
+        return;
+      }
+      log(`[dmg] hdiutil detach 第 ${attempt} 次失败（${detail}）${attempt < 4 ? '，稍后重试…' : '，改用 -force 强制卸载'}`);
+      if (attempt < 4) await sleep(retryDelayMs * attempt);
+    }
+  }
+  try {
+    run('hdiutil', ['detach', mountDir, '-force'], { capture: true, timeout: 120000 });
+  } catch (error) {
+    const detail = firstErrorLine(error);
+    if (alreadyGone(detail)) return;
+    throw lastError || error;
+  }
+}
+
 // hdiutil create -srcfolder 在 CI runner 上偶发 "Resource busy"（Spotlight / diskimages-helper 占用），
 // 先重试几次；仍失败就退回「建空白 UDRW 镜像 → attach → ditto 拷入 stage → detach」的等价路径。
 async function createReadWriteImage({ run, log, stageDir, rwPath, mountDir, retryDelayMs = 3000 }) {
@@ -188,6 +218,7 @@ export async function buildDmg({
   retries = 3,
   python = 'python3',
   createRetryDelayMs = 3000,
+  detachRetryDelayMs = 3000,
 } = {}) {
   if (platform !== 'darwin') throw new Error('DMG 只能在 macOS 上构建（Linux 交叉打包只产出 zip）');
   if (!appPath || !dmgPath) throw new Error('buildDmg 需要 appPath 与 dmgPath');
@@ -273,7 +304,7 @@ export async function buildDmg({
     }
     if (!layout) log('[dmg] 布局全部未生效：回退为普通 DMG（无窗口背景与图标位置，安装仍可用）');
 
-    run('hdiutil', ['detach', mountDir], { timeout: 120000 });
+    await detachVolume({ run, log, mountDir, retryDelayMs: detachRetryDelayMs });
     mounted = false;
 
     // 4) 压缩
