@@ -202,3 +202,394 @@ SwiftDriver\ Compilation ShijiWidget normal arm64 com.apple.xcode.tools.swift.co
     builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShijiWidget -O -whole-module-optimization @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -target arm64-apple-ios16.0 -g -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -application-extension -swift-version 5 -I /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/SDKStatCaches.noindex/iphoneos26.5-23F81a-688ef53f1462e2c8f657fdc38a81448fee66e23052a0157c865c76b268046726.sdkstatcache -output-file-map /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-generated-files.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-own-target-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-project-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-Swift.h -working-directory /Users/runner/work/-/-/shiji-app/mobile/ios -no-emit-module-separately-wmo
 
 SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_float-8V0EZRBI26O52JIGW3G7DN9DJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ActivityKit-9Q1ZIP8TPFY560EX2MUKC6G28.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_AvailabilityInternal-9JQ8CMIBF5QT7I52957Y2A1H6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ptrcheck-ADP0XA1WBZYP8F6I3YXFMMBD7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_SwiftConcurrencyShims-7NLKLP7XJ5WYVECP4YT3D3HA9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftShims-3RR5WQU8QNFQ74NDYOZRRJBA8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdbool-5YBLA3V23I1BWDTP4KOURZCM8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation1-1331RTADODE8BYH2FGSJJ2P1G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/DeveloperToolsSupport-CCUMCCA2WGQKDKMGUZXAODIWU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ptrauth-A0S0TTPSL9DJMNZNCDFKUQNW8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stddef-8RRO2I0GXYWC461C67OPHEX68.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ExtensionFoundation-ASG96AKXKBT49MRR6G55A0J51.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_limits-ENJSHXHZQ6L8OCBQ3H7TBRDFB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdarg-3TH1979FW19USUW3PGRTKP40H.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation2-AQ9IFWN0T6YY3OZUM52YUK4WW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdint-5BUVNLW3MPD1VW95W7KWFVZRV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_tgmath-80ODZUPRDLPSBNP1NUAJAZPQ1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/sys_types-6BNMKTSGPL7ME75962DN0PR5W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdatomic-CN1OOR53WYWMH1G60P6ST5NML.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation3-F378U2RSTN19BGZI7KSW5YRKT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_intrinsics-A3S7DE4Q0FJNTEKCM8QNF6ZE9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_inttypes-B1B87DEDDIW0N5SW0ECA2Q8KB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Darwin-DW1W3JHI7U5EOJ0GTOJQ94GM2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/simd-66BS1DVVF1GVNR91B4HKQI01E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/MachO-F05QAVKEIFD4F9AEPRGGBCLJ9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ObjectiveC-1GN6UZAB0N6U3B82AX5E5900V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os_object-D5W8TN2ZQ5WTYMDZT5HDB4PVC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os_workgroup-407TP6VMH8B3UIQ1M9FNWISXJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Spatial-3ULKDUGLCO27Z8QPQWHYYEM5K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Dispatch-1P5QHRZHTA0A1K5X70G2T29QZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreFoundation-4JU7MW40EJBM5253946VEBV94.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/XPC-7KRIKJMO1THDPJGW61VZHW9CG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/dnssd-2C7UW4KG1T4PQKH5NKD17U26S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os-BSMYVMF2SZLV50ZRUV2CENOBF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Security-4PBKXMGUP4PK2U4RT5FDZFPS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CFNetwork-WG1WFANAK5EHR2OKT08ML41Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreGraphics-DWFEB208YZVIMQZF1SUMXEW5P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Foundation-7FXFCPA2E60UFR28F7KCY7YCO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ImageIO-27DH51TWROBCTV6HUN0IOICKQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreText-5EVOF5PJFPL3ZGV4UTJIZHN6E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UserNotifications-8B1XI5KUVD1HFVLH5RCT0OKZ7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/WidgetKit-5FZ5JXDXQZ5W910U2L7NBDBMT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/OSLog-7Z0SJFLDMCJ77R7G8DKYNTCU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/DataDetection-2EOKHIW07N2VP3TTLE0OFPET1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UIUtilities-71L432KZIDE51D0ZMZ7769ZU8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreData-ADRWE79G92XD8FFG2TTRL0F1F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Network-BHH2TWLFIO5R7DORSJKPI6EWD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/FileProvider-CI37GAOQPLM53PCPC77D3CW3D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/IOSurface-6UCNU7FKW7VQ0U8EWJ1KZX8U2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Symbols-KHZBPKIFO4D5ZVTGXL4YH9SX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/AppIntents-72PQHC7TMGBBEZJT57MGXPVIV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreTransferable-5X628LLXB01L8O0UEHEQAASZ8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_LocationEssentials-B6D2NOZ7D2KPJRBSUQGP6TUNJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/OpenGLES-9CMP3LZZEC7YMDBMZDI0O4J5A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Accessibility-5R1EU0UJ0YEUQ32IWY99QIWL0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UniformTypeIdentifiers-9A0O2V4UCH7Y9UFZ5ODBZD119.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreLocation-A6FI9ARR9WZVN8S7PAF87X9BM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/RelevanceKit-3H5CRKIRB951BFS75AGLHYG1B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Metal-3K7B6I3LW0WKBUTPBAH43CIZ7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreSpotlight-1GH23O97DE6HBCAX33YWP6RNF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Intents-A2773QBGF4VGU3I4ABTBHQH4S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreVideo-1DM1M7FCI3W9QL1RG4UG9NJJD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/QuartzCore-D80R2JHZFQSDACUGU6E9NILQK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreImage-5MJU9UBCWZPFSGKDDUT8VV1Q9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftUICore-3C6OJWOCMYXVL6D6RSIB8EU88.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UIKit-1YEQDEKMVP1YXXHKN2EMIJWWA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftUI-4DPUFTBJPCOOUPN5UU82WJ5RQ.pcm
+
+SwiftCompile normal arm64 Compiling\ ShijiWidget.swift,\ WidgetSnapshot.swift /Users/runner/work/-/-/shiji-app/mobile/ios/ShijiWidget/ShijiWidget.swift /Users/runner/work/-/-/shiji-app/mobile/ios/Shared/WidgetSnapshot.swift /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_AppIntents_SwiftUI.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/DataDetection.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Distributed.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_DarwinFoundation1.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreGraphics.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/LightweightCodeRequirements.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/WidgetKit.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreSpotlight.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/System.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Spatial.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Network.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Swift.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Foundation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/os.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreData.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/OSLog.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreVideo.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/FileProvider.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/UniformTypeIdentifiers.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_Concurrency.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/UIKit.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Observation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreLocation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Darwin.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_DarwinFoundation3.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/ActivityKit.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Symbols.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreImage.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreTransferable.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/ExtensionFoundation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Combine.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/ObjectiveC.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_StringProcessing.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/AppIntents.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Intents.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/simd.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreText.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Dispatch.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_DarwinFoundation2.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Metal.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/QuartzCore.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/SwiftUICore.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/CoreFoundation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/DeveloperToolsSupport.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/SwiftUI.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/_Builtin_float.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/Accessibility.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/RelevanceKit.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/26.5/XPC.swiftmodule/arm64e-apple-ios.swiftmodule /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/XPC-7KRIKJMO1THDPJGW61VZHW9CG.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation3-F378U2RSTN19BGZI7KSW5YRKT.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ptrauth-A0S0TTPSL9DJMNZNCDFKUQNW8.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreSpotlight-1GH23O97DE6HBCAX33YWP6RNF.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation2-AQ9IFWN0T6YY3OZUM52YUK4WW.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/AppIntents-72PQHC7TMGBBEZJT57MGXPVIV.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ObjectiveC-1GN6UZAB0N6U3B82AX5E5900V.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreText-5EVOF5PJFPL3ZGV4UTJIZHN6E.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ImageIO-27DH51TWROBCTV6HUN0IOICKQ.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Symbols-KHZBPKIFO4D5ZVTGXL4YH9SX.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_intrinsics-A3S7DE4Q0FJNTEKCM8QNF6ZE9.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreTransferable-5X628LLXB01L8O0UEHEQAASZ8.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_inttypes-B1B87DEDDIW0N5SW0ECA2Q8KB.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftUI-4DPUFTBJPCOOUPN5UU82WJ5RQ.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_tgmath-80ODZUPRDLPSBNP1NUAJAZPQ1.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UIUtilities-71L432KZIDE51D0ZMZ7769ZU8.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/IOSurface-6UCNU7FKW7VQ0U8EWJ1KZX8U2.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdarg-3TH1979FW19USUW3PGRTKP40H.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Metal-3K7B6I3LW0WKBUTPBAH43CIZ7.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_LocationEssentials-B6D2NOZ7D2KPJRBSUQGP6TUNJ.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CFNetwork-WG1WFANAK5EHR2OKT08ML41Q.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation1-1331RTADODE8BYH2FGSJJ2P1G.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Intents-A2773QBGF4VGU3I4ABTBHQH4S.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/MachO-F05QAVKEIFD4F9AEPRGGBCLJ9.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Security-4PBKXMGUP4PK2U4RT5FDZFPS.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/WidgetKit-5FZ5JXDXQZ5W910U2L7NBDBMT.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os_object-D5W8TN2ZQ5WTYMDZT5HDB4PVC.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreData-ADRWE79G92XD8FFG2TTRL0F1F.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/DataDetection-2EOKHIW07N2VP3TTLE0OFPET1.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/OpenGLES-9CMP3LZZEC7YMDBMZDI0O4J5A.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdbool-5YBLA3V23I1BWDTP4KOURZCM8.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UniformTypeIdentifiers-9A0O2V4UCH7Y9UFZ5ODBZD119.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Accessibility-5R1EU0UJ0YEUQ32IWY99QIWL0.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdint-5BUVNLW3MPD1VW95W7KWFVZRV.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreImage-5MJU9UBCWZPFSGKDDUT8VV1Q9.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/sys_types-6BNMKTSGPL7ME75962DN0PR5W.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ActivityKit-9Q1ZIP8TPFY560EX2MUKC6G28.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_limits-ENJSHXHZQ6L8OCBQ3H7TBRDFB.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreFoundation-4JU7MW40EJBM5253946VEBV94.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_AvailabilityInternal-9JQ8CMIBF5QT7I52957Y2A1H6.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Network-BHH2TWLFIO5R7DORSJKPI6EWD.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/dnssd-2C7UW4KG1T4PQKH5NKD17U26S.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftUICore-3C6OJWOCMYXVL6D6RSIB8EU88.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Foundation-7FXFCPA2E60UFR28F7KCY7YCO.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreVideo-1DM1M7FCI3W9QL1RG4UG9NJJD.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stddef-8RRO2I0GXYWC461C67OPHEX68.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/FileProvider-CI37GAOQPLM53PCPC77D3CW3D.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftShims-3RR5WQU8QNFQ74NDYOZRRJBA8.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UserNotifications-8B1XI5KUVD1HFVLH5RCT0OKZ7.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ptrcheck-ADP0XA1WBZYP8F6I3YXFMMBD7.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Darwin-DW1W3JHI7U5EOJ0GTOJQ94GM2.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Spatial-3ULKDUGLCO27Z8QPQWHYYEM5K.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/QuartzCore-D80R2JHZFQSDACUGU6E9NILQK.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreGraphics-DWFEB208YZVIMQZF1SUMXEW5P.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os-BSMYVMF2SZLV50ZRUV2CENOBF.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/RelevanceKit-3H5CRKIRB951BFS75AGLHYG1B.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_float-8V0EZRBI26O52JIGW3G7DN9DJ.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_SwiftConcurrencyShims-7NLKLP7XJ5WYVECP4YT3D3HA9.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Dispatch-1P5QHRZHTA0A1K5X70G2T29QZ.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os_workgroup-407TP6VMH8B3UIQ1M9FNWISXJ.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ExtensionFoundation-ASG96AKXKBT49MRR6G55A0J51.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdatomic-CN1OOR53WYWMH1G60P6ST5NML.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/OSLog-7Z0SJFLDMCJ77R7G8DKYNTCU.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/simd-66BS1DVVF1GVNR91B4HKQI01E.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UIKit-1YEQDEKMVP1YXXHKN2EMIJWWA.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreLocation-A6FI9ARR9WZVN8S7PAF87X9BM.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/DeveloperToolsSupport-CCUMCCA2WGQKDKMGUZXAODIWU.pcm /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-dependencies-1.json (in target 'ShijiWidget' from project 'Shiji')
+
+CompileSwift normal arm64 (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling ShijiWidget.swift, WidgetSnapshot.swift (in target 'ShijiWidget' from project 'Shiji')
+
+SwiftDriver\ Compilation\ Requirements ShijiWidget normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShijiWidget -O -whole-module-optimization @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -target arm64-apple-ios16.0 -g -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -application-extension -swift-version 5 -I /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/SDKStatCaches.noindex/iphoneos26.5-23F81a-688ef53f1462e2c8f657fdc38a81448fee66e23052a0157c865c76b268046726.sdkstatcache -output-file-map /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-generated-files.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-own-target-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget-project-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-Swift.h -working-directory /Users/runner/work/-/-/shiji-app/mobile/ios -no-emit-module-separately-wmo
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/arm64-apple-ios.swiftmodule /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftmodule (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftmodule /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/arm64-apple-ios.swiftmodule
+
+SwiftMergeGeneratedHeaders /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources/ShijiWidget-Swift.h /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-Swift.h (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-Swift.h -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/DerivedSources/ShijiWidget-Swift.h
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftdoc (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftdoc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.abi.json (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.abi.json /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/arm64-apple-ios.abi.json
+
+Copy /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftsourceinfo (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftsourceinfo /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo
+
+Ld /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/ShijiWidget normal (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0 -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -Os -L/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -L/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -F/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -filelist /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget_lto.o -Xlinker -dependency_info -Xlinker /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget_dependency_info.dat -e _NSExtensionMain -fapplication-extension -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.swiftmodule @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget-linker-args.resp -framework WidgetKit -framework SwiftUI -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/ShijiWidget
+
+MkDir /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /bin/mkdir -p /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned
+
+MkDir /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/unthinned (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /bin/mkdir -p /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/unthinned
+
+GenerateAssetSymbols /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Assets.xcassets (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Assets.xcassets --compile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --target-device ipad --minimum-deployment-target 16.0 --platform iphoneos --bundle-identifier com.shiji.app --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CompileAssetCatalogVariant thinned /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Assets.xcassets (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Assets.xcassets --compile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --target-device ipad --minimum-deployment-target 16.0 --platform iphoneos
+/* com.apple.actool.compilation-results */
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned/Assets.car
+
+
+GenerateDSYMFile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex.dSYM /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/ShijiWidget (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/ShijiWidget -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex.dSYM
+
+ExtractAppIntentsMetadata (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.phMjwW/Metal.xctoolchain --module-name ShijiWidget --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.shiji.app.widget --output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex --target-triple arm64-apple-ios16.0 --binary-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/ShijiWidget --dependency-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget_dependency_info.dat --stringsdata-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.SwiftFileList --metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/Objects-normal/arm64/ShijiWidget.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-30 09:12:58.150 appintentsmetadataprocessor[1659:8481] Starting appintentsmetadataprocessor export
+2026-12-30 09:12:58.199 appintentsmetadataprocessor[1659:8481] Extracted no relevant App Intents symbols, skipping writing output
+
+AppIntentsSSUTraining (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/Info.plist --temp-dir-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ssu --bundle-id com.shiji.app.widget --product-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex --extracted-metadata-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/Metadata.appintents --metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/ShijiWidget.build/ShijiWidget.DependencyMetadataFileList --source-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex/Info.plist --archive-ssu-assets
+2026-12-30 09:12:58.244 appintentsnltrainingprocessor[1660:8488] Parsing options for appintentsnltrainingprocessor
+2026-12-30 09:12:58.244 appintentsnltrainingprocessor[1660:8488] Starting AppIntents SSU YAML Generation
+2026-12-30 09:12:58.251 appintentsnltrainingprocessor[1660:8488] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex
+
+Touch /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex (in target 'ShijiWidget' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /usr/bin/touch -c /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/ShijiWidget.appex
+
+CpResource /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/shiji-reminder.wav /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/shiji-reminder.wav (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/shiji-reminder.wav /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app
+
+CpResource /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/LunarData.json /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LunarData.json (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/LunarData.json /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app
+
+SwiftDriver Shiji normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Shiji -O -whole-module-optimization @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -target arm64-apple-ios16.0 -g -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/SDKStatCaches.noindex/iphoneos26.5-23F81a-688ef53f1462e2c8f657fdc38a81448fee66e23052a0157c865c76b268046726.sdkstatcache -output-file-map /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-generated-files.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-own-target-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-project-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-Swift.h -working-directory /Users/runner/work/-/-/shiji-app/mobile/ios -no-emit-module-separately-wmo
+
+SwiftDriver\ Compilation Shiji normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Shiji -O -whole-module-optimization @/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk -target arm64-apple-ios16.0 -g -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -F /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/SDKStatCaches.noindex/iphoneos26.5-23F81a-688ef53f1462e2c8f657fdc38a81448fee66e23052a0157c865c76b268046726.sdkstatcache -output-file-map /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-generated-files.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-own-target-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji-project-headers.hmap -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji-Swift.h -working-directory /Users/runner/work/-/-/shiji-app/mobile/ios -no-emit-module-separately-wmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/DeveloperToolsSupport-39NTUIP2H2QRPTQ3C2BS6XSIE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/SwiftShims-5TED2ZUVP9PDP8LLTH3566PQO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_AvailabilityInternal-CAEUGERV3EW3ZTBTG1ERT025D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ActivityKit-CTA9JD52ZI9H7893M4OD5BX0F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stddef-EDA9JAPCICFHL1Q97BIIJT0J1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ptrauth-2CDFF4ZKG73LIIZWBG6LF5C93.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_SwiftConcurrencyShims-9W7JJEQVJO88QPX1UI9IGB394.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdarg-3NYFPIDTDIZZEEU1L1K234LCK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdbool-9ERWNCAG4I6UQ0K5Q4CBX2B2E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_float-6FU5UWGWZ9IT5CW2168WUIX2P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ptrcheck-53KHXJX0BIVWUPU4NFHE05P1N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation1-WGR719IP6QTXU5DGPO9IS2Y4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_limits-ELY3C30YGVNDA04VJALS9SL8C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ExtensionFoundation-4H3O98EJQM4OW5TJVEDUGWKOA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation2-KHXBY8AAE9B3973WEK59P652.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdint-86U501M5Q4XBNWBGXYABCLHGZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/sys_types-F2C3USZILMD3JUCOIKVV2Q2JW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_tgmath-B0C3DVW84ONTJ3V5K4IZVE2RL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_intrinsics-EKV9MJHDCW1VAYK87WJRVK2Z2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_stdatomic-B1XWURVXGV8RITJC54UESNBL8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_DarwinFoundation3-7GY9Z4GIJLWY5RGKJQZERRH6B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_Builtin_inttypes-9IH59OP0589J9A4GRE862HTQK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Darwin-3OLDHVW3MKJTTSAHY9CAVZMB3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/simd-EG1YCALN1VQQ6UNN6DDFXFEUH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ObjectiveC-DMGFETJZNFXK1OLY2BNQ58WZ4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/MachO-4Q9KU5QW6JIVMK7ZZ2K0CS4NB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os_object-CAZYW5RMXN8WPAMA3BX74Z5XZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Spatial-C0GLE5EKHYEHDX2AWKPNN079Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os_workgroup-F4IKMA6NYU2PL39QQ1D63GYN5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Dispatch-8T3QT4P2QTVRBKA8R6JQNV4NC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/dnssd-5TJ296XRGRY50QKHZNAC06OPX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/XPC-EMTLT1YALOALDBKP94P3ZMJ4D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreFoundation-PPKD4Q4TK9NC0K6B788OP4DG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/os-CP6F4TDNU9GCO0OWIUXZOMT9T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreAudioTypes-2RDFFI0NI0RHMN7HNOTXO5MIN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CFNetwork-7M8EKADMHZIUFBP341XLYSXWZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreGraphics-7GIA3342I6XU4HN1R2LYAYNE2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreAudio-9KGT2CJ4ISIG6MAY29Y3R9OY7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Security-L29H9Z7LZBYVB1V6WDU8CJUA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreText-8FRVPW0ND5FYPAVQX1YKSOE4J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/ImageIO-ESHASQXQVCKBPY3K47RW20V0D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Foundation-5XFPZIPT7YHOJ2MF2V5HBOJXZ.pcm
+
+LinkAssetCatalog /Users/runner/work/-/-/shiji-app/mobile/ios/Shiji/Assets.xcassets (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-linkAssetCatalog --thinned /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --plist-output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Assets.car (in target 'Shiji' from project 'Shiji')
+note: Emplaced /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/AppIcon60x60@2x.png (in target 'Shiji' from project 'Shiji')
+note: Emplaced /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/AppIcon76x76@2x~ipad.png (in target 'Shiji' from project 'Shiji')
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UserNotifications-CY6EN7BHPDDANUIU0GMBTO7I5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreData-9PAG628K4AB3SSYUC3YKOLSS7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/FileProvider-6Z8MB14C6VCJXY508C3TAACYO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/WidgetKit-E1ID47L3Q0DDU3HMBFMSJYFL9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/DataDetection-BR7K8VGV3HC7O83Q1ID0L3NWE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UIUtilities-19S5ERZA9L7WGRJ9K5DQGB06B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Network-BIC3LJCGWVA3JOX0DPTJKW1FY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/AppIntents-9TAX3MYN262KKR1XONI4AWHZ9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Symbols-8H923BZKHZI6WWTVY4MC70WEX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Accessibility-73DH6JZSKPJ2ASQS51SBLRK7F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UniformTypeIdentifiers-2E18B2WKQU292BJ1BWV9MLAV7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/RelevanceKit-A6YUY35SV2O1UEWUJ0IXSHONT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/AVRouting-3N7P6SIWR20FEX58ZVRCKHLEG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/OSLog-AC049J76TIPL3F0RQWJCS0PHV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreMIDI-70E75L1Q2YB4EEJWXLJ9XOY7R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/IOSurface-DC186CH0TY851OG6ZJF5P5MIR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/_LocationEssentials-D6Z00YM50J2FJP7VPD8JC09ZM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreSpotlight-4GS542IUUB4ZW2XIHT906KOMP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/AudioToolbox-F1NQFWXNI8X92V3KT7GZ7RA7Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Metal-BEM1BANZVNYJIMEN6H3L2DWS6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreLocation-AU69QH1BD4MKPME03M0GXJT7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/QuickLookThumbnailing-1RWRI3JPMH9DBZ0XCQQI4XPSI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/OpenGLES-BITXFW0WNNZLATAGCKCE5JFL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/Intents-1GDCJQJ0JJ6XNRW7K75UIJVO1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreTransferable-M1ES0U1DWMPN5TUVJAP3R0UV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreVideo-AW4EOAF9M4FUASAZ1MON6SW0C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreImage-4I08KJLFS8BVZUT38KFMP2XCJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/CoreMedia-CRMYOJR1SSH4KGRWRH60B9KWF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/QuartzCore-YQFQCEHDSHQ0DQ26DTU91I1I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/AVFAudio-6RH9W8VXOUUCM56NCC2F9QMV4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/MediaToolbox-1D42QRWS0PXS3B0AN2SXJW8XD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/-/-/shiji-app/mobile/ios/build/ModuleCache.noindex/UIKit-JHJNRL5HGLWZU6SLRCL3IBE5.pcm
