@@ -702,3 +702,40 @@ ProcessInfoPlistFile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Pro
 CopySwiftLibs /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
     cd /Users/runner/work/-/-/shiji-app/mobile/ios
     builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Frameworks --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/SystemExtensions --scan-folder /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Extensions --platform iphoneos --toolchain /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Users/runner/Library/Developer/DVTDownloads/MetalToolchain/mounts/5f4a441a6d0a11f2e9b28c67384263afe92320f7/Metal.xctoolchain --module-name Shiji --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.shiji.app --output /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --target-triple arm64-apple-ios16.0 --binary-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji --dependency-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji_dependency_info.dat --stringsdata-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftFileList --metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Objects-normal/arm64/Shiji.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-30 13:29:37.385 appintentsmetadataprocessor[9974:32860] Starting appintentsmetadataprocessor export
+2026-12-30 13:29:37.444 appintentsmetadataprocessor[9974:32860] Extracted no relevant App Intents symbols, skipping writing output
+
+ValidateEmbeddedBinary /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns/ShijiWidget.appex (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/PlugIns/ShijiWidget.appex -info-plist-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist
+
+GenerateDSYMFile /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app.dSYM /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Shiji -o /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app.dSYM
+
+AppIntentsSSUTraining (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist --temp-dir-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/ssu --bundle-id com.shiji.app --product-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app --extracted-metadata-path /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Metadata.appintents --metadata-file-list /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Intermediates.noindex/Shiji.build/Release-iphoneos/Shiji.build/Shiji.DependencyMetadataFileList --source-file /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app/Info.plist --archive-ssu-assets
+2026-12-30 13:29:37.778 appintentsnltrainingprocessor[10014:32966] Parsing options for appintentsnltrainingprocessor
+2026-12-30 13:29:37.780 appintentsnltrainingprocessor[10014:32966] Starting AppIntents SSU YAML Generation
+2026-12-30 13:29:37.781 appintentsnltrainingprocessor[10014:32966] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app
+
+Validate /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    builtin-validationUtility /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app (in target 'Shiji' from project 'Shiji')
+    cd /Users/runner/work/-/-/shiji-app/mobile/ios
+    /usr/bin/touch -c /Users/runner/work/-/-/shiji-app/mobile/ios/build/Build/Products/Release-iphoneos/Shiji.app
+
+** BUILD SUCCEEDED **
+
