@@ -102,6 +102,129 @@ struct EventRow: View {
     }
 }
 
+// MARK: - 统一安排行（事件 / 带日期待办）
+
+/// 总览与日历里的统一行：事件沿用 `EventRow` 的既有外观，待办显示「待办」标签、项目色点与项目名，
+/// 不显示提醒；勾选直接切换完成状态，点击进入对应编辑入口。
+struct ScheduleRow: View {
+    let item: ScheduleItem
+    var projectName: String? = nil
+    var projectColor: Color? = nil
+    var showsDate: Bool = false
+    var onToggle: () -> Void
+    var onTap: () -> Void
+
+    private var accentColor: Color {
+        projectColor ?? Theme.primary
+    }
+
+    @ViewBuilder
+    var body: some View {
+        if item.isTask {
+            taskRow
+        } else if let event = eventItem {
+            EventRow(
+                event: event,
+                projectName: projectName,
+                projectColor: projectColor,
+                showsDate: showsDate,
+                onToggle: onToggle,
+                onTap: onTap
+            )
+        }
+    }
+
+    private var eventItem: EventItem? {
+        guard !item.isTask, let eventId = item.eventId else { return nil }
+        return EventItem(
+            id: eventId,
+            title: item.title,
+            date: item.date,
+            start: item.start,
+            end: item.end,
+            allDay: item.allDay,
+            reminder: item.reminder,
+            projectId: item.projectId,
+            note: item.note,
+            done: item.done,
+            completedAt: item.completedAt,
+            createdAt: item.createdAt
+        )
+    }
+
+    private var taskRow: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Button(action: onToggle) {
+                Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundColor(item.done ? Theme.primary : Theme.muted2)
+                    .frame(width: 28, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.done ? "标记为未完成" : "标记为已完成")
+
+            Button(action: onTap) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("待办")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(item.done ? Theme.muted2 : accentColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(item.done ? Theme.bgSoft : accentColor.opacity(0.12))
+                            )
+                        if showsDate {
+                            Text(DateUtils.shortDayLabel(item.date))
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(Theme.muted2)
+                        }
+                    }
+                    .frame(width: 42, alignment: .leading)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(item.done ? Theme.muted2 : Theme.ink)
+                            .strikethrough(item.done, color: Theme.muted2)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        HStack(spacing: 6) {
+                            if let projectName = projectName, !projectName.isEmpty {
+                                HStack(spacing: 4) {
+                                    Circle()
+                                        .fill(accentColor)
+                                        .frame(width: 6, height: 6)
+                                    Text(projectName)
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundColor(Theme.muted)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(taskAccessibilityLabel)
+            .accessibilityHint("打开任务编辑")
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var taskAccessibilityLabel: String {
+        var parts = [item.title, "待办"]
+        if let projectName = projectName, !projectName.isEmpty {
+            parts.append(projectName)
+        }
+        return parts.joined(separator: "，")
+    }
+}
+
 // MARK: - 账目行
 
 struct TransactionRow: View {

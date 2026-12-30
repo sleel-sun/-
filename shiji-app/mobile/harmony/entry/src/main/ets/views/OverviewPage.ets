@@ -19,24 +19,24 @@ import {
   FONT_HERO
 } from '../common/Theme';
 import { Store } from '../core/Store';
-import { categoryMeta, DEFAULT_PLACE, EventItem, Note, Place, Project, PROJECT_STATUS_LABELS } from '../core/Models';
+import { categoryMeta, DEFAULT_PLACE, Note, Place, Project, PROJECT_STATUS_LABELS, ScheduleItem } from '../core/Models';
 import {
   BudgetSummary,
   CategoryTotal,
   ProjectStats,
   budgetSummary,
   categoryTotals,
-  eventsOn,
   monthTransactions,
   noteExcerpt,
   projectOrder,
   projectStats,
+  scheduleOn,
+  scheduleUpcoming,
   sumTransactions
 } from '../core/Normalize';
 import { Weather, WeatherData, WeatherDay } from '../core/Weather';
 import { Lunar, LunarInfo } from '../core/Lunar';
 import {
-  addDays,
   dayLabel,
   formatMoney,
   fullDateLabel,
@@ -65,6 +65,7 @@ interface LunarTag {
 // 概览页：问候与日期、农历黄历、天气、今日日程、待办、本月预算、项目进度、支出构成、笔记入口
 @Component
 export struct OverviewPage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State weather: WeatherData | null = null;
   @State weatherLoading: boolean = false;
@@ -102,7 +103,7 @@ export struct OverviewPage {
     if (this.storeVersion < 0) {
       return '';
     }
-    const list: EventItem[] = eventsOn(Store.state, todayStr());
+    const list: ScheduleItem[] = scheduleOn(Store.state, todayStr());
     const greeting: string = this.greeting();
     if (list.length === 0) {
       return `${greeting}，留一点空白。`;
@@ -124,20 +125,15 @@ export struct OverviewPage {
       return '';
     }
     const today: string = todayStr();
-    const list: EventItem[] = eventsOn(Store.state, today);
+    const list: ScheduleItem[] = scheduleOn(Store.state, today);
     let pending: number = 0;
     for (let i = 0; i < list.length; i++) {
       if (!list[i].done) {
         pending += 1;
       }
     }
-    let later: number = 0;
-    const events: EventItem[] = Store.state.events;
-    for (let i = 0; i < events.length; i++) {
-      if (events[i].date > today) {
-        later += 1;
-      }
-    }
+    // 今天之后 7 天内的安排：事件逐条，任务按首次出现日去重
+    const later: number = scheduleUpcoming(Store.state, today, 7).length;
     return `${list.length} 件安排 · ${pending} 件待完成 · 前方还有 ${later} 项`;
   }
 
@@ -197,9 +193,9 @@ export struct OverviewPage {
   private budgetTint(): string {
     const b: BudgetSummary = this.monthBudget();
     if (b.budget > 0 && b.remaining < 0) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().heroInk;
+    return colors(this.theme).heroInk;
   }
 
   private budgetUsedText(): string {
@@ -274,7 +270,7 @@ export struct OverviewPage {
   }
 
   private weatherTintOf(icon: string): string {
-    const c: Palette = colors();
+    const c: Palette = colors(this.theme);
     if (icon.indexOf('sun') >= 0) {
       return c.gold;
     }
@@ -363,17 +359,17 @@ export struct OverviewPage {
   private lunarBadgeTint(): string {
     const info: LunarInfo | null = this.lunarInfo();
     if (info !== null && info.holiday !== '' && !info.workday) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().muted;
+    return colors(this.theme).muted;
   }
 
   private lunarBadgeBg(): string {
     const info: LunarInfo | null = this.lunarInfo();
     if (info !== null && info.holiday !== '' && !info.workday) {
-      return colors().accentSoft;
+      return colors(this.theme).accentSoft;
     }
-    return colors().bgSoft;
+    return colors(this.theme).bgSoft;
   }
 
   private lunarTags(): LunarTag[] {
@@ -383,18 +379,18 @@ export struct OverviewPage {
       return list;
     }
     if (info.solarTerm !== '') {
-      const term: LunarTag = { text: info.solarTerm, tint: colors().primary, bg: colors().primarySoft };
+      const term: LunarTag = { text: info.solarTerm, tint: colors(this.theme).primary, bg: colors(this.theme).primarySoft };
       list.push(term);
     }
     if (info.holiday !== '') {
-      const holiday: LunarTag = { text: info.holiday, tint: colors().accent, bg: colors().accentSoft };
+      const holiday: LunarTag = { text: info.holiday, tint: colors(this.theme).accent, bg: colors(this.theme).accentSoft };
       list.push(holiday);
     }
     for (let i = 0; i < info.festivals.length; i++) {
       const festival: LunarTag = {
         text: info.festivals[i],
-        tint: colors().gold,
-        bg: alpha(colors().gold, 0.12)
+        tint: colors(this.theme).gold,
+        bg: alpha(colors(this.theme).gold, 0.12)
       };
       list.push(festival);
     }
@@ -419,37 +415,19 @@ export struct OverviewPage {
 
   // ---------- 今日日程 / 即将到来 ----------
 
-  private todayEvents(): EventItem[] {
+  private todayItems(): ScheduleItem[] {
     if (this.storeVersion < 0) {
       return [];
     }
-    return eventsOn(Store.state, todayStr());
+    return scheduleOn(Store.state, todayStr());
   }
 
-  private upcomingEvents(): EventItem[] {
+  // 近 7 天（不含今天）的安排：事件逐条，跨天任务按首次出现日只列一次；最多展示 5 条
+  private upcomingItems(): ScheduleItem[] {
     if (this.storeVersion < 0) {
       return [];
     }
-    const today: string = todayStr();
-    const end: string = addDays(today, 7);
-    const list: EventItem[] = [];
-    const events: EventItem[] = Store.state.events;
-    for (let i = 0; i < events.length; i++) {
-      const ev: EventItem = events[i];
-      if (ev.date > today && ev.date <= end) {
-        list.push(ev);
-      }
-    }
-    list.sort((a: EventItem, b: EventItem) => {
-      if (a.date !== b.date) {
-        return a.date < b.date ? -1 : 1;
-      }
-      if (a.start !== b.start) {
-        return a.start < b.start ? -1 : 1;
-      }
-      return 0;
-    });
-    return list.slice(0, 5);
+    return scheduleUpcoming(Store.state, todayStr(), 7).slice(0, 5);
   }
 
   private projectColorOf(projectId: string | null): string {
@@ -476,6 +454,53 @@ export struct OverviewPage {
       }
     }
     return '';
+  }
+
+  // 任务条目的时间位显示「待办」，事件仍显示「全天」或起止时间
+  private itemTimeText(item: ScheduleItem): string {
+    if (item.kind === 'task') {
+      return '待办';
+    }
+    return item.allDay ? '全天' : timeRangeText(item.start, item.end);
+  }
+
+  // 即将到来行的元信息：任务显示「待办 · 项目名」，事件保持原样
+  private upcomingMetaText(item: ScheduleItem): string {
+    if (item.kind === 'task') {
+      const name: string = this.projectNameOf(item.projectId);
+      return name !== '' ? `待办 · ${name}` : '待办';
+    }
+    return item.allDay ? '全天' : timeRangeText(item.start, item.end);
+  }
+
+  // 勾选：任务切换 done/completedAt，事件沿用原逻辑
+  private toggleItem(item: ScheduleItem): void {
+    if (item.kind === 'task') {
+      const projectId: string | null = item.projectId;
+      const taskId: string | null = item.taskId;
+      if (projectId !== null && taskId !== null) {
+        Store.toggleTask(projectId, taskId);
+      }
+      return;
+    }
+    if (item.eventId !== null) {
+      Store.toggleEventDone(item.eventId);
+    }
+  }
+
+  // 点击：任务进入任务编辑页（projectId + taskId），事件仍打开事件编辑页
+  private openItem(item: ScheduleItem): void {
+    if (item.kind === 'task') {
+      const projectId: string | null = item.projectId;
+      const taskId: string | null = item.taskId;
+      if (projectId !== null && taskId !== null) {
+        Nav.push(new Route(Routes.taskEdit, projectId, taskId));
+      }
+      return;
+    }
+    if (item.eventId !== null) {
+      Nav.push(new Route(Routes.eventEdit, item.eventId));
+    }
   }
 
   // ---------- 项目进度 ----------
@@ -509,22 +534,22 @@ export struct OverviewPage {
 
   private statusTint(status: string): string {
     if (status === 'done') {
-      return colors().muted;
+      return colors(this.theme).muted;
     }
     if (status === 'paused') {
-      return colors().gold;
+      return colors(this.theme).gold;
     }
-    return colors().primary;
+    return colors(this.theme).primary;
   }
 
   private statusBg(status: string): string {
     if (status === 'done') {
-      return colors().bgSoft;
+      return colors(this.theme).bgSoft;
     }
     if (status === 'paused') {
-      return alpha(colors().gold, 0.13);
+      return alpha(colors(this.theme).gold, 0.13);
     }
-    return colors().primarySoft;
+    return colors(this.theme).primarySoft;
   }
 
   private statsOf(project: Project): ProjectStats {
@@ -541,7 +566,7 @@ export struct OverviewPage {
 
   private projectSpentTint(project: Project): string {
     const stats: ProjectStats = this.statsOf(project);
-    return stats.budget > 0 && stats.spent > stats.budget ? colors().accent : colors().muted;
+    return stats.budget > 0 && stats.spent > stats.budget ? colors(this.theme).accent : colors(this.theme).muted;
   }
 
   private projectTaskText(project: Project): string {
@@ -593,39 +618,39 @@ export struct OverviewPage {
   // ---------- 构建 ----------
 
   @Builder
-  eventRow(ev: EventItem) {
+  eventRow(item: ScheduleItem) {
     Row() {
       Stack() {
-        if (ev.done) {
-          Icon({ name: 'check-circle', iconSize: 20, tint: colors().primary })
+        if (item.done) {
+          Icon({ name: 'check-circle', iconSize: 20, tint: colors(this.theme).primary })
         } else {
           Row()
             .width(20)
             .height(20)
             .borderRadius(10)
-            .border({ width: 1.5, color: colors().lineStrong })
+            .border({ width: 1.5, color: colors(this.theme).lineStrong })
             .backgroundColor(Color.Transparent)
         }
       }
       .width(30)
       .height(30)
-      .onClick(() => Store.toggleEventDone(ev.id))
+      .onClick(() => this.toggleItem(item))
 
       Column() {
         Row() {
-          Text(ev.allDay ? '全天' : timeRangeText(ev.start, ev.end))
+          Text(this.itemTimeText(item))
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
-          if (this.projectColorOf(ev.projectId) !== '') {
+            .fontColor(colors(this.theme).muted2)
+          if (this.projectColorOf(item.projectId) !== '') {
             Row()
               .width(6)
               .height(6)
               .borderRadius(3)
-              .backgroundColor(this.projectColorOf(ev.projectId))
+              .backgroundColor(this.projectColorOf(item.projectId))
               .margin({ left: SPACE_SM })
-            Text(this.projectNameOf(ev.projectId))
+            Text(this.projectNameOf(item.projectId))
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ left: 4 })
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -633,19 +658,19 @@ export struct OverviewPage {
         }
         .alignItems(VerticalAlign.Center)
 
-        Text(ev.title)
+        Text(item.title)
           .fontSize(FONT_MD)
           .fontWeight(FontWeight.Medium)
-          .fontColor(ev.done ? colors().muted2 : colors().ink)
-          .decoration({ type: ev.done ? TextDecorationType.LineThrough : TextDecorationType.None })
+          .fontColor(item.done ? colors(this.theme).muted2 : colors(this.theme).ink)
+          .decoration({ type: item.done ? TextDecorationType.LineThrough : TextDecorationType.None })
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ top: 2 })
 
-        if (ev.note !== '') {
-          Text(ev.note)
+        if (item.note !== '') {
+          Text(item.note)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 2 })
@@ -654,7 +679,7 @@ export struct OverviewPage {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       .margin({ left: SPACE_SM })
-      .onClick(() => Nav.push(new Route(Routes.eventEdit, ev.id)))
+      .onClick(() => this.openItem(item))
     }
     .width('100%')
     .padding({ top: SPACE_SM, bottom: SPACE_SM })
@@ -662,42 +687,61 @@ export struct OverviewPage {
   }
 
   @Builder
-  upcomingRow(ev: EventItem) {
+  upcomingRow(item: ScheduleItem) {
     Row() {
       Column() {
-        Text(relativeDayLabel(ev.date, todayStr()))
+        Text(relativeDayLabel(item.date, todayStr()))
           .fontSize(FONT_SM)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().accent)
-        Text(dayLabel(ev.date))
+          .fontColor(colors(this.theme).accent)
+        Text(dayLabel(item.date))
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: 2 })
       }
       .width(56)
       .alignItems(HorizontalAlign.Start)
+      .onClick(() => this.openItem(item))
 
       Column() {
-        Text(ev.title)
+        Text(item.title)
           .fontSize(FONT_MD)
-          .fontColor(ev.done ? colors().muted2 : colors().ink)
+          .fontColor(item.done ? colors(this.theme).muted2 : colors(this.theme).ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(ev.allDay ? '全天' : timeRangeText(ev.start, ev.end))
+        Text(this.upcomingMetaText(item))
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       .margin({ left: SPACE_SM })
+      .onClick(() => this.openItem(item))
 
-      Icon({ name: 'chevron-right', iconSize: 16, tint: colors().muted2 })
+      if (item.kind === 'task') {
+        Stack() {
+          if (item.done) {
+            Icon({ name: 'check-circle', iconSize: 20, tint: colors(this.theme).primary })
+          } else {
+            Row()
+              .width(20)
+              .height(20)
+              .borderRadius(10)
+              .border({ width: 1.5, color: colors(this.theme).lineStrong })
+              .backgroundColor(Color.Transparent)
+          }
+        }
+        .width(30)
+        .height(30)
+        .onClick(() => this.toggleItem(item))
+      }
+
+      Icon({ name: 'chevron-right', iconSize: 16, tint: colors(this.theme).muted2 })
     }
     .width('100%')
     .padding({ top: SPACE_SM, bottom: SPACE_SM })
     .alignItems(VerticalAlign.Center)
-    .onClick(() => Nav.push(new Route(Routes.eventEdit, ev.id)))
   }
 
   @Builder
@@ -712,7 +756,7 @@ export struct OverviewPage {
         Text(project.name)
           .fontSize(FONT_MD)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ left: SPACE_SM })
@@ -732,7 +776,7 @@ export struct OverviewPage {
       Row() {
         Text(this.projectTaskText(project))
           .fontSize(FONT_XS)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
         Blank()
         Text(this.projectSpentText(project))
           .fontSize(FONT_XS)
@@ -756,18 +800,18 @@ export struct OverviewPage {
         .backgroundColor(this.categoryColor(item.category))
       Text(this.categoryLabel(item.category))
         .fontSize(FONT_MD)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .margin({ left: SPACE_SM })
         .width(72)
       Text(formatMoney(item.amount))
         .fontSize(FONT_MD)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .layoutWeight(1)
         .textAlign(TextAlign.End)
       Text(this.categoryShareText(item))
         .fontSize(FONT_XS)
-        .fontColor(colors().muted2)
+        .fontColor(colors(this.theme).muted2)
         .width(44)
         .textAlign(TextAlign.End)
     }
@@ -788,11 +832,11 @@ export struct OverviewPage {
             Text(this.lunarTitle())
               .fontSize(FONT_LG)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
             if (this.lunarSub() !== '') {
               Text(this.lunarSub())
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .margin({ top: 4 })
             }
           }
@@ -827,11 +871,11 @@ export struct OverviewPage {
             Text('宜')
               .fontSize(FONT_XS)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .width(22)
             Text(this.lunarYiText())
               .fontSize(FONT_SM)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .layoutWeight(1)
           }
           .width('100%')
@@ -844,11 +888,11 @@ export struct OverviewPage {
             Text('忌')
               .fontSize(FONT_XS)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().accent)
+              .fontColor(colors(this.theme).accent)
               .width(22)
             Text(this.lunarJiText())
               .fontSize(FONT_SM)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .layoutWeight(1)
           }
           .width('100%')
@@ -865,25 +909,25 @@ export struct OverviewPage {
     Card() {
       Column() {
         Row() {
-          Icon({ name: 'map-pin', iconSize: 14, tint: colors().muted })
+          Icon({ name: 'map-pin', iconSize: 14, tint: colors(this.theme).muted })
           Text(this.placeName())
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().inkSoft)
+            .fontColor(colors(this.theme).inkSoft)
             .margin({ left: SPACE_XS })
           if (this.placeIsDefault()) {
-            Pill({ text: '默认', tint: colors().muted, bg: colors().bgSoft })
+            Pill({ text: '默认', tint: colors(this.theme).muted, bg: colors(this.theme).bgSoft })
               .margin({ left: SPACE_SM })
           }
           if (this.weatherFromCache) {
-            Pill({ text: '离线数据', tint: colors().gold, bg: alpha(colors().gold, 0.12) })
+            Pill({ text: '离线数据', tint: colors(this.theme).gold, bg: alpha(colors(this.theme).gold, 0.12) })
               .margin({ left: SPACE_XS })
           }
           Blank()
           if (this.weatherUpdatedText() !== '') {
             Text(this.weatherUpdatedText())
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .margin({ right: SPACE_XS })
           }
           IconButton({ name: 'rotate', iconSize: 18, onTap: () => this.loadWeather(true) })
@@ -897,16 +941,16 @@ export struct OverviewPage {
             Text(this.weatherTemp())
               .fontSize(FONT_HERO)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .margin({ left: SPACE_MD })
             Column() {
               Text(this.weatherNowText())
                 .fontSize(FONT_MD)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().inkSoft)
+                .fontColor(colors(this.theme).inkSoft)
               Text(this.weatherDetail())
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .margin({ top: 2 })
             }
             .layoutWeight(1)
@@ -922,17 +966,17 @@ export struct OverviewPage {
               Column() {
                 Text(relativeDayLabel(day.date, todayStr()))
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted2)
+                  .fontColor(colors(this.theme).muted2)
                 Icon({ name: day.icon, iconSize: 22, tint: this.weatherTintOf(day.icon) })
                   .margin({ top: SPACE_XS })
                 Text(`${Math.round(day.max)}°`)
                   .fontSize(FONT_SM)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(colors().ink)
+                  .fontColor(colors(this.theme).ink)
                   .margin({ top: SPACE_XS })
                 Text(`${Math.round(day.min)}°`)
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted2)
+                  .fontColor(colors(this.theme).muted2)
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Center)
@@ -943,23 +987,23 @@ export struct OverviewPage {
         } else if (this.weatherLoading) {
           Text('正在获取天气…')
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .margin({ top: SPACE_MD })
         } else {
           Column() {
             Text(this.weatherError !== '' ? this.weatherError : '天气暂时没取到')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .maxLines(2)
             Row() {
               Text('重试')
                 .fontSize(FONT_SM)
-                .fontColor(colors().primary)
+                .fontColor(colors(this.theme).primary)
                 .padding({ top: SPACE_XS, bottom: SPACE_XS, right: SPACE_MD })
                 .onClick(() => this.loadWeather(true))
               Text('换城市')
                 .fontSize(FONT_SM)
-                .fontColor(colors().primary)
+                .fontColor(colors(this.theme).primary)
                 .padding({ top: SPACE_XS, bottom: SPACE_XS })
                 .onClick(() => Nav.push(new Route(Routes.settings)))
             }
@@ -973,7 +1017,7 @@ export struct OverviewPage {
         if (this.weatherError !== '' && this.weatherHasData()) {
           Text('更新失败，当前显示的是缓存数据')
             .fontSize(FONT_XS)
-            .fontColor(colors().gold)
+            .fontColor(colors(this.theme).gold)
             .margin({ top: SPACE_SM })
         }
       }
@@ -988,15 +1032,15 @@ export struct OverviewPage {
         Column() {
           Text(`${fullDateLabel(todayStr(), true)} · ${weekdayLong(todayStr())}`)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
           Text(this.headline())
             .fontSize(FONT_XXL)
             .fontWeight(FontWeight.Bold)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
             .margin({ top: SPACE_XS })
           Text(this.summaryLine())
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .margin({ top: SPACE_XS })
         }
         .width('100%')
@@ -1009,16 +1053,16 @@ export struct OverviewPage {
             ForEach(this.quickActions(), (item: QuickAction, index: number) => {
               Column() {
                 Stack() {
-                  Icon({ name: item.icon, iconSize: 20, tint: colors().primary })
+                  Icon({ name: item.icon, iconSize: 20, tint: colors(this.theme).primary })
                 }
                 .width(40)
                 .height(40)
                 .borderRadius(12)
-                .backgroundColor(colors().primarySoft)
+                .backgroundColor(colors(this.theme).primarySoft)
 
                 Text(item.label)
                   .fontSize(FONT_XS)
-                  .fontColor(colors().inkSoft)
+                  .fontColor(colors(this.theme).inkSoft)
                   .margin({ top: SPACE_XS })
               }
               .layoutWeight(1)
@@ -1032,17 +1076,17 @@ export struct OverviewPage {
         // 本月结余 + 预算
         Column() {
           Column() {
-            Card({ cardPadding: SPACE_LG, bg: colors().hero }) {
+            Card({ cardPadding: SPACE_LG, bg: colors(this.theme).hero }) {
               Column() {
                 Row() {
                   Column() {
                     Text('本月结余')
                       .fontSize(FONT_SM)
-                      .fontColor(alpha(colors().heroInk, 0.72))
+                      .fontColor(alpha(colors(this.theme).heroInk, 0.72))
                     Text(this.monthBalanceText())
                       .fontSize(FONT_HERO)
                       .fontWeight(FontWeight.Bold)
-                      .fontColor(colors().heroInk)
+                      .fontColor(colors(this.theme).heroInk)
                       .margin({ top: SPACE_XS })
                   }
                   .layoutWeight(1)
@@ -1051,10 +1095,10 @@ export struct OverviewPage {
                   Column() {
                     Text(`收入 ${formatMoney(this.monthIncome())}`)
                       .fontSize(FONT_SM)
-                      .fontColor(alpha(colors().heroInk, 0.82))
+                      .fontColor(alpha(colors(this.theme).heroInk, 0.82))
                     Text(`支出 ${formatMoney(this.monthExpense())}`)
                       .fontSize(FONT_SM)
-                      .fontColor(alpha(colors().heroInk, 0.82))
+                      .fontColor(alpha(colors(this.theme).heroInk, 0.82))
                       .margin({ top: 4 })
                   }
                   .alignItems(HorizontalAlign.End)
@@ -1069,22 +1113,22 @@ export struct OverviewPage {
                   Blank()
                   Text(this.budgetUsedText())
                     .fontSize(FONT_XS)
-                    .fontColor(alpha(colors().heroInk, 0.72))
+                    .fontColor(alpha(colors(this.theme).heroInk, 0.72))
                 }
                 .width('100%')
                 .margin({ top: SPACE_LG })
 
-                ProgressBar({ value: this.budgetRatio(), tint: colors().heroInk, barHeight: 6 })
+                ProgressBar({ value: this.budgetRatio(), tint: colors(this.theme).heroInk, barHeight: 6 })
                   .margin({ top: SPACE_SM })
 
                 Row() {
                   Text(`${this.monthTitle()} · 预算与账本`)
                     .fontSize(FONT_XS)
-                    .fontColor(alpha(colors().heroInk, 0.72))
+                    .fontColor(alpha(colors(this.theme).heroInk, 0.72))
                   Blank()
                   Text('查看账本 →')
                     .fontSize(FONT_XS)
-                    .fontColor(colors().heroInk)
+                    .fontColor(colors(this.theme).heroInk)
                 }
                 .width('100%')
                 .margin({ top: SPACE_MD })
@@ -1129,7 +1173,7 @@ export struct OverviewPage {
 
         Card() {
           Column() {
-            if (this.todayEvents().length === 0) {
+            if (this.todayItems().length === 0) {
               EmptyState({
                 icon: 'calendar',
                 title: '今天还没有安排',
@@ -1138,16 +1182,16 @@ export struct OverviewPage {
                 onAction: () => Nav.push(new Route(Routes.eventEdit, '', todayStr()))
               })
             } else {
-              ForEach(this.todayEvents(), (ev: EventItem, index: number) => {
+              ForEach(this.todayItems(), (ev: ScheduleItem, index: number) => {
                 this.eventRow(ev)
-              }, (ev: EventItem, index: number) => `${ev.id}-${index}-${this.storeVersion}`)
+              }, (ev: ScheduleItem, index: number) => `${ev.id}-${index}-${this.storeVersion}`)
             }
           }
           .width('100%')
         }
 
         // 04 即将到来
-        if (this.upcomingEvents().length > 0) {
+        if (this.upcomingItems().length > 0) {
           Column() {
             SectionTitle({ text: '04 · 即将到来' })
           }
@@ -1156,9 +1200,9 @@ export struct OverviewPage {
 
           Card() {
             Column() {
-              ForEach(this.upcomingEvents(), (ev: EventItem, index: number) => {
+              ForEach(this.upcomingItems(), (ev: ScheduleItem, index: number) => {
                 this.upcomingRow(ev)
-              }, (ev: EventItem, index: number) => `${ev.id}-${index}-${this.storeVersion}`)
+              }, (ev: ScheduleItem, index: number) => `${ev.id}-${index}-${this.storeVersion}`)
             }
             .width('100%')
           }
@@ -1212,7 +1256,7 @@ export struct OverviewPage {
             if (this.categoryRows().length === 0) {
               Text('本月还没有支出记录')
                 .fontSize(FONT_SM)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
             } else {
               ForEach(this.categoryRows(), (item: CategoryTotal, index: number) => {
                 this.categoryRow(item)
@@ -1221,11 +1265,11 @@ export struct OverviewPage {
             Row() {
               Text(`共 ${this.monthExpenseText()} 支出 · ${this.monthTitle()}`)
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted2)
+                .fontColor(colors(this.theme).muted2)
               Blank()
               Text('记一笔')
                 .fontSize(FONT_SM)
-                .fontColor(colors().primary)
+                .fontColor(colors(this.theme).primary)
                 .onClick(() => Nav.push(new Route(Routes.transactionEdit)))
             }
             .width('100%')

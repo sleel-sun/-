@@ -25,16 +25,18 @@ import {
   SPACE_XXL,
 } from '../common/Theme';
 import { Store } from '../core/Store';
-import { categoryMeta, EventItem, Project, Transaction } from '../core/Models';
-import { sumTransactions } from '../core/Normalize';
+import { categoryMeta, Project, ScheduleItem, Transaction } from '../core/Models';
+import { scheduleOn, sumTransactions } from '../core/Normalize';
 import { Lunar, LunarFestival, LunarInfo } from '../core/Lunar';
 import {
   addDays,
+  daysInMonth,
   formatMoney,
   fullDateLabel,
   monthCells,
   monthKey,
   monthLabel,
+  pad2,
   relativeDayLabel,
   shiftMonth,
   timeRangeText,
@@ -44,9 +46,10 @@ import {
 
 const WEEKDAY_LABELS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
 
-// 日历页：月/周视图、农历与节假日标记、当天日程、黄历、当天账目
+// 日历页：月/周视图、农历与节假日标记、当天安排（事件 + 待办）、黄历、当天账目
 @Component
 export struct CalendarPage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State month: string = monthKey(todayStr());
   @State selected: string = todayStr();
@@ -84,65 +87,46 @@ export struct CalendarPage {
 
   private calendarSubtitle(): string {
     if (this.mode === 'week') {
-      return `本周 ${this.cellEventCount()} 项日程`;
+      return `本周 ${this.cellEventCount()} 项安排`;
     }
-    return `本月 ${this.monthEventCount()} 项日程`;
+    return `本月 ${this.monthEventCount()} 项安排`;
   }
 
+  // 本月安排数：按日期汇总当天事件与任务（任务在区间内每天计一次）
   private monthEventCount(): number {
     if (this.storeVersion < 0) {
       return 0;
     }
-    const all: EventItem[] = Store.state.events;
+    const total: number = daysInMonth(this.month);
     let count: number = 0;
-    for (let i = 0; i < all.length; i++) {
-      if (monthKey(all[i].date) === this.month) {
-        count += 1;
-      }
+    for (let day = 1; day <= total; day++) {
+      count += scheduleOn(Store.state, `${this.month}-${pad2(day)}`).length;
     }
     return count;
   }
 
+  // 当前视图（月格 42 天 / 周视图 7 天）内的安排数
   private cellEventCount(): number {
     if (this.storeVersion < 0) {
       return 0;
     }
     const days: string[] = this.cells();
-    const all: EventItem[] = Store.state.events;
     let count: number = 0;
-    for (let i = 0; i < all.length; i++) {
-      if (days.includes(all[i].date)) {
-        count += 1;
-      }
+    for (let i = 0; i < days.length; i++) {
+      count += scheduleOn(Store.state, days[i]).length;
     }
     return count;
   }
 
-  private eventsOnDate(date: string): EventItem[] {
+  private itemsOnDate(date: string): ScheduleItem[] {
     if (this.storeVersion < 0) {
       return [];
     }
-    const result: EventItem[] = [];
-    const all: EventItem[] = Store.state.events;
-    for (let i = 0; i < all.length; i++) {
-      if (all[i].date === date) {
-        result.push(all[i]);
-      }
-    }
-    result.sort((a: EventItem, b: EventItem) => {
-      if (a.allDay !== b.allDay) {
-        return a.allDay ? -1 : 1;
-      }
-      if (a.start === b.start) {
-        return 0;
-      }
-      return a.start < b.start ? -1 : 1;
-    });
-    return result;
+    return scheduleOn(Store.state, date);
   }
 
-  private selectedEvents(): EventItem[] {
-    return this.eventsOnDate(this.selected);
+  private selectedItems(): ScheduleItem[] {
+    return this.itemsOnDate(this.selected);
   }
 
   private selectedTx(): Transaction[] {
@@ -269,17 +253,17 @@ export struct CalendarPage {
   private almanacBadgeTint(): string {
     const info: LunarInfo | null = this.selectedLunar();
     if (info !== null && info.holiday !== '' && !info.workday) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().muted;
+    return colors(this.theme).muted;
   }
 
   private almanacBadgeBg(): string {
     const info: LunarInfo | null = this.selectedLunar();
     if (info !== null && info.holiday !== '' && !info.workday) {
-      return colors().accentSoft;
+      return colors(this.theme).accentSoft;
     }
-    return colors().bgSoft;
+    return colors(this.theme).bgSoft;
   }
 
   private almanacTags(): string[] {
@@ -344,33 +328,33 @@ export struct CalendarPage {
 
   private dayColor(date: string): string {
     if (this.isSelected(date)) {
-      return colors().primaryInk;
+      return colors(this.theme).primaryInk;
     }
     if (!this.inMonth(date)) {
-      return alpha(colors().muted2, 0.5);
+      return alpha(colors(this.theme).muted2, 0.5);
     }
     if (this.isToday(date)) {
-      return colors().primary;
+      return colors(this.theme).primary;
     }
-    return colors().ink;
+    return colors(this.theme).ink;
   }
 
   private lunarColor(date: string): string {
-    const base: string = this.lunarHighlight(date) ? colors().accent : colors().muted;
+    const base: string = this.lunarHighlight(date) ? colors(this.theme).accent : colors(this.theme).muted;
     return this.inMonth(date) ? base : alpha(base, 0.45);
   }
 
   private dots(date: string): string[] {
-    const list: EventItem[] = this.eventsOnDate(date);
+    const list: ScheduleItem[] = this.itemsOnDate(date);
     const result: string[] = [];
     for (let i = 0; i < list.length && result.length < 3; i++) {
-      const ev: EventItem = list[i];
-      if (ev.done) {
-        result.push(alpha(colors().muted2, 0.5));
-      } else if (ev.projectId !== null && this.projectColor(ev.projectId) !== '') {
-        result.push(this.projectColor(ev.projectId));
+      const item: ScheduleItem = list[i];
+      if (item.done) {
+        result.push(alpha(colors(this.theme).muted2, 0.5));
+      } else if (item.projectId !== null && this.projectColor(item.projectId) !== '') {
+        result.push(this.projectColor(item.projectId));
       } else {
-        result.push(colors().accent);
+        result.push(colors(this.theme).accent);
       }
     }
     return result;
@@ -418,6 +402,44 @@ export struct CalendarPage {
     Nav.push(new Route(Routes.transactionEdit, '', this.selected));
   }
 
+  // 任务条目的时间位显示「待办」，事件仍显示「全天」或起止时间
+  private itemTimeText(item: ScheduleItem): string {
+    if (item.kind === 'task') {
+      return '待办';
+    }
+    return item.allDay ? '全天' : timeRangeText(item.start, item.end);
+  }
+
+  // 勾选：任务切换 done/completedAt，事件沿用原逻辑
+  private toggleItem(item: ScheduleItem): void {
+    if (item.kind === 'task') {
+      const projectId: string | null = item.projectId;
+      const taskId: string | null = item.taskId;
+      if (projectId !== null && taskId !== null) {
+        Store.toggleTask(projectId, taskId);
+      }
+      return;
+    }
+    if (item.eventId !== null) {
+      Store.toggleEventDone(item.eventId);
+    }
+  }
+
+  // 点击：任务进入任务编辑页（projectId + taskId），事件仍打开事件编辑页
+  private openItem(item: ScheduleItem): void {
+    if (item.kind === 'task') {
+      const projectId: string | null = item.projectId;
+      const taskId: string | null = item.taskId;
+      if (projectId !== null && taskId !== null) {
+        Nav.push(new Route(Routes.taskEdit, projectId, taskId));
+      }
+      return;
+    }
+    if (item.eventId !== null) {
+      Nav.push(new Route(Routes.eventEdit, item.eventId));
+    }
+  }
+
   // ---------- 构建 ----------
 
   @Builder
@@ -432,10 +454,10 @@ export struct CalendarPage {
           .width(32)
           .height(32)
           .borderRadius(16)
-          .backgroundColor(this.isSelected(date) ? colors().primary : Color.Transparent)
+          .backgroundColor(this.isSelected(date) ? colors(this.theme).primary : Color.Transparent)
           .border({
             width: this.isToday(date) && !this.isSelected(date) ? 1 : 0,
-            color: colors().primary,
+            color: colors(this.theme).primary,
           })
 
         Text(this.lunarShort(date))
@@ -473,7 +495,7 @@ export struct CalendarPage {
         Text(this.badge(date))
           .fontSize(8)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.badge(date) === '休' ? colors().accent : colors().muted2)
+          .fontColor(this.badge(date) === '休' ? colors(this.theme).accent : colors(this.theme).muted2)
           .align(Alignment.TopEnd)
           .margin({ top: 2, right: 4 })
       }
@@ -481,44 +503,44 @@ export struct CalendarPage {
     .width('100%')
     .height(64)
     .borderRadius(12)
-    .backgroundColor(this.isSelected(date) ? colors().primarySoft : Color.Transparent)
+    .backgroundColor(this.isSelected(date) ? colors(this.theme).primarySoft : Color.Transparent)
     .onClick(() => this.selectDate(date))
   }
 
   @Builder
-  eventRow(ev: EventItem) {
+  eventRow(item: ScheduleItem) {
     Row() {
       Stack() {
-        if (ev.done) {
-          Icon({ name: 'check-circle', iconSize: 20, tint: colors().primary })
+        if (item.done) {
+          Icon({ name: 'check-circle', iconSize: 20, tint: colors(this.theme).primary })
         } else {
           Row()
             .width(20)
             .height(20)
             .borderRadius(10)
-            .border({ width: 1.5, color: colors().lineStrong })
+            .border({ width: 1.5, color: colors(this.theme).lineStrong })
             .backgroundColor(Color.Transparent)
         }
       }
       .width(30)
       .height(30)
-      .onClick(() => Store.toggleEventDone(ev.id))
+      .onClick(() => this.toggleItem(item))
 
       Column() {
         Row() {
-          Text(ev.allDay ? '全天' : timeRangeText(ev.start, ev.end))
+          Text(this.itemTimeText(item))
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
-          if (this.projectNameOf(ev.projectId) !== '') {
+            .fontColor(colors(this.theme).muted2)
+          if (this.projectNameOf(item.projectId) !== '') {
             Row()
               .width(6)
               .height(6)
               .borderRadius(3)
-              .backgroundColor(this.projectColor(ev.projectId))
+              .backgroundColor(this.projectColor(item.projectId))
               .margin({ left: SPACE_SM })
-            Text(this.projectNameOf(ev.projectId))
+            Text(this.projectNameOf(item.projectId))
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ left: 4 })
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -526,19 +548,19 @@ export struct CalendarPage {
         }
         .alignItems(VerticalAlign.Center)
 
-        Text(ev.title)
+        Text(item.title)
           .fontSize(FONT_MD)
           .fontWeight(FontWeight.Medium)
-          .fontColor(ev.done ? colors().muted2 : colors().ink)
-          .decoration({ type: ev.done ? TextDecorationType.LineThrough : TextDecorationType.None })
+          .fontColor(item.done ? colors(this.theme).muted2 : colors(this.theme).ink)
+          .decoration({ type: item.done ? TextDecorationType.LineThrough : TextDecorationType.None })
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ top: 2 })
 
-        if (ev.note !== '') {
-          Text(ev.note)
+        if (item.note !== '') {
+          Text(item.note)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 2 })
@@ -547,9 +569,9 @@ export struct CalendarPage {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       .margin({ left: SPACE_SM })
-      .onClick(() => Nav.push(new Route(Routes.eventEdit, ev.id)))
+      .onClick(() => this.openItem(item))
 
-      Icon({ name: 'chevron-right', iconSize: 16, tint: colors().muted2 })
+      Icon({ name: 'chevron-right', iconSize: 16, tint: colors(this.theme).muted2 })
     }
     .width('100%')
     .padding({ top: SPACE_SM, bottom: SPACE_SM })
@@ -565,18 +587,18 @@ export struct CalendarPage {
       .width(36)
       .height(36)
       .borderRadius(12)
-      .backgroundColor(colors().bgSoft)
+      .backgroundColor(colors(this.theme).bgSoft)
 
       Column() {
         Text(categoryMeta(tx.category).label)
           .fontSize(FONT_MD)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(tx.note !== '' ? tx.note : '无备注')
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ top: 2 })
@@ -588,7 +610,7 @@ export struct CalendarPage {
       Text(`${tx.type === 'income' ? '+' : '-'}${formatMoney(tx.amount)}`)
         .fontSize(FONT_MD)
         .fontWeight(FontWeight.Medium)
-        .fontColor(tx.type === 'income' ? colors().green : colors().ink)
+        .fontColor(tx.type === 'income' ? colors(this.theme).green : colors(this.theme).ink)
     }
     .width('100%')
     .padding({ top: SPACE_SM, bottom: SPACE_SM })
@@ -605,10 +627,10 @@ export struct CalendarPage {
             Text(this.calendarTitle())
               .fontSize(FONT_LG)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
             Text(this.calendarSubtitle())
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ top: 2 })
           }
           .layoutWeight(1)
@@ -631,7 +653,7 @@ export struct CalendarPage {
           if (this.showBackToToday()) {
             Text('回到今天')
               .fontSize(FONT_SM)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .fontWeight(FontWeight.Medium)
               .padding({ left: SPACE_SM, right: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
               .onClick(() => this.goToday())
@@ -648,7 +670,7 @@ export struct CalendarPage {
               Text(label)
                 .fontSize(FONT_XS)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(index >= 5 ? alpha(colors().accent, 0.75) : colors().muted)
+                .fontColor(index >= 5 ? alpha(colors(this.theme).accent, 0.75) : colors(this.theme).muted)
                 .textAlign(TextAlign.Center)
                 .layoutWeight(1)
             },
@@ -685,7 +707,7 @@ export struct CalendarPage {
         if (this.mode === 'month' && this.monthEventCount() === 0) {
           Text('这个月还没有安排，点选一天开始计划吧。')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .textAlign(TextAlign.Center)
             .width('100%')
             .padding({ left: SPACE_LG, right: SPACE_LG, bottom: SPACE_MD })
@@ -704,11 +726,11 @@ export struct CalendarPage {
             Text(this.almanacTitle())
               .fontSize(FONT_LG)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
             if (this.almanacSub() !== '') {
               Text(this.almanacSub())
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .margin({ top: 4 })
             }
           }
@@ -734,8 +756,8 @@ export struct CalendarPage {
                 Text(tag)
                   .fontSize(FONT_XS)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(colors().primary)
-                  .backgroundColor(colors().primarySoft)
+                  .fontColor(colors(this.theme).primary)
+                  .backgroundColor(colors(this.theme).primarySoft)
                   .padding({ left: SPACE_SM, right: SPACE_SM, top: 3, bottom: 3 })
                   .borderRadius(RADIUS_PILL)
                   .margin({ right: SPACE_SM, top: SPACE_SM })
@@ -751,11 +773,11 @@ export struct CalendarPage {
             Text('宜')
               .fontSize(FONT_XS)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .width(22)
             Text(this.almanacYi())
               .fontSize(FONT_SM)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .layoutWeight(1)
           }
           .width('100%')
@@ -768,11 +790,11 @@ export struct CalendarPage {
             Text('忌')
               .fontSize(FONT_XS)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().accent)
+              .fontColor(colors(this.theme).accent)
               .width(22)
             Text(this.almanacJi())
               .fontSize(FONT_SM)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .layoutWeight(1)
           }
           .width('100%')
@@ -783,7 +805,7 @@ export struct CalendarPage {
         if (this.nextFestivalText() !== '') {
           Text(this.nextFestivalText())
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .margin({ top: SPACE_MD })
         }
       }
@@ -799,16 +821,16 @@ export struct CalendarPage {
           Column() {
             Text('CALENDAR')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .letterSpacing(1.6)
             Text('日历')
               .fontSize(FONT_XXL)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .margin({ top: 4 })
             Text('把要做的事，放进具体的日子里。')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ top: SPACE_XS })
           }
           .layoutWeight(1)
@@ -818,7 +840,7 @@ export struct CalendarPage {
             Text('回到今天')
               .fontSize(FONT_SM)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .padding({ left: SPACE_SM, right: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
               .onClick(() => this.goToday())
           }
@@ -829,10 +851,10 @@ export struct CalendarPage {
 
         this.calendarCard()
 
-        // 01 当天日程
+        // 01 当天安排
         Column() {
           SectionTitle({
-            text: '当天日程',
+            text: '当天安排',
             action: '＋ 新建日程',
             onAction: () => this.newEvent(),
           })
@@ -841,21 +863,21 @@ export struct CalendarPage {
               Text(relativeDayLabel(this.selected, todayStr()))
                 .fontSize(FONT_SM)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().accent)
+                .fontColor(colors(this.theme).accent)
               Text(fullDateLabel(this.selected))
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .margin({ left: SPACE_SM })
               Blank()
-              Text(`${this.selectedEvents().length} 项`)
+              Text(`${this.selectedItems().length} 项`)
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted2)
+                .fontColor(colors(this.theme).muted2)
             }
             .width('100%')
             .padding({ top: SPACE_XS, bottom: SPACE_XS })
             .alignItems(VerticalAlign.Center)
 
-            if (this.selectedEvents().length === 0) {
+            if (this.selectedItems().length === 0) {
               EmptyState({
                 icon: 'calendar',
                 title: '这一天还没有安排',
@@ -866,14 +888,14 @@ export struct CalendarPage {
                 .padding({ bottom: SPACE_MD })
             } else {
               ForEach(
-                this.selectedEvents(),
-                (ev: EventItem, index: number) => {
+                this.selectedItems(),
+                (ev: ScheduleItem, index: number) => {
                   this.eventRow(ev)
-                  if (index < this.selectedEvents().length - 1) {
-                    Divider().color(colors().line).strokeWidth(1)
+                  if (index < this.selectedItems().length - 1) {
+                    Divider().color(colors(this.theme).line).strokeWidth(1)
                   }
                 },
-                (ev: EventItem, index: number) =>
+                (ev: ScheduleItem, index: number) =>
                   `ce-${ev.id}-${index}-${ev.title}-${ev.done}-${ev.date}-${ev.start}-${this.storeVersion}`,
               )
             }
@@ -911,15 +933,15 @@ export struct CalendarPage {
               Row() {
                 Text(`支出 ${formatMoney(this.selectedExpense())}`)
                   .fontSize(FONT_SM)
-                  .fontColor(colors().inkSoft)
+                  .fontColor(colors(this.theme).inkSoft)
                 Text(`收入 ${formatMoney(this.selectedIncome())}`)
                   .fontSize(FONT_SM)
-                  .fontColor(colors().green)
+                  .fontColor(colors(this.theme).green)
                   .margin({ left: SPACE_MD })
                 Blank()
                 Text(`${this.selectedTx().length} 笔`)
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted2)
+                  .fontColor(colors(this.theme).muted2)
               }
               .width('100%')
               .padding({ top: SPACE_XS, bottom: SPACE_XS })
@@ -930,7 +952,7 @@ export struct CalendarPage {
                 (tx: Transaction, index: number) => {
                   this.txRow(tx)
                   if (index < this.selectedTx().length - 1) {
-                    Divider().color(colors().line).strokeWidth(1)
+                    Divider().color(colors(this.theme).line).strokeWidth(1)
                   }
                 },
                 (tx: Transaction, index: number) =>

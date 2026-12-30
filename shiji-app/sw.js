@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shiji-shell-v25';
+const CACHE_NAME = 'shiji-shell-v27';
 const SHELL = [
   './',
   './index.html',

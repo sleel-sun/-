@@ -6,8 +6,8 @@
 
 - iOS：`shiji-app/mobile/ios/` — XcodeGen 工程（`project.yml`），源码目录 `Shiji/`，资源 `Shiji/Assets.xcassets`。工程名 `Shiji`，scheme `Shiji`，target `Shiji`，iOS 16.0+。
 - Android：`shiji-app/mobile/android/` — Gradle KTS 工程，module `:app`，包名/namespace/applicationId `com.shiji.app`。minSdk 26，compileSdk 35，targetSdk 35。
-- 应用显示名「时迹」，版本 `2.9.0`（iOS MARKETING_VERSION 2.9.0；Android versionName 2.9.0）。
-- 品牌：标识为「时印」（咖啡棕方印 + 几何「时」+ 焦糖橙落点），主色 `#6B442A`，规范见 `shiji-app/brand/README.md`；iOS 图标取 `shiji-app/mobile/brand/ios/AppIcon.appiconset/AppIcon-512@2x.png`（1024 满版，需写 Contents.json 单尺寸 1024）；Android 图标取 `shiji-app/mobile/brand/android/res/`（mipmap + values/colors.xml + values-night/colors.xml + values/ic_launcher_background.xml，需补 mipmap-anydpi-v26/ic_launcher.xml、ic_launcher_round.xml，并声明 `monochrome` 层复用前景字形）。
+- 应用显示名「时迹」，版本 `2.10.0`（iOS MARKETING_VERSION 2.10.0；Android versionName 2.10.0）。
+- 品牌：标识为「时印」（清岚绿方印 + 几何「时」+ 陶色落点），主色 `#4a7663`，规范见 `shiji-app/brand/README.md`；iOS 图标取 `shiji-app/mobile/brand/ios/AppIcon.appiconset/AppIcon-512@2x.png`（1024 满版，需写 Contents.json 单尺寸 1024）；Android 图标取 `shiji-app/mobile/brand/android/res/`（mipmap + values/colors.xml + values-night/colors.xml + values/ic_launcher_background.xml，需补 mipmap-anydpi-v26/ic_launcher.xml、ic_launcher_round.xml，并声明 `monochrome` 层复用前景字形）。
 - 中文界面。禁止 emoji 充当图标（用 SF Symbols / Material Icons）。
 
 ## 1. 数据模型（与 Web 端 JSON 完全一致）
@@ -28,7 +28,7 @@
   },
   "projects": [
     {
-      "id": "p_...", "name": "作品集改版", "description": "", "color": "#146356",
+      "id": "p_...", "name": "作品集改版", "description": "", "color": "#3c6353",
       "status": "active", "budget": 4500, "startDate": "2026-12-15", "endDate": "2027-01-10",
       "tasks": [
         { "id": "task_...", "title": "梳理介绍文案", "done": false, "completedAt": null,
@@ -70,12 +70,12 @@
 
 - `id`：任意非空字符串，≤80 字符，前缀 `p_`/`task_`/`e_`/`t_`/`n_`。
 - 日期字符串 `YYYY-MM-DD`（校验是真实日期）；`start`/`end` 为 `HH:MM`；事件 `end <= start` 时改为 `start + 60 分钟`（上限 23:59）；`allDay` 强制 `00:00`–`23:59`。
-- `project`：`name` 必填（≤60），`description` ≤300，`color` 为 `#RRGGBB`（否则 `#146356`），`status` ∈ `active|paused|done`，`budget` ≥0 两位小数，`startDate`/`endDate` 合法且 `endDate >= startDate`，`tasks` ≤80；任务 `title` 必填 ≤80，`startDate`/`endDate` 可空且若只有一个则对齐，`done` 布尔，`done=true` 时 `completedAt`=毫秒时间戳（取消时 null）。`location` 可空：`{ latitude, longitude, address, capturedAt }`，`latitude` ∈ [-90,90]、`longitude` ∈ [-180,180]（有限数，WGS84），`address` trim 后 ≤120，`capturedAt` 为毫秒时间戳（非法或 ≤0 时为 0）；坐标缺失/非法时整个 `location` 视为 `null`（项目保留），旧数据缺省按 `null` 处理；详见 4.1。
+- `project`：`name` 必填（≤60），`description` ≤300，`color` 为 `#RRGGBB`（否则 `#3c6353`），`status` ∈ `active|paused|done`，`budget` ≥0 两位小数，`startDate`/`endDate` 合法且 `endDate >= startDate`，`tasks` ≤80；任务 `title` 必填 ≤80，`startDate`/`endDate` 可空且若只有一个则对齐，`done` 布尔，`done=true` 时 `completedAt`=毫秒时间戳（取消时 null）。任务不写入 `events`；带起止日期的任务由各端 `scheduleOn` 按日期派生到总览 / 日历，见 6.2。新建任务默认取 `nextTaskRange` 建议的起止日期，仍可清空（清空后不进入日程）。`location` 可空：`{ latitude, longitude, address, capturedAt }`，`latitude` ∈ [-90,90]、`longitude` ∈ [-180,180]（有限数，WGS84），`address` trim 后 ≤120，`capturedAt` 为毫秒时间戳（非法或 ≤0 时为 0）；坐标缺失/非法时整个 `location` 视为 `null`（项目保留），旧数据缺省按 `null` 处理；详见 4.1。
 - `event`：`title` 必填 ≤80，`date` 合法；`reminder` 为 null 或 0–10080 的分钟整数（0=准时，1440=提前 1 天）；`projectId` 必须是现存项目 id 否则 null；`note` ≤600；`done` + `completedAt`。
 - `transaction`：`type` ∈ `expense|income`，`amount > 0` 两位小数，`category` 必须在对应分类集合内（否则落到最后一个「其他」/「其他收入」），`date` 合法，`projectId` 现存项目或 null，`note` ≤200，`tags` 最多 8 个、每个 ≤24 字符（与笔记标签同规则：空白/逗号/顿号/分号分隔、去前导 #、大小写不敏感去重），缺省 `[]`；`attachments` 最多 8 个、每条保留 `id/name/type/size/kind/createdAt` 元数据（iOS 端支持在记一笔 / 编辑账目页新增、预览与移除附件，附件文件存本机 Application Support 并随同步 `files` 与备份文件互传；Android / HarmonyOS 端暂只透传元数据；Web 端附件二进制存 IndexedDB）。
 - `project.status` 中文标签：active=进行中、paused=已暂停、done=已完成。
 - 支出分类：餐饮、交通、居住、购物、娱乐、医疗、学习、其他。收入分类：工资、奖金、理财、兼职、其他收入。
-- 项目颜色：`#146356 #D96A3B #3B6E9A #6C8A5B #B4853E #8C5B7A`。
+- 项目颜色：`#3c6353 #D96A3B #3B6E9A #6C8A5B #B4853E #8C5B7A`。
 - `note`：`title` ≤120（空则「未命名笔记」），`content` ≤20000，`collection` ≤40（空显示「未分类」），`tags` 最多 8 个、每个 ≤24 字符、去掉前导 #、去重（大小写不敏感）；`attachments` 原样保留（iOS / Android / HarmonyOS 原生端均不在笔记里增删附件，只透传）；`pinned` 布尔；`updatedAt >= createdAt`。
 - `settings`：`monthlyBudget`（默认 6500，≥0），`theme` ∈ `light|dark`，`defaultReminder`（默认 15，null 表示不提醒），`desktopNotify`/`reminderSound` 布尔（默认 true），`weather` 可为 null（null 时界面用默认北京 39.9042,116.4074）。
 - `sync`：必须始终存在，见第 3 节。
@@ -148,10 +148,11 @@
 - 系统提示（中文，简洁）：`你是「时迹」里的中文 AI 助手，帮助用户整理笔记、规划日程和项目、管理日常安排。回答简洁、具体、可执行，使用 Markdown。`
 - 对话保存在本机（最多 60 条消息），「清除」清空。未配置（baseUrl 或 model 为空）时显示引导去设置。快捷提示：`帮我规划今天剩下的时间`、`总结我选中的笔记，提炼要点`、`把选中的笔记整理成行动清单`。回复可复制、可存为笔记（标题取首行/前 20 字，正文为回复内容）。
 - 设置里的「测试连接」：发一条短消息 `ping` 到同一端点，显示成功/失败原因。
+- 可执行操作（确认后写入）：`create_event`（新增日程与提醒，默认日期今天、09:00–10:00，可关联项目）、`create_project`（新建项目，自动排期任务）、`add_task`（给项目添加任务；无日期时回退 `nextTaskRange` 自动排期并进入日程）、`complete_task`（完成任务）、`create_transaction`（记一笔账）。任一步失败整批放弃；确认卡片展示操作摘要。
 
 ## 6. 日程提醒
 
-- `reminderAt(event) = 事件基准时间 - reminder 分钟`；全天事件基准为当天 09:00，否则为 `start`；`reminder == null` 不提醒。
+- `reminderAt(event) = 事件基准时间 - reminder 分钟`；全天事件基准为当天 09:00，否则为 `start`；`reminder == null` 不提醒。提醒只作用于 `events` 里的日程：任务派生的待办条目 `reminder` 恒为 `null`，不排系统提醒、不计入提醒中心与角标。
 - iOS：`UNUserNotificationCenter` 本地通知；Android：`AlarmManager` + `BroadcastReceiver` + `NotificationChannel`（POST_NOTIFICATIONS 运行时权限，API 33+）。每次启动、状态变更后重排全部提醒（先取消旧的再按 upcoming/全部事件排）。权限未授予时设置里开关提示去系统设置；iOS/Android 均用 `desktopNotify` 作为「系统通知」开关、`reminderSound` 控制声音。提醒音默认是品牌音「落印」：iOS 引用 Bundle 内的 `shiji-reminder.wav`，Android 用独立渠道 `shiji_reminders_chime` + `R.raw.shiji_reminder`；`reminderSound=false` 时不播放品牌音，通知仍照常弹出。规范见 `brand/sound/README.md`。
 
 ## 6.1 农历、节气、节假日与黄历
@@ -167,13 +168,24 @@
 - **显示**：月历格依次为公历日、农历 / 节气 / 节日（`shortLabel`）、休 / 班徽标、日程条目；今日与选中态沿用原样式。日面板在标题下展示黄历卡：农历（含年 / 月 / 日干支与生肖）、节气与相邻节气倒计时、休 / 班状态、宜 / 忌 chips、冲煞 / 值神 / 建除 / 纳音 / 星宿 / 五行 / 彭祖百忌 / 方位 / 胎神 / 太岁，可折叠「更多」。周视图在日期下显示农历，并在周列表下方附当天黄历摘要。所有黄历文案标注「传统民俗参考」。
 - **数据表结构**（便于原生实现）：`minYear=1900`、`maxYear=2101`、`years[203]`（每年农历编码）、`cny[203]`、`terms[203]`（每年 24 节气日序，`terms[0]` 为 1899 年）、`holidays`（`yyyy-MM-dd -> [name, isWork]`，894 条）、`solarFestivals`、`lunarFestivals`、`lunarOtherFestivals`、`dayYiJi` / `dayShenSha` 压缩字符串、`yiJi` / `shenSha` 字典、`gan` / `zhi` / `shengXiao` / `chong` / `chongGan` / `chongGanTie` / `sha` / `tianShen` / `tianShenType` / `tianShenTypeLuck` / `zhiTianShenOffset` / `zhiXing` / `naYin` / `pengZuGan` / `pengZuZhi` / `wuXingGan` / `wuXingZhi` / `position*` / `xiu` / `xiuLuck` 等查表。若原生端不方便解析压缩串，可在构建脚本里改为直接输出展开后的映射（但需同步更新网页端读取逻辑）。
 
+## 6.2 待办进入日程（任务派生日程）
+
+- **派生，不落库**：任务仍只存在于 `project.tasks`；总览 / 日历 / 月格 / 周视图 / 日面板展示的「安排」由 `scheduleOn(state, date)` 在渲染时合并当日 `events` 与带日期的任务，不向 `events` 写入任务副本，不修改 `state`，不影响同步、导入导出、备份与提醒。
+- **任务日期区间**：`startDate`/`endDate` 只填一端时按单日处理（`start = end`，或 `start = end`）；两端都有且 `end < start` 时收敛为 `start = end = startDate`；两端都空则任务不进入任何一天。
+- **`ScheduleItem` 字段**：`kind`（`'event' | 'task'`）、`id`、`date`、`title`、`allDay`、`start`、`end`、`reminder`、`projectId`、`note`、`done`、`completedAt`、`createdAt`、`eventId`、`taskId`。事件条目 `eventId = event.id`、`taskId = null`，其余字段沿用事件；任务条目 `id = "task:${project.id}:${task.id}"`、`eventId = null`、`taskId = task.id`、`allDay = true`、`start = "00:00"`、`end = "23:59"`、`reminder = null`、`projectId = project.id`、`note = ""`、`createdAt = project.createdAt || 0`。
+- **排序契约**：组 0 = 全天事件（按 `title` 升序，`title` 再按 `id` 升序）；组 1 = 任务（按 `title` 升序，`title` 再按 `id` 升序）；组 2 = 定时事件（按 `start` 升序，再 `title` 升序，再 `id` 升序）。事件之间的相对顺序保持与旧 `eventsOn` 一致。
+- **显示**：任务条目的时间位显示「待办」而非具体时间，附项目色点与项目名；不显示提醒 chip、不显示 note、不带提醒铃铛；`is-task` 样式做克制区分（虚线左边框 / 待办色），不改变事件条目外观。总览标题 / 计数 / 空态、日历「本月 N 项安排」都按合并后的安排统计，任务计入总数。
+- **交互**：任务勾选切换任务 `done` 与 `completedAt`（写入项目，完成时间戳与项目详情一致，再次勾选恢复未完成）；点击任务打开该任务的编辑界面（Web 打开项目弹窗并滚动聚焦任务标题；iOS/Android/Harmony 打开对应任务编辑页并带 projectId + taskId）。事件勾选/点击仍走原日程逻辑。
+- **AI `add_task`**：项目名称 + 任务标题必填，`startDate`/`endDate` 可选；未给日期时按 `nextTaskRange(tasks, project.startDate || today, project.endDate || today + 30 天)` 自动落期（接在已排期任务之后，避开无日期任务；找不到可用区间时才保持 null）；给日期时按给定值（单端对齐、反向收敛），写入后任务立即出现在日程中。
+- **参考实现**：Web `src/model.js` 的 `scheduleOn` / `eventsOn`，`src/assistant-actions.js` 的 `add_task`，`src/app.js` 的 `eventOpenAttrs` / `eventToggleAttrs` / `taskDateText`；Android `Data.kt` 的 `ScheduleItem` / `scheduleOn` / `scheduleUpcoming` / `nextTaskRange` 与 `Cards.kt` 的 `ScheduleRow`；iOS `Models.swift` 的 `ScheduleItem` / `scheduleOn` / `scheduleUpcoming` / `nextTaskRange` 与 `Rows.swift` 的 `ScheduleRow`；Harmony `entry/src/main/ets/core/Models.ets` 的 `ScheduleItem` 与 `core/Normalize.ets` 的 `scheduleOn` / `scheduleUpcoming`。
+
 ## 7. 页面与功能
 
 底栏 5 个 tab：**总览、日历、项目、账本、知识**；每个页面顶栏右侧：**助手**（气泡图标）与**设置**（齿轮图标）。底部导航上方悬浮「+」快捷新建 FAB（弹出面板：新建日程 / 记一笔 / 新建项目 / 新建笔记）。
 
-1. **总览**：顶部日期与副标题；天气卡（见 4）；今日日程卡（今日事件列表：时间、标题、项目色点、完成勾选、点开编辑，空态文案，右上 + 新建）；本月账目卡（本月支出/收入、预算进度条，超支用 accent 色；支出分类占比最多 5 类 + 条形）；项目进度卡（项目名、状态、进度条、任务 x/y、已花费/预算），点进项目详情。
-2. **日历**：月视图，周一起始（表头 一 二 三 四 五 六 日），可切换月份、回到今天；每格显示公历日、农历 / 节气 / 节日与法定节假日「休 / 班」徽标，有事件的日期显示圆点；选中日期下显示当天日程、当天黄历卡与当天账目；点日期/「+」在该日新建日程；事件可勾选完成、点开编辑/删除。黄历字段、算法、覆盖范围与显示规则见 6.1。
-3. **项目**：列表卡片（名称、状态标签、描述摘要、进度条、任务 x/y、已花/预算，超预算变 accent），右上 + 新建；详情：编辑/删除项目、状态、预算、起止日期、进度、任务清单（勾选、显示「完成于 HH:mm」、添加/编辑/删除任务，任务含起止日期）、甘特图（横向可滚动：项目条 + 各任务条 + 今天竖线），甘特图区块可「导出甘特图」为 PNG 图片（文件名 `甘特图_{项目名}_{today}.png`，通过系统分享或保存）。新建/编辑表单：名称、描述、状态、颜色 6 选 1、预算、起止日期。项目位置（见 4.1）：Web 在项目编辑表单里提供「项目位置」区；iOS / Android 在项目详情页提供「项目位置」区。均可「获取当前位置」、手填位置名称，定位后「选择导航」/「重新定位」/「清除位置」。
+1. **总览**：顶部日期与副标题；天气卡（见 4）；今日安排卡（`scheduleOn` 合并当日日程与项目待办：时间位 / 「待办」、标题、项目色点、完成勾选、点开编辑；计数含任务；空态文案，右上 + 新建）；近 7 天安排 / 即将到来同样使用 `scheduleOn` / `scheduleUpcoming`；本月账目卡（本月支出/收入、预算进度条，超支用 accent 色；支出分类占比最多 5 类 + 条形）；项目进度卡（项目名、状态、进度条、任务 x/y、已花费/预算），点进项目详情。
+2. **日历**：月视图，周一起始（表头 一 二 三 四 五 六 日），可切换月份、回到今天；每格显示公历日、农历 / 节气 / 节日与法定节假日「休 / 班」徽标，有安排（日程或待办任务）的日期显示圆点/条目；选中日期下显示当天安排（日程与待办）、当天黄历卡与当天账目；点日期/「+」在该日新建日程；日程可勾选完成、点开编辑/删除，任务可勾选完成、点开任务编辑；月 / 周计数标题用「安排」并包含任务。黄历字段、算法、覆盖范围与显示规则见 6.1。
+3. **项目**：列表卡片（名称、状态标签、描述摘要、进度条、任务 x/y、已花/预算，超预算变 accent），右上 + 新建；详情：编辑/删除项目、状态、预算、起止日期、进度、任务清单（勾选、显示「完成于 HH:mm」、添加/编辑/删除任务，任务含起止日期；新建任务默认取 `nextTaskRange` 建议日期，编辑旧任务保留原日期，清空仍允许）、甘特图（横向可滚动：项目条 + 各任务条 + 今天竖线），甘特图区块可「导出甘特图」为 PNG 图片（文件名 `甘特图_{项目名}_{today}.png`，通过系统分享或保存）。新建/编辑表单：名称、描述、状态、颜色 6 选 1、预算、起止日期。项目位置（见 4.1）：Web 在项目编辑表单里提供「项目位置」区；iOS / Android 在项目详情页提供「项目位置」区。均可「获取当前位置」、手填位置名称，定位后「选择导航」/「重新定位」/「清除位置」。
 4. **账本**：月份切换；本月支出/收入/预算剩余汇总；搜索框（备注/分类/项目/标签）与项目筛选；按日期分组的账目列表（分类、备注、标签 chip、金额、项目）；+ 记一笔/编辑/删除：类型（支出/收入）、金额、分类、日期、关联项目、备注、标签（iOS 端另有「附件」区：添加照片 / 文件、缩略图、Quick Look 预览、移除，每笔最多 8 个、单个 ≤ 10 MB；Android / HarmonyOS 端当前只有透传的元数据、无附件编辑区），列表行在账目有附件时显示回形针与数量；支出构成环形图（自绘 Canvas / SwiftUI Shape）；「报销明细」：按起止日期与标签筛选支出，实时显示笔数与合计，导出 UTF-8 CSV（列：序号,日期,分类,项目,标签,备注,金额（元）,附件；末行合计；附件列按顿号拼接文件名；文件名 `报销明细表_{from}_{to}[_{tag}].csv`）。
 5. **知识**：搜索框；栏目筛选 chips（全部 + 各栏目）；标签 chips；排序（最近更新 / 最近创建 / 标题排序）；置顶优先；列表项（标题、摘要、栏目、标签、日期）；新建/编辑页：标题、栏目（建议列表 + 自定义）、标签（逗号/空格分隔或 chips）、关联项目、正文、Markdown 预览切换、置顶、删除；简单 Markdown 渲染（标题、无序/有序列表、引用、代码块、行内代码、粗体、斜体、删除线、链接、分隔线）。
 6. **助手**：见 5。
@@ -187,24 +199,25 @@
 
 ## 8. 视觉
 
-统一浅色奶油咖啡风（奶油白底 + 咖啡棕主色 + 焦糖橙强调，无深色模式）：
-bg `#F6F1EA`，surface/card `#FFFDF9`，bg-soft `#EBE2D6`，ink `#2E231A`，ink-soft `#56483B`，muted `#6E5E50`，muted-2 `#8D7C6E`，line `rgba(46,35,26,0.12)`，line-strong `rgba(46,35,26,0.24)`，primary `#6B442A`，primary-soft `#F0E7DC`，primary-ink `#FFFDF9`，accent `#B56235`，accent-soft `#F5E6D8`，blue `#4A708A`，green `#4E7A5A`，gold `#9A6F2E`，violet `#7A667C`，red `#A95833`。
-hero（总览 / 顶部卡片可用）：`#F8F2E9` 底、`#2E231A` 字。
+默认「清岚」浅色主题 + 可选「夜岚」深色主题（与 Web 端 `styles.css` 的 `:root` / `:root[data-theme="dark"]` 一一对应，两套色值如下）：
+浅色：bg `#f6f9f7`，surface/card `#ffffff`，bg-soft `#ebf1ee`，ink `#25322c`，ink-soft `#4b5b54`，muted `#5e6f67`，muted-2 `#8c9c94`，line `rgba(37,50,44,0.10)`，line-strong `rgba(37,50,44,0.20)`，primary `#4a7663`，primary-soft `#e4efe9`，primary-ink `#ffffff`，accent `#a86045`，accent-strong `#8a4a32`，accent-soft `#f6e9e2`，blue `#4a7288`，blue-soft `#e8f0f4`，green `#4b7f62`，green-soft `#e7f1ea`，gold `#8a6e3a`，gold-soft `#f4eee1`，violet `#776a96`，violet-soft `#efecf6`，red `#a95850`，red-soft `#f7e8e5`，hero `#edf5f1` 底、`#25322c` 字。
+深色：bg `#141a17`，surface/card `#1a211e`，bg-soft `#1e2622`，ink `#e7eee9`，ink-soft `#beccc4`，muted `#97a8a0`，muted-2 `#788a81`，line `rgba(231,238,233,0.12)`，line-strong `rgba(231,238,233,0.24)`，primary `#8bc0a8`，primary-soft `#20322a`，primary-ink `#0f211a`，accent `#d89a7f`，accent-strong `#e4b29a`，accent-soft `#33241e`，blue `#90b4ca`，blue-soft `#1d2a32`，green `#8fc2a4`，green-soft `#1e2e25`，gold `#cbb17c`，gold-soft `#2c271c`，violet `#b3a8cc`，violet-soft `#272333`，red `#de9b91`，red-soft `#33211f`，hero `#1d2622` 底、`#e7eee9` 字。
+品牌标识（logo 方印）在两套主题下都保持常量：底色 `#4a7663`、字形 `#fffefb`、落点 `#c88061`。
 
 - 卡片圆角 16，内边距 16；间距 8/12/16/20；页面水平边距 16。
 - 字体用系统字体，数字用等宽数字（iOS `.monospacedDigit()`；Android `FontFeatureSettings "tnum"`）。标题字号：页面大标题 24–28 bold，卡片标题 15–17 semibold，正文 14–15，辅助 12–13。
 - 主按钮 filled primary，次按钮 tonal primary-soft，危险操作 accent/red。
 - 动效克制（0.15–0.25s）；不引入第三方动画库。
-- 界面统一为浅色奶油咖啡风格，不提供深色外观；主题色板由各端 `Theme` 统一提供（见上）。
+- 主题由 `settings.theme`（`"light"` / `"dark"`，默认 `"light"`）驱动，不跟随系统；设置页「外观」提供「浅色 · 清岚」（米白纸面、墨绿主色，白天清爽柔和）与「深色 · 夜岚」（低亮墨绿底，夜间专注不刺眼）两个选项，切换即时生效并随设置持久化、同步。主题色板由各端 `Theme` 统一提供（见上）。
 
 ## 9. 平台实现注意
 
 **iOS**
 - `project.yml`（XcodeGen）：
   - `options: { bundleIdPrefix: com.shiji, deploymentTarget: { iOS: "16.0" } }`
-  - target `Shiji` type application platform iOS，sources `Shiji`，`PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app`，`MARKETING_VERSION: 2.9.0`，`CURRENT_PROJECT_VERSION: 14`，`INFOPLIST_FILE: Shiji/Info.plist`，`ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`，`SWIFT_VERSION: 5.0`，`GENERATE_INFOPLIST_FILE: NO`，`TARGETED_DEVICE_FAMILY: "1,2"`。scheme 自动生成。
-- `Info.plist`：CFBundleDisplayName 时迹、CFBundleName Shiji、CFBundleShortVersionString 2.9.0、CFBundleVersion 1、CFBundleExecutable $(EXECUTABLE_NAME)、CFBundleIdentifier $(PRODUCT_BUNDLE_IDENTIFIER)、UILaunchScreen `{ UIColorName: LaunchBackground }`、UISupportedInterfaceOrientations（iPhone 竖屏 + iPad 全向）、NSAppTransportSecurity `{ NSAllowsArbitraryLoads: true }`（同步服务器可能是局域网 http）。
-- Assets.xcassets：`AppIcon.appiconset`（Contents.json：单尺寸 1024×1024，filename `AppIcon-1024.png`）+ `LaunchBackground.colorset`（light #f7f4ee / dark #161513）+ 可选 `AccentColor.colorset`。
+  - target `Shiji` type application platform iOS，sources `Shiji`，`PRODUCT_BUNDLE_IDENTIFIER: com.shiji.app`，`MARKETING_VERSION: 2.10.0`，`CURRENT_PROJECT_VERSION: 15`，`INFOPLIST_FILE: Shiji/Info.plist`，`ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`，`SWIFT_VERSION: 5.0`，`GENERATE_INFOPLIST_FILE: NO`，`TARGETED_DEVICE_FAMILY: "1,2"`。scheme 自动生成。
+- `Info.plist`：CFBundleDisplayName 时迹、CFBundleName Shiji、CFBundleShortVersionString 2.10.0、CFBundleVersion 1、CFBundleExecutable $(EXECUTABLE_NAME)、CFBundleIdentifier $(PRODUCT_BUNDLE_IDENTIFIER)、UILaunchScreen `{ UIColorName: LaunchBackground }`、UISupportedInterfaceOrientations（iPhone 竖屏 + iPad 全向）、NSAppTransportSecurity `{ NSAllowsArbitraryLoads: true }`（同步服务器可能是局域网 http）。
+- Assets.xcassets：`AppIcon.appiconset`（Contents.json：单尺寸 1024×1024，filename `AppIcon-1024.png`）+ `LaunchBackground.colorset`（light #f6f9f7 / dark #141a17）+ 可选 `AccentColor.colorset`。
 - 状态管理：`@MainActor final class AppStore: ObservableObject`，`@Published var state: AppState`，JSON 编解码用 `Codable`（未知字段允许丢弃，但已知字段名严格）。网络 `URLSession` + async/await，所有失败给中文提示。
 - 文件结构与命名自定，但代码要能一次通过 `xcodebuild`（Swift 5，避免 Swift 6 并发检查报错：不要给类加奇怪注解、避免 `Sendable` 冲突）。
 
@@ -221,6 +234,6 @@ hero（总览 / 顶部卡片可用）：`#F8F2E9` 底、`#2E231A` 字。
 
 - 无 WebView/Capacitor/网页资源加载代码。
 - state JSON 结构能被 `sync-server.mjs` 的 `normalizeState` 接受；POST `/api/sync` 后返回内容与本地一致。
-- 核心流程：新建项目 → 加任务 → 新建日程（带提醒）→ 记一笔 → 新建笔记 → 重启数据仍在。
+- 核心流程：新建项目 → 加任务（新建任务默认带 `nextTaskRange` 日期）→ 任务自动出现在总览 / 日历对应日期（显示「待办」与项目色，跨日任务每天出现）→ 在总览或日历勾选任务同步到项目详情并可取消 → 点击任务打开任务编辑（Web 定位到项目弹窗中的任务）→ 清空任务日期后从日程消失 → 新建日程（带提醒）→ 记一笔 → 新建笔记 → 重启数据仍在；日程提醒、搜索、导入导出、同步不受任务派生影响。
 - 项目位置：编辑项目 → 获取当前位置（授权/拒绝两种路径都要有中文提示）→ 手填位置名称 → 选择导航能打开对应地图链接 → 保存后重开回显，重启后仍在；旧项目（无 `location`）正常读写。
 - 代码写完后自查编译错误（iOS 无本地 Xcode，CI 会编译；Android 本地有 JDK/Gradle 可用于验证）。

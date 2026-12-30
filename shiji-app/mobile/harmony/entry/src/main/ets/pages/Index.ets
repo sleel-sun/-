@@ -1,6 +1,8 @@
+import { window } from '@kit.ArkUI';
 import { Nav, Route, Routes } from '../common/Nav';
 import { colors, Palette, FONT_XS, FONT_SM, FONT_MD, FONT_LG, FONT_XL, SPACE_SM, SPACE_MD, SPACE_LG, SPACE_XL, RADIUS_XL, RADIUS_PILL } from '../common/Theme';
-import { Icon, IconButton } from '../common/Components';
+import { BrandMark, Icon, IconButton } from '../common/Components';
+import { applySystemBarProperties } from '../common/SystemBars';
 import { Shortcuts } from '../common/Shortcuts';
 import { todayStr, fullDateLabel, weekdayLong } from '../core/DateUtils';
 import { OverviewPage } from '../views/OverviewPage';
@@ -26,6 +28,7 @@ struct Index {
   @State routes: Route[] = [new Route(Routes.overview)];
   @State showQuickAdd: boolean = false;
   @StorageLink('storeVersion') storeVersion: number = 0;
+  @StorageLink('theme') @Watch('onThemeChanged') theme: string = 'light';
   @StorageLink('shijiShortcut') @Watch('onShortcutChanged') shortcut: string = '';
 
   aboutToAppear(): void {
@@ -38,6 +41,15 @@ struct Index {
 
   onShortcutChanged(): void {
     this.consumeShortcut();
+  }
+
+  // 主题切换：状态栏 / 导航栏随当前主题刷新（启动时由 EntryAbility 先设置一次）
+  onThemeChanged(): void {
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      applySystemBarProperties(win);
+    }).catch((e: Error) => {
+      console.warn(`[Index] getLastWindow failed: ${e.message}`);
+    });
   }
 
   // 桌面长按快捷方式：先回到总览，再推入对应新建页（返回键回总览）
@@ -87,18 +99,20 @@ struct Index {
   @Builder
   topBar() {
     Row() {
+      BrandMark({ size: 38 })
       Column() {
         Text('时迹')
           .fontSize(FONT_XL)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
         Text(`${fullDateLabel(todayStr(), true)} · ${weekdayLong(todayStr())}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
+      .margin({ left: SPACE_MD })
 
       IconButton({ name: 'bot', iconSize: 22, onTap: () => Nav.push(new Route(Routes.assistant)) })
       IconButton({ name: 'sliders', iconSize: 22, onTap: () => Nav.push(new Route(Routes.settings)) })
@@ -116,7 +130,7 @@ struct Index {
       Text(title)
         .fontSize(FONT_XL)
         .fontWeight(FontWeight.Bold)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .margin({ left: SPACE_SM })
       Blank()
     }
@@ -137,8 +151,8 @@ struct Index {
     }
     .width('100%')
     .height(60)
-    .backgroundColor(colors().surface)
-    .border({ width: { top: 1 }, color: colors().line })
+    .backgroundColor(colors(this.theme).surface)
+    .border({ width: { top: 1 }, color: colors(this.theme).line })
     .alignItems(VerticalAlign.Center)
   }
 
@@ -148,12 +162,12 @@ struct Index {
       Icon({
         name: icon,
         iconSize: 22,
-        tint: this.currentName() === name ? colors().primary : colors().muted2
+        tint: this.currentName() === name ? colors(this.theme).primary : colors(this.theme).muted2
       })
       Text(label)
         .fontSize(FONT_XS)
         .fontWeight(this.currentName() === name ? FontWeight.Medium : FontWeight.Normal)
-        .fontColor(this.currentName() === name ? colors().primary : colors().muted2)
+        .fontColor(this.currentName() === name ? colors(this.theme).primary : colors(this.theme).muted2)
         .margin({ top: 3 })
     }
     .layoutWeight(1)
@@ -170,13 +184,13 @@ struct Index {
   @Builder
   fab() {
     Stack() {
-      Icon({ name: 'plus', iconSize: 26, tint: colors().primaryInk, weight: 2 })
+      Icon({ name: 'plus', iconSize: 26, tint: colors(this.theme).primaryInk, weight: 2 })
     }
     .width(54)
     .height(54)
     .borderRadius(27)
-    .backgroundColor(colors().primary)
-    .shadow({ radius: 18, color: '#401D5648', offsetX: 0, offsetY: 6 })
+    .backgroundColor(colors(this.theme).primary)
+    .shadow({ radius: 18, color: colors(this.theme).shadow, offsetX: 0, offsetY: 6 })
     .position({ right: SPACE_XL, bottom: 76 })
     .onClick(() => {
       this.showQuickAdd = true;
@@ -187,16 +201,16 @@ struct Index {
   quickOption(icon: string, label: string, route: Route) {
     Column() {
       Stack() {
-        Icon({ name: icon, iconSize: 22, tint: colors().primary })
+        Icon({ name: icon, iconSize: 22, tint: colors(this.theme).primary })
       }
       .width(48)
       .height(48)
       .borderRadius(16)
-      .backgroundColor(colors().primarySoft)
+      .backgroundColor(colors(this.theme).primarySoft)
 
       Text(label)
         .fontSize(FONT_MD)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .margin({ top: SPACE_SM })
     }
     .layoutWeight(1)
@@ -214,7 +228,7 @@ struct Index {
       Column()
         .width('100%')
         .layoutWeight(1)
-        .backgroundColor('#661F1B16')
+        .backgroundColor(colors(this.theme).scrim)
         .onClick(() => {
           this.showQuickAdd = false;
         })
@@ -223,7 +237,7 @@ struct Index {
         Text('快速新建')
           .fontSize(FONT_LG)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .margin({ bottom: SPACE_MD })
 
         Row() {
@@ -240,7 +254,7 @@ struct Index {
 
         Text('取消')
           .fontSize(FONT_MD)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .textAlign(TextAlign.Center)
           .width('100%')
           .height(48)
@@ -251,7 +265,7 @@ struct Index {
       }
       .width('100%')
       .padding({ left: SPACE_XL, right: SPACE_XL, top: SPACE_XL, bottom: SPACE_XL })
-      .backgroundColor(colors().surface)
+      .backgroundColor(colors(this.theme).surface)
       .borderRadius({ topLeft: RADIUS_XL, topRight: RADIUS_XL })
     }
     .width('100%')
@@ -318,7 +332,7 @@ struct Index {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor(colors().bg)
+      .backgroundColor(colors(this.theme).bg)
 
       if (this.isTabRoot()) {
         this.fab()
@@ -330,6 +344,6 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

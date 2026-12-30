@@ -2,26 +2,46 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-// MARK: - 品牌色（与 Theme.swift 的浅色 token 对齐：奶油纸 / 墨棕字 / 咖啡棕 / 焦糖橙）
+// MARK: - 色板（与 Theme.swift 的「清岚 / 夜岚」token 对齐；Widget 随系统外观切换）
 
 private func dynamicColor(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
-    let hex = light
-    let alpha = lightAlpha
-    return Color(UIColor(
+    return Color(UIColor { traits in
+        let isDark = traits.userInterfaceStyle == .dark
+        let hex = isDark ? dark : light
+        let alpha = isDark ? darkAlpha : lightAlpha
+        return UIColor(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
+        )
+    })
+}
+
+private func fixedColor(_ hex: UInt32) -> Color {
+    Color(UIColor(
         red: CGFloat((hex >> 16) & 0xFF) / 255,
         green: CGFloat((hex >> 8) & 0xFF) / 255,
         blue: CGFloat(hex & 0xFF) / 255,
-        alpha: alpha
+        alpha: 1
     ))
 }
 
+/// 品牌标识常量：两套主题下都不变，深色不反色 logo 方印。
+private enum Brand {
+    static let green = fixedColor(0x4A7663)
+    static let deep = fixedColor(0x3C6353)
+    static let paper = fixedColor(0xFFFEFB)
+    static let red = fixedColor(0xC88061)
+}
+
 private enum WP {
-    static let paper = dynamicColor(light: 0xFFFDF9, dark: 0xFFFDF9)
-    static let ink = dynamicColor(light: 0x2E231A, dark: 0x2E231A)
-    static let muted = dynamicColor(light: 0x6E5E50, dark: 0x6E5E50)
-    static let green = dynamicColor(light: 0x6B442A, dark: 0x6B442A)
-    static let cinnabar = dynamicColor(light: 0xB56235, dark: 0xB56235)
-    static let line = dynamicColor(light: 0x2E231A, dark: 0x2E231A, lightAlpha: 0.12, darkAlpha: 0.12)
+    static let paper = dynamicColor(light: 0xFFFFFF, dark: 0x1A211E)
+    static let ink = dynamicColor(light: 0x25322C, dark: 0xE7EEE9)
+    static let muted = dynamicColor(light: 0x5E6F67, dark: 0x97A8A0)
+    static let primary = dynamicColor(light: 0x4A7663, dark: 0x8BC0A8)
+    static let accent = dynamicColor(light: 0xA86045, dark: 0xD89A7F)
+    static let line = dynamicColor(light: 0x25322C, dark: 0xE7EEE9, lightAlpha: 0.10, darkAlpha: 0.12)
 }
 
 // MARK: - 入口
@@ -107,10 +127,10 @@ struct BrandMark: View {
         HStack(spacing: 5) {
             ZStack {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(WP.green)
+                    .fill(Brand.green)
                 Text("时")
                     .font(.system(size: 8, weight: .bold, design: .serif))
-                    .foregroundColor(WP.paper)
+                    .foregroundColor(Brand.paper)
             }
             .frame(width: 14, height: 14)
             Text("时迹")
@@ -132,7 +152,7 @@ struct EventRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(eventTimeText(event))
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(event.done ? WP.muted.opacity(0.6) : WP.green)
+                .foregroundColor(event.done ? WP.muted.opacity(0.6) : WP.primary)
                 .frame(width: 36, alignment: .leading)
                 .lineLimit(1)
             Text(event.title)
@@ -223,7 +243,7 @@ struct ShijiTodayWidgetView: View {
                 Spacer(minLength: 4)
                 Text(hasSnapshot ? WidgetDate.yuan(remaining) : "—")
                     .font(.system(size: 13, weight: .semibold, design: .serif))
-                    .foregroundColor(remaining < 0 ? WP.cinnabar : WP.green)
+                    .foregroundColor(remaining < 0 ? WP.accent : WP.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -257,7 +277,7 @@ struct ShijiTodayWidgetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("今日安排")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(WP.green)
+                    .foregroundColor(WP.primary)
                     .kerning(1)
                 if dayEvents.isEmpty {
                     Text("今天没有安排")
@@ -301,7 +321,7 @@ struct ShijiTodayWidgetView: View {
             Spacer().frame(height: 12)
             Text("今日安排")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(WP.green)
+                .foregroundColor(WP.primary)
                 .kerning(1)
             Spacer().frame(height: 8)
             if dayEvents.isEmpty {
@@ -347,14 +367,14 @@ struct ShijiTodayWidgetView: View {
                 .foregroundColor(WP.muted)
             Text(hasSnapshot ? WidgetDate.yuan(remaining) : "—")
                 .font(.system(size: 18, weight: .bold, design: .serif))
-                .foregroundColor(remaining < 0 ? WP.cinnabar : WP.green)
+                .foregroundColor(remaining < 0 ? WP.accent : WP.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(WP.green.opacity(0.14))
+                    Capsule().fill(WP.primary.opacity(0.14))
                     Capsule()
-                        .fill(remaining < 0 ? WP.cinnabar : WP.green)
+                        .fill(remaining < 0 ? WP.accent : WP.primary)
                         .frame(width: max(2, geo.size.width * CGFloat(spentRatio)))
                 }
             }

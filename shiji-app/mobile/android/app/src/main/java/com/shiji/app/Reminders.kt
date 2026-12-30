@@ -10,6 +10,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 import org.json.JSONArray
 
 /** 提醒的 AlarmManager 重排与通知渠道常量（渠道在 ShijiApplication 里创建）。 */
@@ -320,7 +321,7 @@ object ReminderNotifier {
         val unread = Reminders.activeCount(context, notificationId) + 1
         val builder = androidx.core.app.NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_shiji)
-            .setColor(0xFF1D5648.toInt())
+            .setColor(BrandGreen.toArgb())
             .setContentTitle(title.ifBlank { "日程提醒" })
             .setContentText(text)
             .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))

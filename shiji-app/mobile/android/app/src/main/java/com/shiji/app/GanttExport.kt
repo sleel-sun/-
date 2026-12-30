@@ -41,17 +41,17 @@ private const val GANTT_BASE_WIDTH = GANTT_MARGIN * 2 + GANTT_CARD_PADDING * 2 +
 private const val GANTT_FIXED_HEIGHT =
     GANTT_MARGIN * 2 + GANTT_CARD_PADDING + GANTT_CHART_TOP_OFFSET + GANTT_HEAD_HEIGHT + GANTT_FOOTER_OFFSET + 22
 
-private val GANTT_BG = Color.parseColor("#f6f1ea")
-private val GANTT_CARD = Color.parseColor("#fffdf9")
-private val GANTT_INK = Color.parseColor("#2e231a")
-private val GANTT_INK_SOFT = Color.parseColor("#56483b")
-private val GANTT_MUTED = Color.parseColor("#6e5e50")
-private val GANTT_MUTED_2 = Color.parseColor("#8d7c6e")
-private val GANTT_ACCENT = Color.parseColor("#b56235")
-private val GANTT_PRIMARY = Color.parseColor("#6b442a")
-private val GANTT_SAFE_PROJECT_COLOR = Color.parseColor("#6b442a")
-private val GANTT_CHART_BODY = Color.parseColor("#fffdf9")
-private val GANTT_CHART_HEAD = Color.parseColor("#f6f1ea")
+private val GANTT_BG = Color.parseColor("#f6f9f7")
+private val GANTT_CARD = Color.parseColor("#ffffff")
+private val GANTT_INK = Color.parseColor("#25322c")
+private val GANTT_INK_SOFT = Color.parseColor("#4b5b54")
+private val GANTT_MUTED = Color.parseColor("#5e6f67")
+private val GANTT_MUTED_2 = Color.parseColor("#8c9c94")
+private val GANTT_ACCENT = Color.parseColor("#a86045")
+private val GANTT_PRIMARY = Color.parseColor("#4a7663")
+private val GANTT_SAFE_PROJECT_COLOR = Color.parseColor("#4a7663")
+private val GANTT_CHART_BODY = Color.parseColor("#ffffff")
+private val GANTT_CHART_HEAD = Color.parseColor("#f6f9f7")
 
 private val GANTT_LINE = withAlpha(GANTT_INK, 0.12f)
 private val GANTT_LINE_SOFT = withAlpha(GANTT_INK, 0.06f)
@@ -219,9 +219,9 @@ private fun buildGanttScene(project: Project, todayInput: String): GanttScene {
     val projectColor = safeProjectColor(project.color)
     val statusLabel = PROJECT_STATUS[project.status] ?: "进行中"
     val (statusBg, statusFg) = when (project.status) {
-        "paused" -> Color.parseColor("#f2e8d9") to Color.parseColor("#9a6f2e")
-        "done" -> Color.parseColor("#e6ede4") to Color.parseColor("#4e7a5a")
-        else -> Color.parseColor("#f0e7dc") to Color.parseColor("#6b442a")
+        "paused" -> Color.parseColor("#f4eee1") to Color.parseColor("#8a6e3a")
+        "done" -> Color.parseColor("#e7f1ea") to Color.parseColor("#4b7f62")
+        else -> Color.parseColor("#e4efe9") to Color.parseColor("#4a7663")
     }
 
     val projectStart = if (isValidDate(project.startDate)) project.startDate else layout.start

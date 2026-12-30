@@ -3,7 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f6f1ea" />
+    <meta name="theme-color" content="#f6f9f7" />
+    <script>
+      (() => {
+        let theme = "light";
+        try {
+          const raw = localStorage.getItem("shiji.app.v1");
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && parsed.settings && parsed.settings.theme === "dark") theme = "dark";
+        } catch (error) {
+          theme = "light";
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#141a17" : "#f6f9f7");
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,11 +36,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <style id="boot-critical">
       :root {
-        --boot-ink: #2e231a;
-        --boot-bg: #f6f1ea;
-        --boot-primary: #6b442a;
-        --boot-primary-ink: #fffdf9;
-        --boot-glass: #fffdf9;
+        --boot-ink: #25322c;
+        --boot-bg: #f6f9f7;
+        --boot-primary: #4a7663;
+        --boot-primary-ink: #ffffff;
+        --boot-glass: #ffffff;
+      }
+      :root[data-theme="dark"] {
+        --boot-ink: #e7eee9;
+        --boot-bg: #141a17;
+        --boot-primary: #8bc0a8;
+        --boot-primary-ink: #0f211a;
+        --boot-glass: #1a211e;
       }
       html,
       body {
@@ -51,10 +74,18 @@
         display: block;
         pointer-events: none;
         background:
-          radial-gradient(58% 62% at 14% 16%, rgba(223, 168, 120, 0.24) 0%, transparent 62%),
-          radial-gradient(54% 58% at 86% 18%, rgba(159, 179, 164, 0.22) 0%, transparent 62%),
-          radial-gradient(60% 62% at 50% 92%, rgba(162, 189, 208, 0.22) 0%, transparent 64%),
-          radial-gradient(44% 50% at 90% 80%, rgba(184, 165, 186, 0.14) 0%, transparent 58%),
+          radial-gradient(58% 62% at 14% 16%, rgba(139, 192, 168, 0.22) 0%, transparent 62%),
+          radial-gradient(54% 58% at 86% 18%, rgba(154, 184, 170, 0.18) 0%, transparent 62%),
+          radial-gradient(60% 62% at 50% 92%, rgba(146, 180, 198, 0.18) 0%, transparent 64%),
+          radial-gradient(44% 50% at 90% 80%, rgba(170, 160, 194, 0.14) 0%, transparent 58%),
+          var(--boot-bg);
+      }
+      :root[data-theme="dark"] .boot-ambient {
+        background:
+          radial-gradient(58% 62% at 14% 16%, rgba(139, 192, 168, 0.10) 0%, transparent 62%),
+          radial-gradient(54% 58% at 86% 18%, rgba(120, 150, 140, 0.09) 0%, transparent 62%),
+          radial-gradient(60% 62% at 50% 92%, rgba(110, 140, 160, 0.08) 0%, transparent 64%),
+          radial-gradient(44% 50% at 90% 80%, rgba(140, 128, 160, 0.07) 0%, transparent 58%),
           var(--boot-bg);
       }
       #splash {
@@ -81,14 +112,14 @@
         border: 1px solid rgba(255, 255, 255, 0.16);
         background: linear-gradient(
           154deg,
-          #8f6444 0%,
+          #5d8c7a 0%,
           var(--boot-primary) 55%,
-          #553520 100%
+          #3c6353 100%
         );
         box-shadow:
-          inset 0 1.5px 0 rgba(255, 255, 255, 0.26),
-          0 20px 40px -20px rgba(107, 68, 42, 0.38),
-          0 6px 14px -10px rgba(46, 35, 26, 0.22);
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+          0 20px 40px -20px rgba(74, 118, 99, 0.38),
+          0 6px 14px -10px rgba(37, 50, 44, 0.22);
         overflow: hidden;
       }
       .splash-mark {
@@ -96,6 +127,16 @@
         width: 86px;
         height: 86px;
         color: var(--boot-primary-ink);
+      }
+      :root[data-theme="dark"] .splash-prism {
+        background: linear-gradient(154deg, #5d8c7a 0%, #4a7663 55%, #2f5547 100%);
+        box-shadow:
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.18),
+          0 20px 40px -20px rgba(0, 0, 0, 0.55),
+          0 6px 14px -10px rgba(0, 0, 0, 0.4);
+      }
+      :root[data-theme="dark"] .splash-mark {
+        color: #fffefb;
       }
       .splash-mark circle {
         transform-box: fill-box;
@@ -133,11 +174,12 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <div class="boot-ambient" aria-hidden="true"></div>
     <a class="skip-link" href="#viewRoot">跳到主要内容</a>
     <div id="splash" class="boot-splash" aria-hidden="true">
       <div class="splash-inner">
         <div class="splash-prism">
-          <svg class="splash-mark" viewBox="0 0 512 512" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/></g><circle cx="397" cy="320" r="34" fill="#b86b42"/></svg>
+          <svg class="splash-mark" viewBox="0 0 512 512" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/></g><circle cx="397" cy="320" r="34" fill="#c88061"/></svg>
         </div>
         <span class="splash-word">时迹</span>
       </div>

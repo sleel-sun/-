@@ -113,6 +113,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiji.app.BrandGreen
+import com.shiji.app.BrandPaper
+import com.shiji.app.BrandRed
 import com.shiji.app.ShijiType
 import com.shiji.app.parseDate
 import com.shiji.app.shijiColors
@@ -147,7 +150,7 @@ fun categoryColor(name: String): Color {
         "交通" -> c.blue
         "居住" -> c.gold
         "购物" -> c.violet
-        "娱乐" -> Color(0xFFB06A86)
+        "娱乐" -> c.accent
         "医疗" -> c.red
         "学习" -> c.primary
         "工资" -> c.green
@@ -206,7 +209,7 @@ fun wordCountText(text: String): Int = text.replace(Regex("\\s+"), "").length
 
 /* ---------- 宣纸底、页头、卡片 ---------- */
 
-/** 奶油暖白底：两团极柔光 + 细纤维点。 */
+/** 纸白底：两团极柔光 + 细纤维点。 */
 @Composable
 fun PaperBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val c = shijiColors()
@@ -253,13 +256,12 @@ fun PaperBackdrop(modifier: Modifier = Modifier, content: @Composable () -> Unit
 
 @Composable
 fun SealMark(size: Dp = 34.dp) {
-    val c = shijiColors()
     Box(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.27f))
-            .background(c.accent)
-            .border(1.dp, Color(0x33FFF7EE), RoundedCornerShape(size * 0.27f)),
+            .background(BrandGreen)
+            .border(1.dp, BrandPaper.copy(alpha = 0.22f), RoundedCornerShape(size * 0.27f)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -267,7 +269,16 @@ fun SealMark(size: Dp = 34.dp) {
             fontFamily = ShijiType.serif,
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.48f).sp,
-            color = Color(0xFFFFF8ED),
+            color = BrandPaper,
+        )
+        // 品牌落点：右下角那点陶红，浅色/深色主题下都不反色。
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(size * 0.08f)
+                .size(size * 0.14f)
+                .clip(CircleShape)
+                .background(BrandRed),
         )
     }
 }
@@ -739,7 +750,7 @@ fun EditorSheet(
         sheetState = sheetState,
         containerColor = c.surface,
         contentColor = c.ink,
-        scrimColor = Color(0x66000000),
+        scrimColor = c.scrim,
         dragHandle = { SheetHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         tonalElevation = 0.dp,

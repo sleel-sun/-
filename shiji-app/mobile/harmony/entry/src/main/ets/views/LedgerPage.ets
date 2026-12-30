@@ -60,6 +60,7 @@ function groupTransactionsByDay(items: Transaction[]): DayGroup[] {
 
 @Component
 export struct LedgerPage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State month: string = monthKey(todayStr());
   @State search: string = '';
@@ -220,10 +221,10 @@ export struct LedgerPage {
         Text('账本')
           .fontSize(FONT_XXL)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
         Text('钱花在哪里，日子就有迹可循')
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
@@ -232,15 +233,15 @@ export struct LedgerPage {
       Text('报销明细')
         .fontSize(FONT_SM)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().primary)
+        .fontColor(colors(this.theme).primary)
         .padding({ left: SPACE_SM, right: SPACE_SM, top: SPACE_SM, bottom: SPACE_SM })
         .onClick(() => this.openReimbursement())
 
       Text('＋ 记一笔')
         .fontSize(FONT_SM)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().primaryInk)
-        .backgroundColor(colors().primary)
+        .fontColor(colors(this.theme).primaryInk)
+        .backgroundColor(colors(this.theme).primary)
         .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
         .borderRadius(RADIUS_PILL)
         .margin({ left: SPACE_XS })
@@ -264,15 +265,15 @@ export struct LedgerPage {
         Text(monthLabel(this.month))
           .fontSize(FONT_LG)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
         Row() {
           Text(`${this.monthTx().length} 笔`)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
           if (!this.isCurrentMonth()) {
             Text(' · 回到本月')
               .fontSize(FONT_XS)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .onClick(() => {
                 this.month = monthKey(todayStr());
               })
@@ -304,23 +305,23 @@ export struct LedgerPage {
         Column() {
           Text('本月支出')
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
           Text(formatMoney(this.monthExpense()))
             .fontSize(FONT_HERO)
             .fontWeight(FontWeight.Bold)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
             .margin({ top: SPACE_XS })
 
           Row() {
             StatTile({
               label: '本月收入',
               value: formatMoney(this.monthIncome()),
-              tint: colors().green
+              tint: colors(this.theme).green
             })
             StatTile({
               label: '本月结余',
               value: formatMoney(this.monthBalance()),
-              tint: this.monthBalance() >= 0 ? colors().ink : colors().accent
+              tint: this.monthBalance() >= 0 ? colors(this.theme).ink : colors(this.theme).accent
             })
           }
           .width('100%')
@@ -334,10 +335,10 @@ export struct LedgerPage {
               Column() {
                 Text('还没有设置月度预算')
                   .fontSize(FONT_MD)
-                  .fontColor(colors().ink)
+                  .fontColor(colors(this.theme).ink)
                 Text('到设置里填一个数，花钱更有数。')
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted)
+                  .fontColor(colors(this.theme).muted)
                   .margin({ top: 2 })
               }
               .layoutWeight(1)
@@ -346,7 +347,7 @@ export struct LedgerPage {
               Text('去设置')
                 .fontSize(FONT_SM)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().primary)
+                .fontColor(colors(this.theme).primary)
                 .padding({ left: SPACE_SM, right: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
                 .onClick(() => Nav.push(new Route(Routes.settings)))
             }
@@ -357,27 +358,27 @@ export struct LedgerPage {
               Row() {
                 Text(this.budget().spent > this.budget().budget ? '已超出预算' : '预算剩余')
                   .fontSize(FONT_SM)
-                  .fontColor(colors().muted)
+                  .fontColor(colors(this.theme).muted)
                 Blank()
                 Text(this.budget().spent > this.budget().budget
                   ? `超支 ${formatMoney(this.budget().spent - this.budget().budget)}`
                   : formatMoney(this.budget().remaining))
                   .fontSize(FONT_MD)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(this.budget().spent > this.budget().budget ? colors().accent : colors().ink)
+                  .fontColor(this.budget().spent > this.budget().budget ? colors(this.theme).accent : colors(this.theme).ink)
               }
               .width('100%')
 
               ProgressBar({
                 value: this.budget().ratio,
-                tint: this.budget().spent > this.budget().budget ? colors().accent : colors().primary,
+                tint: this.budget().spent > this.budget().budget ? colors(this.theme).accent : colors(this.theme).primary,
                 barHeight: 8
               })
                 .margin({ top: SPACE_SM })
 
               Text(`已用 ${formatMoney(this.budget().spent)} / 预算 ${formatMoney(this.budget().budget)}`)
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .margin({ top: SPACE_XS })
             }
             .width('100%')
@@ -477,12 +478,12 @@ export struct LedgerPage {
         Row() {
           Text(`筛选出 ${this.filterCount()} 笔`)
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
           Blank()
           Text('清除筛选')
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().primary)
+            .fontColor(colors(this.theme).primary)
             .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
             .onClick(() => this.clearFilter())
         }
@@ -503,7 +504,7 @@ export struct LedgerPage {
         Card({ cardPadding: SPACE_LG }) {
           Text(this.chartType() === 'income' ? '本月还没有收入记录。' : '本月还没有支出记录。')
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
         }
       } else {
         Card({ cardPadding: SPACE_LG }) {
@@ -519,7 +520,7 @@ export struct LedgerPage {
                       .backgroundColor(categoryMeta(item.category).color)
                     Text(categoryMeta(item.category).label)
                       .fontSize(FONT_SM)
-                      .fontColor(colors().ink)
+                      .fontColor(colors(this.theme).ink)
                       .margin({ left: SPACE_SM })
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -536,14 +537,14 @@ export struct LedgerPage {
 
                   Text(formatMoney(item.amount))
                     .fontSize(FONT_SM)
-                    .fontColor(colors().ink)
+                    .fontColor(colors(this.theme).ink)
                     .textAlign(TextAlign.End)
                     .width(82)
                     .maxLines(1)
 
                   Text(`${Math.round(item.share * 100)}%`)
                     .fontSize(FONT_XS)
-                    .fontColor(colors().muted)
+                    .fontColor(colors(this.theme).muted)
                     .textAlign(TextAlign.End)
                     .width(40)
                 }
@@ -563,12 +564,12 @@ export struct LedgerPage {
             Row() {
               Text('合计')
                 .fontSize(FONT_SM)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
               Blank()
               Text(formatMoney(this.chartSum()))
                 .fontSize(FONT_MD)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(colors().ink)
+                .fontColor(colors(this.theme).ink)
             }
             .width('100%')
           }
@@ -593,7 +594,7 @@ export struct LedgerPage {
       .width(36)
       .height(36)
       .borderRadius(RADIUS_SM)
-      .backgroundColor(colors().bgSoft)
+      .backgroundColor(colors(this.theme).bgSoft)
       .margin({ right: SPACE_MD })
 
       Column() {
@@ -601,12 +602,12 @@ export struct LedgerPage {
           Text(tx.category)
             .fontSize(FONT_MD)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
           if (this.projectName(tx.projectId) !== '') {
             Pill({
               text: this.projectName(tx.projectId),
-              tint: colors().primary,
-              bg: colors().primarySoft
+              tint: colors(this.theme).primary,
+              bg: colors(this.theme).primarySoft
             })
               .margin({ left: SPACE_SM })
           }
@@ -616,7 +617,7 @@ export struct LedgerPage {
         if (tx.note !== '') {
           Text(tx.note)
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 2 })
@@ -624,7 +625,7 @@ export struct LedgerPage {
         if (tx.tags.length > 0) {
           Text(`#${tx.tags.join(' #')}`)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 2 })
@@ -636,7 +637,7 @@ export struct LedgerPage {
       Text(`${tx.type === 'income' ? '+' : '-'}${formatMoney(tx.amount)}`)
         .fontSize(FONT_MD)
         .fontWeight(FontWeight.Bold)
-        .fontColor(tx.type === 'income' ? colors().green : colors().ink)
+        .fontColor(tx.type === 'income' ? colors(this.theme).green : colors(this.theme).ink)
         .margin({ left: SPACE_SM })
     }
     .width('100%')
@@ -670,21 +671,21 @@ export struct LedgerPage {
               Text(relativeDayLabel(group.date))
                 .fontSize(FONT_MD)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().ink)
+                .fontColor(colors(this.theme).ink)
               Text(fullDateLabel(group.date, false))
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .margin({ left: SPACE_SM })
               Blank()
               if (group.expense > 0) {
                 Text(`支出 ${formatMoney(group.expense)}`)
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted)
+                  .fontColor(colors(this.theme).muted)
               }
               if (group.income > 0) {
                 Text(`收入 ${formatMoney(group.income)}`)
                   .fontSize(FONT_XS)
-                  .fontColor(colors().green)
+                  .fontColor(colors(this.theme).green)
                   .margin({ left: SPACE_SM })
               }
             }
@@ -739,6 +740,6 @@ export struct LedgerPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

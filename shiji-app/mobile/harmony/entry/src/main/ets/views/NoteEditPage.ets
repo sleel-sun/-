@@ -32,6 +32,7 @@ function sizeLabel(size: number): string {
 
 @Component
 export struct NoteEditPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop noteId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
 
@@ -386,7 +387,7 @@ export struct NoteEditPage {
 
         Text(`当前归入：${this.collectionHint()}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: SPACE_XS })
       }
       .width('100%')
@@ -414,8 +415,8 @@ export struct NoteEditPage {
           Text('添加')
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().primaryInk)
-            .backgroundColor(colors().primary)
+            .fontColor(colors(this.theme).primaryInk)
+            .backgroundColor(colors(this.theme).primary)
             .padding({ left: SPACE_MD, right: SPACE_MD, top: 13, bottom: 13 })
             .borderRadius(RADIUS_MD)
             .onClick(() => this.addTags())
@@ -429,14 +430,14 @@ export struct NoteEditPage {
               Row() {
                 Text(`#${item}`)
                   .fontSize(FONT_XS)
-                  .fontColor(colors().primary)
+                  .fontColor(colors(this.theme).primary)
                 Text('×')
                   .fontSize(FONT_SM)
-                  .fontColor(colors().primary)
+                  .fontColor(colors(this.theme).primary)
                   .margin({ left: SPACE_XS })
               }
               .padding({ left: SPACE_MD, right: SPACE_MD, top: 6, bottom: 6 })
-              .backgroundColor(colors().primarySoft)
+              .backgroundColor(colors(this.theme).primarySoft)
               .borderRadius(RADIUS_PILL)
               .margin({ right: SPACE_SM, top: SPACE_SM })
               .onClick(() => this.removeTag(item))
@@ -446,7 +447,7 @@ export struct NoteEditPage {
         } else {
           Text('还没有标签')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .margin({ top: SPACE_SM })
         }
       }
@@ -478,24 +479,24 @@ export struct NoteEditPage {
         Icon({
           name: item.kind === 'image' ? 'image' : 'paperclip',
           iconSize: 16,
-          tint: colors().primary
+          tint: colors(this.theme).primary
         })
       }
       .width(34)
       .height(34)
       .borderRadius(RADIUS_SM)
-      .backgroundColor(colors().primarySoft)
+      .backgroundColor(colors(this.theme).primarySoft)
       .margin({ right: SPACE_MD })
 
       Column() {
         Text(item.name)
           .fontSize(FONT_SM)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(`${item.type !== '' ? item.type : '文件'} · ${sizeLabel(item.size)}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
@@ -503,7 +504,7 @@ export struct NoteEditPage {
 
       Text('移除')
         .fontSize(FONT_SM)
-        .fontColor(colors().red)
+        .fontColor(colors(this.theme).red)
         .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
         .onClick(() => this.removeAttachment(item.id))
     }
@@ -554,17 +555,17 @@ export struct NoteEditPage {
         Column() {
           Text('置顶这篇笔记')
             .fontSize(FONT_MD)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
           Text('置顶后会排在知识库最前面')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .margin({ top: 2 })
         }
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
 
         Toggle({ type: ToggleType.Switch, isOn: this.pinned })
-          .selectedColor(colors().primary)
+          .selectedColor(colors(this.theme).primary)
           .onChange((isOn: boolean) => {
             this.pinned = isOn;
           })
@@ -596,19 +597,19 @@ export struct NoteEditPage {
               Row() {
                 Text(this.errorMsg)
                   .fontSize(FONT_SM)
-                  .fontColor(colors().red)
+                  .fontColor(colors(this.theme).red)
                   .layoutWeight(1)
               }
               .width('100%')
               .padding(SPACE_MD)
-              .backgroundColor(colors().bgSoft)
+              .backgroundColor(colors(this.theme).bgSoft)
               .borderRadius(RADIUS_SM)
               .margin({ bottom: SPACE_MD })
             }
 
             Text(this.editing ? '保存后会覆盖原来的笔记内容。' : '保存后可以在知识库里按集合、标签或关键词找到它。')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .width('100%')
               .margin({ top: SPACE_XS })
           }
@@ -645,11 +646,11 @@ export struct NoteEditPage {
       }
       .width('100%')
       .padding({ left: SPACE_XL, right: SPACE_XL, top: SPACE_MD, bottom: SPACE_LG })
-      .backgroundColor(colors().surface)
-      .border({ width: { top: 1 }, color: colors().line })
+      .backgroundColor(colors(this.theme).surface)
+      .border({ width: { top: 1 }, color: colors(this.theme).line })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

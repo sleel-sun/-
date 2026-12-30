@@ -8,6 +8,7 @@ import {
   ChoiceChip,
   FormField,
   GhostButton,
+  Icon,
   ListRow,
   Pill,
   PrimaryButton,
@@ -28,6 +29,7 @@ import {
   SPACE_XL,
   SPACE_XS,
   SPACE_XXL,
+  themeColors,
 } from '../common/Theme';
 import { SettingsPatch, Store } from '../core/Store';
 import {
@@ -60,6 +62,7 @@ interface SyncPushBody {
 // 设置：外观、日程与提醒、天气、AI、数据备份、账号与同步、关于
 @Component
 export struct SettingsPage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
 
   // 月度预算
@@ -616,7 +619,7 @@ export struct SettingsPage {
   hintText(text: string) {
     Text(text)
       .fontSize(FONT_XS)
-      .fontColor(colors().muted2)
+      .fontColor(colors(this.theme).muted2)
       .lineHeight(18)
       .width('100%')
       .margin({ top: SPACE_SM })
@@ -628,11 +631,11 @@ export struct SettingsPage {
       Column() {
         Text(label)
           .fontSize(FONT_MD)
-          .fontColor(enabled ? colors().ink : colors().muted2)
+          .fontColor(enabled ? colors(this.theme).ink : colors(this.theme).muted2)
         if (hint !== '') {
           Text(hint)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .margin({ top: 2 })
         }
       }
@@ -640,7 +643,7 @@ export struct SettingsPage {
       .alignItems(HorizontalAlign.Start)
 
       Toggle({ type: ToggleType.Switch, isOn: isOn })
-        .selectedColor(colors().primary)
+        .selectedColor(colors(this.theme).primary)
         .enabled(enabled)
         .onChange((on: boolean) => {
           if (kind === 'notify') {
@@ -652,11 +655,126 @@ export struct SettingsPage {
     }
     .width('100%')
     .padding(SPACE_MD)
-    .backgroundColor(colors().surface)
+    .backgroundColor(colors(this.theme).surface)
     .borderRadius(RADIUS_MD)
-    .border({ width: 1, color: colors().line })
+    .border({ width: 1, color: colors(this.theme).line })
     .margin({ bottom: SPACE_SM })
     .alignItems(VerticalAlign.Center)
+  }
+
+  // ---------- 区块：外观（清岚 / 夜岚） ----------
+
+  // 切换外观：写入设置（持久化 + 同步），AppStorage 的 theme 广播后全应用即时刷新
+  private selectTheme(next: string): void {
+    if (this.theme === next) {
+      return;
+    }
+    Store.updateSettings({ theme: next });
+    Nav.toast(next === 'dark' ? '已切换到深色 · 夜岚' : '已切换到浅色 · 清岚');
+  }
+
+  // 主题预览小色块：固定使用各自主题的色板，不随当前主题变化
+  @Builder
+  themePreview(name: string) {
+    Row() {
+      Column()
+        .width(12)
+        .height(36)
+        .borderRadius(3)
+        .backgroundColor(themeColors(name).primary)
+      Column() {
+        Column()
+          .width('100%')
+          .height(16)
+          .borderRadius(3)
+          .backgroundColor(themeColors(name).surface)
+          .border({ width: 1, color: themeColors(name).bgSoft })
+        Column()
+          .width(24)
+          .height(10)
+          .borderRadius(3)
+          .backgroundColor(themeColors(name).accent)
+      }
+      .layoutWeight(1)
+      .height(36)
+      .margin({ left: 3 })
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.SpaceBetween)
+    }
+    .width(62)
+    .height(46)
+    .padding(5)
+    .borderRadius(9)
+    .backgroundColor(themeColors(name).bg)
+    .border({ width: 1, color: themeColors(name).line })
+  }
+
+  @Builder
+  themeOption(name: string, title: string, desc: string) {
+    Row() {
+      this.themePreview(name)
+      Column() {
+        Text(title)
+          .fontSize(FONT_MD)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(colors(this.theme).ink)
+        Text(desc)
+          .fontSize(FONT_XS)
+          .fontColor(colors(this.theme).muted)
+          .lineHeight(17)
+          .margin({ top: 2 })
+      }
+      .layoutWeight(1)
+      .margin({ left: SPACE_MD })
+      .alignItems(HorizontalAlign.Start)
+
+      Stack() {
+        if (this.theme === name) {
+          Icon({ name: 'check', iconSize: 12, tint: colors(this.theme).primaryInk, weight: 2.4 })
+        }
+      }
+      .width(22)
+      .height(22)
+      .borderRadius(11)
+      .backgroundColor(this.theme === name ? colors(this.theme).primary : Color.Transparent)
+      .border({
+        width: 1.5,
+        color: this.theme === name ? colors(this.theme).primary : colors(this.theme).lineStrong,
+      })
+    }
+    .width('100%')
+    .padding(SPACE_MD)
+    .borderRadius(RADIUS_MD)
+    .backgroundColor(this.theme === name ? colors(this.theme).primarySoft : colors(this.theme).surface)
+    .border({
+      width: this.theme === name ? 1.5 : 1,
+      color: this.theme === name ? colors(this.theme).primary : colors(this.theme).line,
+    })
+    .onClick(() => this.selectTheme(name))
+  }
+
+  @Builder
+  appearanceSection() {
+    Column() {
+      SectionTitle({ text: '外观' })
+      Column() {
+        Card({ cardPadding: SPACE_LG }) {
+          Column() {
+            this.themeOption('light', '浅色 · 清岚', '米白纸面、墨绿主色，白天清爽柔和')
+            Column()
+              .width('100%')
+              .height(SPACE_SM)
+            this.themeOption('dark', '深色 · 夜岚', '低亮墨绿底，夜间专注不刺眼')
+            this.hintText('浅色适合白天，深色在晚上更柔和。选择会立即应用并记住。')
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+        }
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .margin({ bottom: SPACE_XL })
   }
 
   // ---------- 区块：日程与提醒 ----------
@@ -685,7 +803,7 @@ export struct SettingsPage {
                 Text('保存')
                   .fontSize(FONT_MD)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(colors().primary)
+                  .fontColor(colors(this.theme).primary)
                   .padding({ left: SPACE_MD, right: SPACE_SM, top: SPACE_SM, bottom: SPACE_SM })
                   .onClick(() => this.saveBudget())
               }
@@ -702,7 +820,7 @@ export struct SettingsPage {
                       ChoiceChip({
                         text: opt.label,
                         active: this.reminderIndex(this.defaultReminder()) === index,
-                        activeColor: colors().primary,
+                        activeColor: colors(this.theme).primary,
                         onTap: () => this.setDefaultReminder(opt.value),
                       })
                     }
@@ -726,7 +844,7 @@ export struct SettingsPage {
             if (this.notifyMessage !== '') {
               Text(this.notifyMessage)
                 .fontSize(FONT_XS)
-                .fontColor(colors().accent)
+                .fontColor(colors(this.theme).accent)
                 .width('100%')
                 .margin({ bottom: SPACE_SM })
             }
@@ -764,22 +882,22 @@ export struct SettingsPage {
               Column() {
                 Text('当前城市')
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted)
+                  .fontColor(colors(this.theme).muted)
                 Text(this.weatherName())
                   .fontSize(FONT_LG)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(colors().ink)
+                  .fontColor(colors(this.theme).ink)
                   .margin({ top: 2 })
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Start)
 
               if (this.weatherIsDefault()) {
-                Pill({ text: '默认', tint: colors().muted, bg: colors().bgSoft })
+                Pill({ text: '默认', tint: colors(this.theme).muted, bg: colors(this.theme).bgSoft })
               } else if (this.weatherIsAuto()) {
-                Pill({ text: '当前位置', tint: colors().primary, bg: colors().primarySoft })
+                Pill({ text: '当前位置', tint: colors(this.theme).primary, bg: colors(this.theme).primarySoft })
               } else {
-                Pill({ text: '手动设置', tint: colors().primary, bg: colors().primarySoft })
+                Pill({ text: '手动设置', tint: colors(this.theme).primary, bg: colors(this.theme).primarySoft })
               }
             }
             .width('100%')
@@ -803,7 +921,7 @@ export struct SettingsPage {
                   Text(this.weatherBusy ? '查找中…' : '保存')
                     .fontSize(FONT_MD)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(this.weatherBusy ? colors().muted2 : colors().primary)
+                    .fontColor(this.weatherBusy ? colors(this.theme).muted2 : colors(this.theme).primary)
                     .padding({ left: SPACE_MD, right: SPACE_SM, top: SPACE_SM, bottom: SPACE_SM })
                     .onClick(() => {
                       if (this.cityInput.trim() === '') {
@@ -846,7 +964,7 @@ export struct SettingsPage {
             if (this.weatherMessage !== '') {
               Text(this.weatherMessage)
                 .fontSize(FONT_SM)
-                .fontColor(this.weatherMessageError ? colors().accent : colors().muted)
+                .fontColor(this.weatherMessageError ? colors(this.theme).accent : colors(this.theme).muted)
                 .width('100%')
                 .margin({ top: SPACE_SM })
             }
@@ -932,7 +1050,7 @@ export struct SettingsPage {
             if (this.aiMessage !== '') {
               Text(this.aiMessage)
                 .fontSize(FONT_SM)
-                .fontColor(this.aiMessageError ? colors().accent : colors().muted)
+                .fontColor(this.aiMessageError ? colors(this.theme).accent : colors(this.theme).muted)
                 .width('100%')
                 .margin({ top: SPACE_SM })
             }
@@ -961,11 +1079,11 @@ export struct SettingsPage {
             Row() {
               Text('本机数据')
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
               Blank()
               Text(this.countText())
                 .fontSize(FONT_XS)
-                .fontColor(colors().muted2)
+                .fontColor(colors(this.theme).muted2)
             }
             .width('100%')
             .padding({ left: SPACE_SM, right: SPACE_SM, top: SPACE_SM, bottom: SPACE_SM })
@@ -973,7 +1091,7 @@ export struct SettingsPage {
 
             ListRow({
               icon: 'download',
-              iconTint: colors().primary,
+              iconTint: colors(this.theme).primary,
               title: '导出 JSON 备份',
               subtitle: '把当前数据复制成 JSON 文本，粘贴到备忘录或电脑即可保存。',
               showChevron: false,
@@ -983,7 +1101,7 @@ export struct SettingsPage {
 
             ListRow({
               icon: 'upload',
-              iconTint: colors().primary,
+              iconTint: colors(this.theme).primary,
               title: '导入备份',
               subtitle: '粘贴 JSON 备份文本，确认后整库替换；文本必须是有效的时迹备份。',
               showChevron: false,
@@ -1028,7 +1146,7 @@ export struct SettingsPage {
                 if (this.importMessage !== '') {
                   Text(this.importMessage)
                     .fontSize(FONT_SM)
-                    .fontColor(this.importMessageError ? colors().accent : colors().muted)
+                    .fontColor(this.importMessageError ? colors(this.theme).accent : colors(this.theme).muted)
                     .width('100%')
                     .margin({ top: SPACE_SM })
                 }
@@ -1040,7 +1158,7 @@ export struct SettingsPage {
 
             ListRow({
               icon: 'rotate',
-              iconTint: colors().primary,
+              iconTint: colors(this.theme).primary,
               title: '恢复示例数据',
               subtitle: '用示例项目、日程、账目和笔记替换当前内容，适合重新体验。',
               showChevron: false,
@@ -1050,7 +1168,7 @@ export struct SettingsPage {
 
             ListRow({
               icon: 'trash',
-              iconTint: colors().accent,
+              iconTint: colors(this.theme).accent,
               title: '清空全部数据',
               subtitle: '删除全部项目、日程、账目与笔记，操作前会再次确认。',
               showChevron: false,
@@ -1060,7 +1178,7 @@ export struct SettingsPage {
             if (this.exportMessage !== '') {
               Text(this.exportMessage)
                 .fontSize(FONT_SM)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .width('100%')
                 .padding({ left: SPACE_SM, right: SPACE_SM, top: SPACE_SM })
             }
@@ -1092,17 +1210,17 @@ export struct SettingsPage {
                   Text('已连接云端')
                     .fontSize(FONT_MD)
                     .fontWeight(FontWeight.Bold)
-                    .fontColor(colors().ink)
+                    .fontColor(colors(this.theme).ink)
                   Text('项目、日程、账目、笔记与设置按修订号合并同步，删除也会同步。')
                     .fontSize(FONT_XS)
-                    .fontColor(colors().muted)
+                    .fontColor(colors(this.theme).muted)
                     .lineHeight(17)
                     .margin({ top: 4 })
                 }
                 .layoutWeight(1)
                 .alignItems(HorizontalAlign.Start)
 
-                Pill({ text: '已登录', tint: colors().green, bg: colors().primarySoft })
+                Pill({ text: '已登录', tint: colors(this.theme).green, bg: colors(this.theme).primarySoft })
               }
               .width('100%')
               .alignItems(VerticalAlign.Center)
@@ -1111,22 +1229,22 @@ export struct SettingsPage {
                 Row() {
                   Text('当前账号')
                     .fontSize(FONT_SM)
-                    .fontColor(colors().muted)
+                    .fontColor(colors(this.theme).muted)
                   Blank()
                   Text(this.sessionUsername)
                     .fontSize(FONT_SM)
-                    .fontColor(colors().ink)
+                    .fontColor(colors(this.theme).ink)
                 }
                 .width('100%')
 
                 Row() {
                   Text('同步服务器')
                     .fontSize(FONT_SM)
-                    .fontColor(colors().muted)
+                    .fontColor(colors(this.theme).muted)
                   Blank()
                   Text(this.sessionServer)
                     .fontSize(FONT_SM)
-                    .fontColor(colors().ink)
+                    .fontColor(colors(this.theme).ink)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .constraintSize({ maxWidth: '68%' })
@@ -1139,11 +1257,11 @@ export struct SettingsPage {
                   Row() {
                     Text('最近同步')
                       .fontSize(FONT_SM)
-                      .fontColor(colors().muted)
+                      .fontColor(colors(this.theme).muted)
                     Blank()
                     Text(this.lastSyncText)
                       .fontSize(FONT_SM)
-                      .fontColor(colors().ink)
+                      .fontColor(colors(this.theme).ink)
                   }
                   .width('100%')
                   .margin({ top: SPACE_SM })
@@ -1151,7 +1269,7 @@ export struct SettingsPage {
               }
               .width('100%')
               .padding(SPACE_MD)
-              .backgroundColor(colors().bgSoft)
+              .backgroundColor(colors(this.theme).bgSoft)
               .borderRadius(RADIUS_MD)
               .margin({ top: SPACE_MD })
 
@@ -1241,7 +1359,7 @@ export struct SettingsPage {
             if (this.syncMessage !== '') {
               Text(this.syncMessage)
                 .fontSize(FONT_SM)
-                .fontColor(this.syncMessageError ? colors().accent : colors().muted)
+                .fontColor(this.syncMessageError ? colors(this.theme).accent : colors(this.theme).muted)
                 .width('100%')
                 .margin({ top: SPACE_SM })
             }
@@ -1272,16 +1390,16 @@ export struct SettingsPage {
                 Text('时迹')
                   .fontSize(FONT_LG)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(colors().ink)
+                  .fontColor(colors(this.theme).ink)
                 Text('把日子过成自己的样子')
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted)
+                  .fontColor(colors(this.theme).muted)
                   .margin({ top: 2 })
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Start)
 
-              Pill({ text: `v${APP_VERSION}`, tint: colors().primary, bg: colors().primarySoft })
+              Pill({ text: `v${APP_VERSION}`, tint: colors(this.theme).primary, bg: colors(this.theme).primarySoft })
             }
             .width('100%')
             .alignItems(VerticalAlign.Center)
@@ -1305,22 +1423,23 @@ export struct SettingsPage {
         Column() {
           Text('SETTINGS')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .letterSpacing(1.6)
           Text('设置')
             .fontSize(FONT_XXL)
             .fontWeight(FontWeight.Bold)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
             .margin({ top: 4 })
           Text('外观、提醒、天气、AI、备份与同步都在这里。')
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .margin({ top: SPACE_XS })
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
         .margin({ top: SPACE_SM, bottom: SPACE_LG })
 
+        this.appearanceSection()
         this.scheduleSection()
         this.weatherSection()
         this.aiSection()
@@ -1330,7 +1449,7 @@ export struct SettingsPage {
 
         Text(`时迹 ${APP_VERSION} · 把日子过成自己的样子`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .textAlign(TextAlign.Center)
           .width('100%')
           .margin({ top: SPACE_XXL })

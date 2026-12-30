@@ -3,7 +3,7 @@
 本目录是「时迹」的 HarmonyOS 原生客户端。它不复用 Web 渲染层，数据格式、同步协议、
 AI 与天气接口和 Web / macOS / iOS / Android 端完全互通（见 `../NATIVE_SPEC.md`）。
 
-- 包名 `com.shiji.app`，显示名「时迹」，版本 2.9.0（versionCode 2090000）。
+- 包名 `com.shiji.app`，显示名「时迹」，版本 2.10.0（versionCode 2100000）。
 - 入口 `entry` 模块，UIAbility `EntryAbility`，单页 `pages/Index`（自绘顶栏 / 底栏 / 路由栈）。
 - 最低 API 12（`5.0.0(12)`），目标 API 24（`6.1.1(24)`），工具链 DevEco / CLI Tools 6.1.1.280。
 - 持久化：`context.filesDir/state.json`（与 Web 端 `shiji.app.v1` 结构一致），同步会话单独存
@@ -61,7 +61,7 @@ mobile/harmony/
 5. `Record<string, T>` 可用；`Map` 可用。不要用索引签名 `[k: string]: T`。
 6. UI：`@Component struct` + `build()`；`@State`、`@Prop`、`@Link`、`@Builder`、`@BuilderParam`、
    `@StorageLink` 可用；不要用 `@Observed` / `@ObjectLink`。
-7. 所有颜色写十六进制字符串（如 `'#6B442A'`），从 `Theme.ets` 的 `colors()` 取；禁止写死品牌色。
+7. 所有颜色写十六进制字符串（如 `'#4a7663'`），从 `Theme.ets` 的 `colors()` 取；禁止写死品牌色。
 8. 字符串里的中文标点直接用；注意 `$r('app.media.xxx')` 仅用于真实存在的资源。
 9. 导出的函数 / 类 / 接口都要写显式类型；禁止隐式 `any` 参数。
 10. 注释用中文，简洁说明「为什么」。
@@ -82,7 +82,7 @@ mobile/harmony/
 `build()` 中直接读 `Store.state.xxx`；写操作调用 `Store` 的方法（内部已 commit）。页面不持有
 `AppState` 副本，避免状态不同步。
 
-界面固定浅色配色，主题色板由 `Theme.ets` 统一提供。
+默认「清岚」浅色外观、可选「夜岚」深色外观（由 `settings.theme` 驱动，不跟随系统），主题色板由 `Theme.ets` 统一提供。
 
 ## core 模块 API（其他文件只依赖这些签名）
 
@@ -221,7 +221,9 @@ export function noteCollectionList(notes: Note[]): string[]
 export function noteTagList(notes: Note[]): string[]
 export function noteStats(notes: Note[], now?: number): NoteStats
 export interface NoteStats { total: number; pinned: number; week: number }
-export function eventsOn(state: AppState, date: string): EventItem[]
+export function eventsOn(state: AppState, date: string): EventItem[]        // 仅日程（提醒仍走它）
+export function scheduleOn(state: AppState, date: string): ScheduleItem[]    // 当日日程 + 按起止日期派生的任务待办（只读，不写 state）
+export function scheduleUpcoming(state: AppState, fromDate: string, days?: number): ScheduleItem[]  // 明天起 N 天（默认 7），任务按首次出现日
 export function transactionsOn(state: AppState, date: string): Transaction[]
 export function monthTransactions(state: AppState, key: string): Transaction[]
 export function sumTransactions(items: Transaction[], type: string): number
@@ -414,7 +416,14 @@ export function nextTaskRange(tasks: Task[], startDate: string, endDate: string)
 export function buildGanttLayout(projects: Project[], today?: string, zoom?: string): GanttLayout
 ```
 
-与 `src/model.js` 的 `buildGanttLayout` 等价。
+与 `src/model.js` 的 `buildGanttLayout` 等价。新建任务时 `TaskEditPage` 默认用 `nextTaskRange` 填入起止日期（编辑旧任务保留原值，仍可清空）。
+
+### 待办进入日程（`core/Models.ets` + `core/Normalize.ets`）
+
+- `Models.ets` 定义 `ScheduleItem` 接口与 `SCHEDULE_KIND_EVENT` / `SCHEDULE_KIND_TASK` 常量；字段与排序契约见 `../NATIVE_SPEC.md` 6.2。
+- `Normalize.ets` 的 `scheduleOn(state, date)` 只读地合并当日事件与跨日任务（任务 `id = "task:${project.id}:${task.id}"`，`allDay=true`、`00:00–23:59`、`reminder=null`），不修改 `state` / `events`，不写入持久化；`eventsOn` 保持原语义供提醒与旧逻辑使用。
+- `OverviewPage` 的今日 / 近 7 天列表与计数、`CalendarPage` 的月格 / 周 / 日面板与「本周 / 本月 N 项安排」标题都改为 `scheduleOn` / `scheduleUpcoming`：任务时间位显示「待办」、带项目名，勾选走 `Store.toggleTask`，点击 `Nav.push(new Route(Routes.taskEdit, projectId, taskId))`；事件交互与外观不变。
+- `AssistantPage` 当前只有对话（未实现确认执行操作卡片），没有可挂载 `add_task` 执行器的位置，因此 Harmony 端「刚加的待办立刻进日程」由新建任务入口默认排期保证；若后续补齐操作执行器，`add_task` 无有效日期时应回退 `nextTaskRange(project.tasks, project.startDate, project.endDate)`。
 
 ### ProjectGeo.ets
 
@@ -533,4 +542,5 @@ JDK 21），产物上传为 artifact `shiji-harmony-hap`（`Shiji-Harmony-unsign
 - 不依赖 WebView；`state.json` 能被 `sync-server.mjs` 的 `normalizeState` 接受。
 - 核心流程可用：新建事件 / 项目 / 记账 / 笔记，日历农历与黄历，项目甘特与位置导航，账本统计与报销 CSV，
   知识库 Markdown 预览，AI 助手对话，设置与同步（注册 / 登录 / 拉取 / 推送）。
+- 待办进入日程：新建项目任务默认带 `nextTaskRange` 日期，任务按起止日期出现在总览今日 / 近 7 天与日历月格 / 周 / 日面板（「待办」+ 项目名），勾选与项目详情同步、点击打开任务编辑；日程提醒、搜索、同步与导入导出不受影响。
 - `hvigorw assembleHap` 在 CI 与本地产出 HAP。

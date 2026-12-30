@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background">#f6f1ea</color>
+    <color name="splash_background">#141a17</color>
 
-    <!-- 浅色风格：与 Theme.kt / iOS Theme 浅色 token 对齐 -->
-    <color name="widget_paper">#FFFDF9</color>
-    <color name="widget_ink">#2E231A</color>
-    <color name="widget_muted">#6E5E50</color>
-    <color name="widget_green">#6B442A</color>
-    <color name="widget_green_soft">#246B442A</color>
-    <color name="widget_cinnabar">#B86B42</color>
-    <color name="widget_line">#1F2E231A</color>
+    <!-- 桌面组件深色（与 Theme.kt 深色 token 对齐：墨绿底 / 浅纸字 / 柔化绿 / 柔化陶色） -->
+    <color name="widget_paper">#1a211e</color>
+    <color name="widget_ink">#e7eee9</color>
+    <color name="widget_muted">#97a8a0</color>
+    <color name="widget_green">#8bc0a8</color>
+    <color name="widget_green_soft">#248bc0a8</color>
+    <color name="widget_cinnabar">#d89a7f</color>
+    <color name="widget_line">#1fe7eee9</color>
 </resources>

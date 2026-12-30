@@ -161,6 +161,7 @@ function sizeLabel(size: number): string {
 
 @Component
 export struct NoteDetailPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop noteId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
 
@@ -237,7 +238,7 @@ export struct NoteDetailPage {
           .fontSize(size)
           .fontWeight(token.bold || bold ? FontWeight.Bold : FontWeight.Normal)
           .fontStyle(token.italic ? FontStyle.Italic : FontStyle.Normal)
-          .fontColor(token.code ? colors().accent : color)
+          .fontColor(token.code ? colors(this.theme).accent : color)
           .decoration({ type: token.strike ? TextDecorationType.LineThrough : TextDecorationType.None })
       }, (token: InlineToken, index: number) => `${index}-${token.bold ? 'b' : ''}${token.italic ? 'i' : ''}${token.code ? 'c' : ''}${token.strike ? 's' : ''}-${token.text}`)
     }
@@ -251,7 +252,7 @@ export struct NoteDetailPage {
   blockView(block: MdBlock) {
     if (block.kind === 'heading') {
       Column() {
-        this.richText(block.text, this.headingSize(block.level), true, colors().ink, this.headingSize(block.level) + 10)
+        this.richText(block.text, this.headingSize(block.level), true, colors(this.theme).ink, this.headingSize(block.level) + 10)
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -263,10 +264,10 @@ export struct NoteDetailPage {
             Text(block.ordered ? `${index + 1}.` : '•')
               .fontSize(FONT_MD)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .width(24)
             Column() {
-              this.richText(item, FONT_MD, false, colors().inkSoft, FONT_MD + 10)
+              this.richText(item, FONT_MD, false, colors(this.theme).inkSoft, FONT_MD + 10)
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)
@@ -283,7 +284,7 @@ export struct NoteDetailPage {
       Column() {
         ForEach(block.items, (item: string, index: number) => {
           Column() {
-            this.richText(item, FONT_MD, false, colors().muted, FONT_MD + 10)
+            this.richText(item, FONT_MD, false, colors(this.theme).muted, FONT_MD + 10)
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
@@ -293,19 +294,19 @@ export struct NoteDetailPage {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .padding({ left: SPACE_MD, top: SPACE_XS, bottom: SPACE_XS })
-      .border({ width: { left: 3 }, color: colors().primary })
+      .border({ width: { left: 3 }, color: colors(this.theme).primary })
       .margin({ top: SPACE_SM, bottom: SPACE_SM })
     } else if (block.kind === 'code') {
       Column() {
         if (block.lang !== '') {
           Text(block.lang)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .margin({ bottom: SPACE_XS })
         }
         Text(block.text)
           .fontSize(FONT_SM)
-          .fontColor(colors().inkSoft)
+          .fontColor(colors(this.theme).inkSoft)
           .fontFamily('monospace')
           .lineHeight(FONT_SM + 8)
           .width('100%')
@@ -313,7 +314,7 @@ export struct NoteDetailPage {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .padding(SPACE_MD)
-      .backgroundColor(colors().bgSoft)
+      .backgroundColor(colors(this.theme).bgSoft)
       .borderRadius(RADIUS_MD)
       .margin({ top: SPACE_SM, bottom: SPACE_SM })
     } else if (block.kind === 'hr') {
@@ -321,7 +322,7 @@ export struct NoteDetailPage {
         .margin({ top: SPACE_MD, bottom: SPACE_MD })
     } else {
       Column() {
-        this.richText(block.text, FONT_MD, false, colors().inkSoft, FONT_MD + 10)
+        this.richText(block.text, FONT_MD, false, colors(this.theme).inkSoft, FONT_MD + 10)
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -336,24 +337,24 @@ export struct NoteDetailPage {
         Icon({
           name: item.kind === 'image' ? 'image' : 'paperclip',
           iconSize: 16,
-          tint: colors().primary
+          tint: colors(this.theme).primary
         })
       }
       .width(34)
       .height(34)
       .borderRadius(RADIUS_SM)
-      .backgroundColor(colors().primarySoft)
+      .backgroundColor(colors(this.theme).primarySoft)
       .margin({ right: SPACE_MD })
 
       Column() {
         Text(item.name)
           .fontSize(FONT_MD)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(`${item.type !== '' ? item.type : '文件'} · ${sizeLabel(item.size)}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
@@ -371,13 +372,13 @@ export struct NoteDetailPage {
         Text(noteCollection(note))
           .fontSize(FONT_XS)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().accent)
+          .fontColor(colors(this.theme).accent)
         if (note.pinned) {
           Row() {
-            Icon({ name: 'pin', iconSize: 12, tint: colors().primary })
+            Icon({ name: 'pin', iconSize: 12, tint: colors(this.theme).primary })
             Text('置顶')
               .fontSize(FONT_XS)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .margin({ left: 3 })
           }
           .margin({ left: SPACE_SM })
@@ -387,7 +388,7 @@ export struct NoteDetailPage {
         Text(note.pinned ? '取消置顶' : '置顶')
           .fontSize(FONT_SM)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().primary)
+          .fontColor(colors(this.theme).primary)
           .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
           .onClick(() => this.togglePin())
       }
@@ -397,7 +398,7 @@ export struct NoteDetailPage {
       Text(note.title)
         .fontSize(FONT_XXL)
         .fontWeight(FontWeight.Bold)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .margin({ top: SPACE_MD })
 
       if (this.projectName(note.projectId) !== '' || note.tags.length > 0) {
@@ -405,13 +406,13 @@ export struct NoteDetailPage {
           if (this.projectName(note.projectId) !== '') {
             Pill({
               text: this.projectName(note.projectId),
-              tint: colors().primary,
-              bg: colors().primarySoft
+              tint: colors(this.theme).primary,
+              bg: colors(this.theme).primarySoft
             })
               .margin({ right: SPACE_SM, top: SPACE_SM })
           }
           ForEach(note.tags, (item: string) => {
-            Pill({ text: `#${item}`, tint: colors().inkSoft, bg: colors().bgSoft })
+            Pill({ text: `#${item}`, tint: colors(this.theme).inkSoft, bg: colors(this.theme).bgSoft })
               .margin({ right: SPACE_SM, top: SPACE_SM })
           }, (item: string) => `${note.id}-${item}`)
         }
@@ -421,7 +422,7 @@ export struct NoteDetailPage {
 
       Text(`创建于 ${noteTimeLabel(note.createdAt)} · 更新于 ${noteTimeLabel(note.updatedAt)} · ${noteWordCount(note)} 字`)
         .fontSize(FONT_XS)
-        .fontColor(colors().muted2)
+        .fontColor(colors(this.theme).muted2)
         .margin({ top: SPACE_MD })
 
       LineDivider({ inset: 0 })
@@ -432,10 +433,10 @@ export struct NoteDetailPage {
           Text('这篇笔记还没有正文')
             .fontSize(FONT_LG)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
           Text('点右上角的铅笔，或者下面的「编辑笔记」，把想到的先记下来。')
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .textAlign(TextAlign.Center)
             .margin({ top: SPACE_XS })
         }
@@ -537,6 +538,6 @@ export struct NoteDetailPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

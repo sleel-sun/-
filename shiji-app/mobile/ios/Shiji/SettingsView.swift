@@ -48,6 +48,7 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    appearanceSection
                     prefsSection
                     weatherSection
                     aiSection
@@ -107,6 +108,37 @@ struct SettingsView: View {
             Button("取消", role: .cancel) { pendingConfirm = nil }
         } message: { kind in
             Text(confirmMessage(kind))
+        }
+    }
+
+    // MARK: - 外观
+
+    private var appearanceSection: some View {
+        SettingsSection("外观", symbol: "circle.lefthalf.filled") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    ThemeChoiceCard(
+                        title: "浅色 · 清岚",
+                        subtitle: "米白纸面、墨绿主色，白天清爽柔和",
+                        preview: Theme.lightPreview,
+                        selected: store.state.settings.theme != "dark"
+                    ) {
+                        store.setTheme("light")
+                    }
+                    ThemeChoiceCard(
+                        title: "深色 · 夜岚",
+                        subtitle: "低亮墨绿底，夜间专注不刺眼",
+                        preview: Theme.darkPreview,
+                        selected: store.state.settings.theme == "dark"
+                    ) {
+                        store.setTheme("dark")
+                    }
+                }
+                Text("切换后立即生效并保存；外观只由这里的设置决定，不跟随系统。")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -982,5 +1014,96 @@ private struct SmallActionButton: View {
                 )
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 外观选项卡：固定代表各自主题的缩略预览 + 名称 + 说明，选中态高亮。
+private struct ThemeChoiceCard: View {
+    let title: String
+    let subtitle: String
+    let preview: Theme.Preview
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(preview.bg)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(preview.line, lineWidth: 0.8)
+                        )
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                .fill(preview.primary)
+                                .frame(width: 7, height: 7)
+                            Capsule(style: .continuous)
+                                .fill(preview.ink.opacity(0.7))
+                                .frame(width: 30, height: 3.5)
+                        }
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(preview.surface)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(preview.line, lineWidth: 0.8)
+                            )
+                            .frame(height: 18)
+                            .overlay(alignment: .leading) {
+                                HStack(spacing: 3) {
+                                    Capsule(style: .continuous)
+                                        .fill(preview.primary.opacity(0.9))
+                                        .frame(width: 13, height: 3)
+                                    Capsule(style: .continuous)
+                                        .fill(preview.accent.opacity(0.9))
+                                        .frame(width: 8, height: 3)
+                                }
+                                .padding(.leading, 5)
+                            }
+                    }
+                    .padding(8)
+                }
+                .frame(height: 58)
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(preview.primary)
+                            .padding(5)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(subtitle)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(selected ? Theme.primarySoft : Theme.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(selected ? Theme.primary : Theme.line, lineWidth: selected ? 1.6 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title)，\(subtitle)")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
     }
 }

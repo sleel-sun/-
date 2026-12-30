@@ -15,25 +15,25 @@ const FONT_STACK =
   '"Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
 const PALETTE = {
-  bg: '#f6f1ea',
-  card: '#fffdf9',
-  ink: '#2e231a',
-  inkSoft: '#56483b',
-  muted: '#6e5e50',
-  muted2: '#8d7c6e',
-  line: 'rgba(46, 35, 26, 0.12)',
-  lineSoft: 'rgba(46, 35, 26, 0.06)',
-  accent: '#b56235',
-  primary: '#6b442a',
+  bg: '#f6f9f7',
+  card: '#ffffff',
+  ink: '#25322c',
+  inkSoft: '#4b5b54',
+  muted: '#5e6f67',
+  muted2: '#8c9c94',
+  line: 'rgba(37, 50, 44, 0.10)',
+  lineSoft: 'rgba(37, 50, 44, 0.05)',
+  accent: '#a86045',
+  primary: '#4a7663',
 };
 
 const STATUS_STYLE = {
-  active: { bg: '#f0e7dc', fg: '#6b442a' },
-  paused: { bg: '#f2e8d9', fg: '#9a6f2e' },
-  done: { bg: '#e6ede4', fg: '#4e7a5a' },
+  active: { bg: '#e4efe9', fg: '#4a7663' },
+  paused: { bg: '#f4eee1', fg: '#8a6e3a' },
+  done: { bg: '#e7f1ea', fg: '#4b7f62' },
 };
 
-const SAFE_PROJECT_COLOR = '#6b442a';
+const SAFE_PROJECT_COLOR = '#4a7663';
 const ZOOM_DAY_WIDTH = { day: 30, week: 12 };
 
 const MARGIN = 36;
@@ -419,7 +419,7 @@ function drawBackdrop(ctx, spec) {
 
 function drawCard(ctx, spec) {
   ctx.save();
-  ctx.shadowColor = 'rgba(46, 35, 26, 0.13)';
+  ctx.shadowColor = 'rgba(37, 50, 44, 0.13)';
   ctx.shadowBlur = 38;
   ctx.shadowOffsetY = 14;
   fillRoundRect(ctx, spec.cardX, spec.cardY, spec.cardW, spec.cardH, 24, PALETTE.card);
@@ -431,7 +431,7 @@ function drawCard(ctx, spec) {
     spec.cardW,
     spec.cardH,
     24,
-    'rgba(46, 35, 26, 0.08)',
+    'rgba(37, 50, 44, 0.08)',
     1,
   );
 }
@@ -526,7 +526,7 @@ function drawChartHeader(ctx, spec, todayX) {
         ctx.fillStyle = PALETTE.accent;
         ctx.fill();
         ctx.font = font(700, 11.5);
-        ctx.fillStyle = '#fffdf9';
+        ctx.fillStyle = '#ffffff';
         ctx.fillText(String(day.day), cx, chartY + 56.5);
       } else {
         ctx.font = font(600, 11.5);
@@ -612,9 +612,9 @@ function drawChart(ctx, spec) {
   roundRectPath(ctx, boxX, chartY, boxW, chartH, 14);
   ctx.clip();
 
-  ctx.fillStyle = '#fffdf9';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(boxX, chartY, boxW, chartH);
-  ctx.fillStyle = '#f6f1ea';
+  ctx.fillStyle = '#f6f9f7';
   ctx.fillRect(boxX, chartY, boxW, headH);
 
   const rowTint = ctx.createLinearGradient(boxX, 0, boxX + Math.min(boxW, 760), 0);
@@ -624,7 +624,7 @@ function drawChart(ctx, spec) {
   ctx.fillStyle = rowTint;
   ctx.fillRect(boxX, bodyTop, boxW, PROJECT_ROW_HEIGHT);
 
-  ctx.fillStyle = 'rgba(46, 35, 26, 0.03)';
+  ctx.fillStyle = 'rgba(37, 50, 44, 0.03)';
   for (const day of layout.days) {
     if (!day.isWeekend) continue;
     ctx.fillRect(timelineX + day.index * dayWidth, bodyTop, dayWidth, bodyH);
@@ -632,7 +632,7 @@ function drawChart(ctx, spec) {
 
   ctx.lineWidth = 1;
   if (zoom === 'day') {
-    ctx.strokeStyle = 'rgba(46, 35, 26, 0.05)';
+    ctx.strokeStyle = 'rgba(37, 50, 44, 0.05)';
     for (const day of layout.days.slice(1)) {
       const x = timelineX + day.index * dayWidth + 0.5;
       ctx.beginPath();
@@ -641,7 +641,7 @@ function drawChart(ctx, spec) {
       ctx.stroke();
     }
   } else {
-    ctx.strokeStyle = 'rgba(46, 35, 26, 0.06)';
+    ctx.strokeStyle = 'rgba(37, 50, 44, 0.06)';
     for (const week of layout.weeks.slice(1)) {
       const x = timelineX + week.startIndex * dayWidth + 0.5;
       ctx.beginPath();
@@ -651,7 +651,7 @@ function drawChart(ctx, spec) {
     }
   }
 
-  ctx.strokeStyle = 'rgba(46, 35, 26, 0.12)';
+  ctx.strokeStyle = 'rgba(37, 50, 44, 0.12)';
   for (const month of layout.months.slice(1)) {
     const x = timelineX + month.startIndex * dayWidth + 0.5;
     ctx.beginPath();
@@ -676,7 +676,7 @@ function drawChart(ctx, spec) {
   let separatorY = bodyTop;
   spec.rows.slice(0, -1).forEach((row, index) => {
     separatorY += row.height;
-    ctx.strokeStyle = index === 0 ? 'rgba(46, 35, 26, 0.1)' : 'rgba(46, 35, 26, 0.055)';
+    ctx.strokeStyle = index === 0 ? 'rgba(37, 50, 44, 0.1)' : 'rgba(37, 50, 44, 0.055)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(boxX, separatorY + 0.5);
@@ -769,7 +769,7 @@ function drawChart(ctx, spec) {
       projectBarX + projectBarW,
       0,
     );
-    fillGradient.addColorStop(0, mixHex(color, '#fffdf9', 0.16));
+    fillGradient.addColorStop(0, mixHex(color, '#ffffff', 0.16));
     fillGradient.addColorStop(1, color);
     ctx.fillStyle = fillGradient;
     ctx.fillRect(projectBarX, projectBarY, filled, 26);
@@ -788,11 +788,11 @@ function drawChart(ctx, spec) {
       ctx.arc(checkX, checkY, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
-      drawCheck(ctx, checkX, checkY, 7.2, '#fffdf9', 1.8);
+      drawCheck(ctx, checkX, checkY, 7.2, '#ffffff', 1.8);
     } else {
       ctx.beginPath();
       ctx.arc(checkX, checkY, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#fffdf9';
+      ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.strokeStyle = withAlpha(color, 0.5);
       ctx.lineWidth = 1.4;
@@ -827,7 +827,7 @@ function drawChart(ctx, spec) {
     const barY = rowY + (TASK_ROW_HEIGHT - 14) / 2;
     const barW = box.width;
     if (task.done) {
-      fillRoundRect(ctx, barX, barY, barW, 14, 5.5, mixHex('#fffdf9', color, 0.24));
+      fillRoundRect(ctx, barX, barY, barW, 14, 5.5, mixHex('#ffffff', color, 0.24));
       strokeRoundRect(ctx, barX, barY, barW, 14, 5.5, withAlpha(color, 0.5), 1);
       if (barW >= 18) drawCheck(ctx, barX + barW / 2, barY + 7, 7.4, PALETTE.inkSoft, 1.7);
     } else {
@@ -836,7 +836,7 @@ function drawChart(ctx, spec) {
       ctx.shadowBlur = 8;
       ctx.shadowOffsetY = 3;
       const gradient = ctx.createLinearGradient(0, barY, 0, barY + 14);
-      gradient.addColorStop(0, mixHex(color, '#fffdf9', 0.22));
+      gradient.addColorStop(0, mixHex(color, '#ffffff', 0.22));
       gradient.addColorStop(1, color);
       fillRoundRect(ctx, barX, barY, barW, 14, 5.5, gradient);
       ctx.restore();
@@ -846,7 +846,7 @@ function drawChart(ctx, spec) {
       ctx.arc(barX + barW - 2, barY + 2, 3.6, 0, Math.PI * 2);
       ctx.fillStyle = PALETTE.accent;
       ctx.fill();
-      ctx.strokeStyle = '#fffdf9';
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -866,7 +866,7 @@ function drawChart(ctx, spec) {
   }
 
   ctx.restore();
-  strokeRoundRect(ctx, boxX, chartY, boxW, chartH, 14, 'rgba(46, 35, 26, 0.1)', 1);
+  strokeRoundRect(ctx, boxX, chartY, boxW, chartH, 14, 'rgba(37, 50, 44, 0.1)', 1);
 }
 
 function drawFooter(ctx, spec) {

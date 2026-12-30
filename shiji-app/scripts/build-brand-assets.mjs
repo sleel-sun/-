@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 统一品牌资产：按「时印」标识（咖啡棕方印 + 几何“时” + 焦糖落点）生成各平台图标与开屏图。
+// 统一品牌资产：按「时印」标识（清岚绿方印 + 几何“时” + 陶色落点）生成各平台图标与开屏图。
 // - Web/PWA：apple-touch-icon.png（icon-maskable.svg 已随仓库提交，manifest 引用）
 // - iOS：mobile/brand/ios 下 AppIcon-512@2x.png（1024 满版，系统自己切圆角）、Splash.imageset 三张 2732²
 // - Android：mobile/brand/android/res 下 legacy ic_launcher / ic_launcher_round、adaptive 前景 ic_launcher_foreground
@@ -22,11 +22,11 @@ const iosAssets = path.join(rootDir, 'mobile/brand/ios');
 const androidRes = path.join(rootDir, 'mobile/brand/android/res');
 
 const BRAND = {
-  green: '#6b442a',
-  greenLift: '#8c5a37',
-  greenDeep: '#553520',
-  paper: '#fffdf9',
-  red: '#b86b42',
+  green: '#4a7663',
+  greenLift: '#4a7663',
+  greenDeep: '#3c6353',
+  paper: '#fffefb',
+  red: '#c88061',
 };
 
 // 512 网格上的「时」字形 + 朱砂点；与 icon.svg、index.html 开屏、src/icons.js 同几何。
@@ -83,14 +83,23 @@ function pageHtml(cssSize, body, extraCss = '') {
 }
 
 async function renderPng(browser, html, { width, height, dsf = 1 }) {
+  // 注意：本机 Chromium 在视口小于约 50px 时 page.screenshot 会挂起（48×48 的 Android mipmap 曾卡死）。
+  // 统一用不小于 128px 的视口渲染，再按目标尺寸 clip 出图。
+  const vw = Math.max(width, 128);
+  const vh = Math.max(height, 128);
   const context = await browser.newContext({
-    viewport: { width, height },
+    viewport: { width: vw, height: vh },
     deviceScaleFactor: dsf,
   });
   const page = await context.newPage();
   await page.setContent(html, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
-  const buffer = await page.screenshot({ omitBackground: true, type: 'png' });
+  const buffer = await page.screenshot({
+    omitBackground: true,
+    type: 'png',
+    clip: { x: 0, y: 0, width, height },
+    timeout: 120000,
+  });
   await context.close();
   return buffer;
 }
@@ -109,13 +118,13 @@ function fullBleedHtml(svg, size) {
 // 与网页 #boot-critical 的 :root 浅色数值一致。
 const SPLASH_THEMES = {
   light: {
-    word: '#2e231a',
+    word: '#25322c',
     bg: `
-        radial-gradient(26.8% 62% at 33.3% 16%, rgba(232,176,122,.32) 0%, transparent 62%),
-        radial-gradient(24.9% 58% at 66.6% 18%, rgba(181,98,53,.14) 0%, transparent 62%),
-        radial-gradient(27.7% 62% at 50% 92%, rgba(143,177,201,.22) 0%, transparent 64%),
-        radial-gradient(20.3% 50% at 68.4% 80%, rgba(180,155,189,.14) 0%, transparent 58%),
-        linear-gradient(180deg,#f8f2e9,#f6f1ea)`,
+        radial-gradient(26.8% 62% at 33.3% 16%, rgba(139,192,168,.28) 0%, transparent 62%),
+        radial-gradient(24.9% 58% at 66.6% 18%, rgba(154,184,170,.18) 0%, transparent 62%),
+        radial-gradient(27.7% 62% at 50% 92%, rgba(146,180,198,.20) 0%, transparent 64%),
+        radial-gradient(20.3% 50% at 68.4% 80%, rgba(170,160,194,.14) 0%, transparent 58%),
+        linear-gradient(180deg,#f4f9f6,#f6f9f7)`,
   },
 };
 
@@ -146,8 +155,8 @@ function iosSplashHtml(theme, fontData) {
       background:linear-gradient(154deg, ${BRAND.greenLift} 0%, ${BRAND.green} 55%, ${BRAND.greenDeep} 100%);
       box-shadow:
         inset 0 1.5px 0 rgba(255,255,255,.22),
-        0 20px 40px -20px rgba(23,69,58,.58),
-        0 6px 14px -10px rgba(31,27,22,.35);
+        0 20px 40px -20px rgba(74,118,99,.38),
+        0 6px 14px -10px rgba(37,50,44,.22);
     }
     .tile::after{
       content:"";position:absolute;inset:0;border-radius:inherit;
@@ -223,6 +232,7 @@ async function main() {
       ['xxxhdpi', 192, 432],
     ];
     for (const [density, iconSize, fgSize] of mipmaps) {
+      console.log('[brand] android', density);
       const dir = path.join(androidRes, `mipmap-${density}`);
       await mkdir(dir, { recursive: true });
       await writeFile(
@@ -248,11 +258,11 @@ async function main() {
     );
     await writeFile(
       path.join(androidRes, 'values', 'colors.xml'),
-      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <!-- 与网页背景色 / 主色对齐 -->\n    <color name="splash_background">#f6f1ea</color>\n</resources>\n`,
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <!-- 与网页背景色 / 主色对齐 -->\n    <color name="splash_background">#f6f9f7</color>\n</resources>\n`,
     );
     await writeFile(
       path.join(androidRes, 'values-night', 'colors.xml'),
-      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="splash_background">#f6f1ea</color>\n</resources>\n`,
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="splash_background">#141a17</color>\n</resources>\n`,
     );
 
     console.log(

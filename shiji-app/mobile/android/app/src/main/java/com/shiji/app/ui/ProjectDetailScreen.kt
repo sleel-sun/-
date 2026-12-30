@@ -737,7 +737,7 @@ private fun ProjectHero(project: Project, spent: Double, statusText: String) {
                 Text(
                     text = if (project.budget > 0) " / ${formatMoney(project.budget)}" else " · 未设预算",
                     fontSize = 11.5.sp,
-                    color = if (over) Color(0xFFFFD9CE) else c.primaryInk.copy(alpha = 0.72f),
+                    color = if (over) c.redSoft else c.primaryInk.copy(alpha = 0.72f),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
@@ -746,7 +746,7 @@ private fun ProjectHero(project: Project, spent: Double, statusText: String) {
                 Text(
                     text = "已超出预算 ${formatMoney(spent - project.budget)}，留意一下支出节奏。",
                     fontSize = 11.5.sp,
-                    color = Color(0xFFFFD9CE),
+                    color = c.redSoft,
                 )
             }
         }

@@ -19,7 +19,7 @@ enum Seed {
             id: "p_workbench",
             name: "工作台改造",
             description: "把用了三年的书桌重新收拾一遍：桌面收纳、走线、灯光，还有每天都用得上的工具。",
-            color: "#6B442A",
+            color: "#4a7663",
             status: "active",
             budget: 8000,
             startDate: "2025-09-06",

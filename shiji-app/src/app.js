@@ -25,7 +25,6 @@ import {
   diffDays,
   emptyState,
   dueReminders,
-  eventsOn,
   formatDateRange,
   fullDateLabel,
   isDateStr,
@@ -60,6 +59,7 @@ import {
   relativeDayLabel,
   roundMoney,
   saveReminderLog,
+  scheduleOn,
   saveState,
   seedState,
   shiftMonth,
@@ -284,11 +284,39 @@ function eventVars(event) {
 }
 
 function eventShortTime(event) {
+  if (event.kind === 'task') return '待办';
   return event.allDay ? '全天' : event.start;
 }
 
 function eventTimeText(event) {
+  if (event.kind === 'task') return '待办';
   return event.allDay ? '全天' : `${event.start} – ${event.end}`;
+}
+
+function taskDateText(task) {
+  const start = isDateStr(task?.startDate) ? task.startDate : isDateStr(task?.endDate) ? task.endDate : '';
+  const end = isDateStr(task?.endDate) ? task.endDate : start;
+  if (!start) return '未排期';
+  if (start === end) return fullDateLabel(start, { withYear: false });
+  return formatDateRange(start, end);
+}
+
+function eventOpenAttrs(event) {
+  if (event.kind === 'task') {
+    return `data-action="edit-task" data-project-id="${esc(event.projectId || '')}" data-task-id="${esc(
+      event.taskId,
+    )}"`;
+  }
+  return `data-action="edit-event" data-id="${esc(event.id)}"`;
+}
+
+function eventToggleAttrs(event) {
+  if (event.kind === 'task') {
+    return `data-action="toggle-task" data-project-id="${esc(event.projectId || '')}" data-task-id="${esc(
+      event.taskId,
+    )}"`;
+  }
+  return `data-action="toggle-event" data-id="${esc(event.id)}"`;
 }
 
 function reminderOptionsHtml(selected) {
@@ -309,7 +337,7 @@ function reminderOptionsHtml(selected) {
 }
 
 function eventReminderChip(event) {
-  if (event?.reminder === null || event?.reminder === undefined) return '';
+  if (event?.kind === 'task' || event?.reminder === null || event?.reminder === undefined) return '';
   return `<span class="reminder-chip">${icon('bell', 12)}${esc(reminderText(event.reminder))}</span>`;
 }
 
@@ -682,16 +710,55 @@ function figureCard({ label, value, unit = '', sub = '', alert = false }) {
 }
 
 /* ---------- Rendering: chrome ---------- */
-function applyTheme() {
-  document.documentElement.dataset.theme = 'light';
-  document.documentElement.style.colorScheme = 'light';
+const THEME_META_COLOR = { light: '#f6f9f7', dark: '#141a17' };
+function currentTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+function applyTheme(theme = state.settings.theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  document.documentElement.style.colorScheme = next;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', '#f6f1ea');
+  if (meta) meta.setAttribute('content', THEME_META_COLOR[next]);
+  updateThemeControls();
+}
+function updateThemeControls() {
+  if (!state || !state.settings) return;
+  const theme = currentTheme();
+  const dark = theme === 'dark';
+  const label = dark ? '切换为浅色外观' : '切换为深色外观';
+  document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+    button.setAttribute('aria-label', label);
+    button.innerHTML = `${icon(dark ? 'sun' : 'moon', 18)}<span data-theme-toggle-label>${label}</span>`;
+  });
+  document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+    const active = button.dataset.themeChoice === theme;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+function setTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  if (state.settings.theme === next && currentTheme() === next) {
+    updateThemeControls();
+    return;
+  }
+  state.settings.theme = next;
+  const ok = saveState(state);
+  if (ok) scheduleSyncPush();
+  applyTheme(next);
+  renderApp();
+  updateThemeControls();
+  if (ok) toast(next === 'dark' ? '已切换到深色外观' : '已切换到浅色外观');
+  else toast('外观已切换，但浏览器存储不可用，刷新后可能恢复。', 'danger');
+}
+function toggleTheme() {
+  setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
 }
 
 function renderChrome() {
   const today = todayStr();
-  const todayCount = eventsOn(state, today).length;
+  const todayCount = scheduleOn(state, today).length;
   const activeProjects = state.projects.filter((project) => project.status === 'active').length;
   const navItems = [
     { view: 'overview', label: '总览', iconName: 'dashboard', badge: todayCount },
@@ -727,6 +794,13 @@ function renderChrome() {
         <div><strong>${syncEnabled() ? '本地与云端同步已开启' : '本地保存已开启'}</strong>${syncEnabled() ? `已登录 ${esc(syncSession.username)}，数据会同步到账号。` : '数据只保存在这台设备上。'}</div>
       </div>
       <div class="side-utilities">
+        <button class="side-utility" type="button" data-action="toggle-theme" data-theme-toggle aria-label="${
+          state.settings.theme === 'dark' ? '切换为浅色外观' : '切换为深色外观'
+        }">
+          ${icon(state.settings.theme === 'dark' ? 'sun' : 'moon', 18)}<span data-theme-toggle-label>${
+            state.settings.theme === 'dark' ? '切换为浅色外观' : '切换为深色外观'
+          }</span>
+        </button>
         <button class="side-utility" type="button" data-action="open-settings">
           ${icon('sliders', 18)}<span>设置与数据</span>
         </button>
@@ -1163,8 +1237,8 @@ function renderWeather() {
 /* ---------- Overview ---------- */
 function renderOverview() {
   const today = todayStr();
-  const todayEvents = eventsOn(state, today);
-  const allDay = todayEvents.filter((event) => event.allDay).length;
+  const todayEvents = scheduleOn(state, today);
+  const allDay = todayEvents.filter((event) => event.kind !== 'task' && event.allDay).length;
   const eventDone = todayEvents.filter((event) => event.done).length;
   const nextEvent = todayEvents.find((event) => !event.done);
   const week = weeklySpend(state, today, 7);
@@ -1184,7 +1258,9 @@ function renderOverview() {
   const todayDate = new Date(`${today}T00:00:00`);
   const heroTitle = todayEvents.length ? `今天有 ${todayEvents.length} 件安排` : '今天没有安排';
   const heroLine = nextEvent
-    ? `下一项 ${nextEvent.allDay ? '全天' : nextEvent.start} · ${esc(nextEvent.title)}`
+    ? `下一项 ${nextEvent.kind === 'task' ? '待办' : nextEvent.allDay ? '全天' : nextEvent.start} · ${esc(
+        nextEvent.title,
+      )}`
     : todayEvents.length
       ? '今天的安排都完成了。'
       : '留一点空白，或者安排一件想做的事。';
@@ -1193,29 +1269,33 @@ function renderOverview() {
   const moreCount = todayEvents.length - shownEvents.length;
   const agendaRows = shownEvents
     .map((event) => {
+      const isTask = event.kind === 'task';
       const project = event.projectId ? projectById(event.projectId) : null;
-      const time = event.allDay
-        ? '<strong>全天</strong>'
-        : `<strong>${esc(event.start)}</strong><span>${esc(event.end)}</span>`;
+      const time = isTask
+        ? '<strong>待办</strong>'
+        : event.allDay
+          ? '<strong>全天</strong>'
+          : `<strong>${esc(event.start)}</strong><span>${esc(event.end)}</span>`;
       const metaParts = [
         project
           ? `<span class="project-inline"><i class="dot" style="background:${project.color}"></i>${esc(
               project.name,
             )}</span>`
-          : '个人安排',
-        eventReminderChip(event) || null,
-        event.note ? esc(event.note) : null,
+          : isTask
+            ? '待办'
+            : '个人安排',
+        isTask ? null : eventReminderChip(event) || null,
+        isTask ? null : event.note ? esc(event.note) : null,
       ].filter(Boolean);
-      return `<div class="agenda-row ${event.done ? 'is-done' : ''}">
-        <button class="check-btn" type="button" data-action="toggle-event" data-id="${esc(
-          event.id,
-        )}" aria-pressed="${event.done}" aria-label="${
-          event.done ? '标记为未完成' : '标记为已完成'
-        }：${esc(event.title)}">${icon('check', 13)}</button>
+      return `<div class="agenda-row ${isTask ? 'is-task ' : ''}${event.done ? 'is-done' : ''}" style="${eventVars(event)}">
+        <button class="check-btn" type="button" ${eventToggleAttrs(event)} aria-pressed="${
+          event.done
+        }" aria-label="${event.done ? '标记为未完成' : '标记为已完成'}：${esc(event.title)}">${icon(
+          'check',
+          13,
+        )}</button>
         <div class="agenda-time">${time}</div>
-        <button class="agenda-main" type="button" data-action="edit-event" data-id="${esc(
-          event.id,
-        )}">
+        <button class="agenda-main" type="button" ${eventOpenAttrs(event)}>
           <span class="agenda-title">${esc(event.title)}</span>
           <span class="agenda-meta">${metaParts.join(' · ')}</span>
           ${event.done ? doneStamp(event.completedAt) : ''}
@@ -1497,7 +1577,7 @@ function renderCalendar() {
   if (mode === 'week') {
     const dayColumns = week
       .map((date) => {
-        const events = eventsOn(state, date);
+        const events = scheduleOn(state, date);
         const info = lunarDayBrief(date);
         const lunarClass = info?.term
           ? 'is-term'
@@ -1506,21 +1586,24 @@ function renderCalendar() {
             : '';
         const eventHtml = events
           .map((event) => {
+            const isTask = event.kind === 'task';
             const project = event.projectId ? projectById(event.projectId) : null;
-            return `<button class="week-event ${event.done ? 'is-done' : ''}" type="button" style="${eventVars(
-              event,
-            )}" data-action="edit-event" data-id="${esc(event.id)}" aria-label="编辑日程：${esc(
-              event.title,
-            )}">
+            return `<button class="week-event ${isTask ? 'is-task ' : ''}${
+              event.done ? 'is-done' : ''
+            }" type="button" style="${eventVars(event)}" ${eventOpenAttrs(event)} aria-label="${
+              isTask ? '编辑任务' : '编辑日程'
+            }：${esc(event.title)}">
               <span class="week-event-body">
                 <span class="week-event-time">${esc(eventShortTime(event))}</span>
                 <span class="week-event-title">${esc(event.title)}</span>
                 <span class="week-event-project">${
                   project
                     ? `<i class="dot" style="background:${project.color}"></i>${esc(project.name)}`
-                    : '个人安排'
+                    : isTask
+                      ? '待办'
+                      : '个人安排'
                 }${
-                  event.reminder !== null && event.reminder !== undefined
+                  !isTask && event.reminder !== null && event.reminder !== undefined
                     ? ` · ${icon('bell', 11)}${esc(reminderText(event.reminder))}`
                     : ''
                 }</span>
@@ -1574,7 +1657,7 @@ function renderCalendar() {
   const cells = monthCells(anchor);
   const grid = cells
     .map((cell) => {
-      const events = eventsOn(state, cell.date);
+      const events = scheduleOn(state, cell.date);
       const info = lunarDayBrief(cell.date);
       const lunarClass = info?.term
         ? 'is-term'
@@ -1584,20 +1667,21 @@ function renderCalendar() {
       const shown = events.slice(0, 3);
       const extra = events.length - shown.length;
       const pills = shown
-        .map(
-          (event) => `<button class="event-pill ${event.done ? 'is-done' : ''}" type="button" style="${eventVars(
-            event,
-          )}" data-action="edit-event" data-id="${esc(event.id)}" title="${esc(
+        .map((event) => {
+          const isTask = event.kind === 'task';
+          return `<button class="event-pill ${isTask ? 'is-task ' : ''}${
+            event.done ? 'is-done' : ''
+          }" type="button" style="${eventVars(event)}" ${eventOpenAttrs(event)} title="${esc(
             `${eventShortTime(event)} ${event.title}${
-              event.reminder !== null && event.reminder !== undefined
+              !isTask && event.reminder !== null && event.reminder !== undefined
                 ? ` · ${reminderText(event.reminder)}`
                 : ''
             }`,
           )}">
             <span class="ev-time">${esc(eventShortTime(event))}</span>
             <span class="ev-title">${esc(event.title)}</span>
-          </button>`,
-        )
+          </button>`;
+        })
         .join('');
       const cellClass = [
         'day-cell',
@@ -1649,29 +1733,33 @@ function renderCalendar() {
     })
     .join('');
 
-  const selectedEvents = eventsOn(state, selected);
+  const selectedEvents = scheduleOn(state, selected);
   const dayExpense = sumTransactions(transactionsOn(state, selected), 'expense');
   const dayEventsHtml = selectedEvents
     .map((event) => {
+      const isTask = event.kind === 'task';
       const project = event.projectId ? projectById(event.projectId) : null;
-      return `<div class="day-event ${event.done ? 'is-done' : ''}" style="${eventVars(event)}">
-        <button class="check-btn" type="button" data-action="toggle-event" data-id="${esc(
-          event.id,
-        )}" aria-pressed="${event.done}" aria-label="${
-          event.done ? '标记为未完成' : '标记为已完成'
-        }：${esc(event.title)}">${icon('check', 13)}</button>
-        <button class="day-event-main" type="button" data-action="edit-event" data-id="${esc(
-          event.id,
-        )}">
+      return `<div class="day-event ${isTask ? 'is-task ' : ''}${
+        event.done ? 'is-done' : ''
+      }" style="${eventVars(event)}">
+        <button class="check-btn" type="button" ${eventToggleAttrs(event)} aria-pressed="${
+          event.done
+        }" aria-label="${event.done ? '标记为未完成' : '标记为已完成'}：${esc(event.title)}">${icon(
+          'check',
+          13,
+        )}</button>
+        <button class="day-event-main" type="button" ${eventOpenAttrs(event)}>
           <span class="day-event-title">${esc(event.title)}</span>
           <span class="day-event-meta">${esc(eventTimeText(event))}${
             project
               ? ` · <span class="project-inline"><i class="dot" style="background:${project.color}"></i>${esc(
                   project.name,
                 )}</span>`
-              : ' · 个人安排'
+              : isTask
+                ? ''
+                : ' · 个人安排'
           }${eventReminderChip(event) ? ` · ${eventReminderChip(event)}` : ''}</span>
-          ${event.note ? `<span class="day-event-note">${esc(event.note)}</span>` : ''}
+          ${!isTask && event.note ? `<span class="day-event-note">${esc(event.note)}</span>` : ''}
           ${event.done ? doneStamp(event.completedAt) : ''}
         </button>
       </div>`;
@@ -3517,7 +3605,8 @@ function openProjectNavigationPicker() {
   );
 }
 
-function openProjectModal(id) {
+function openProjectModal(id, options = {}) {
+  const taskId = options?.taskId || '';
   const project = id ? projectById(id) : null;
   if (id && !project) {
     toast('项目不存在，可能已经被删除。', 'danger');
@@ -3565,7 +3654,7 @@ function openProjectModal(id) {
             <label for="projectName">项目名称 <span class="req">*</span></label>
             <input class="input" id="projectName" name="name" type="text" maxlength="60" required autocomplete="off" placeholder="例如：作品集改版" value="${esc(
               project?.name || '',
-            )}" autofocus>
+            )}" ${taskId ? '' : 'autofocus'}>
             <p class="field-error" data-error-for="name" hidden></p>
           </div>
           <div class="field" data-field="description">
@@ -3621,7 +3710,7 @@ function openProjectModal(id) {
                 14,
               )}<span>自动排期</span></button>
             </div>
-            <p class="task-editor-hint">给任务设置起止日期，它们就会落到甘特图的时间轴上；未填日期的任务暂不显示。</p>
+            <p class="task-editor-hint">给任务设置起止日期，任务会按日期进入总览与日历的当天安排（显示为「待办」）；留空则暂不进入日程。</p>
             <div class="task-list" id="draftTaskList"></div>
             <div class="task-add">
               <input class="input" id="newTaskInput" type="text" maxlength="80" placeholder="添加一个任务，按回车确认" aria-label="新任务标题" autocomplete="off">
@@ -3648,6 +3737,21 @@ function openProjectModal(id) {
   );
   if (dialog) {
     renderProjectTaskRows();
+    if (taskId) {
+      const row = [...dialog.querySelectorAll('.task-row')].find(
+        (item) => item.dataset.taskId === taskId,
+      );
+      if (!row) {
+        toast('任务不存在，可能已经被删除。', 'danger');
+      } else {
+        row.classList.add('is-target');
+        if (typeof row.scrollIntoView === 'function') {
+          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        const titleInput = row.querySelector('.task-title-input');
+        if (titleInput) titleInput.focus({ preventScroll: true });
+      }
+    }
     dialog.addEventListener('close', () => {
       projectLocationToken += 1;
       projectLocating = false;
@@ -5752,6 +5856,20 @@ function openSettingsModal() {
             </div>
           </section>
           <section class="settings-section">
+            <h3 class="settings-heading">${icon(state.settings.theme === 'dark' ? 'moon' : 'sun', 17)} 外观</h3>
+            <p class="settings-desc">浅色适合白天，深色在晚上更柔和。选择会立即应用并记住。</p>
+            <div class="theme-options" role="group" aria-label="外观主题">
+              <button class="theme-option${state.settings.theme === 'dark' ? '' : ' is-active'}" type="button" data-action="set-theme" data-theme-choice="light" aria-pressed="${state.settings.theme === 'dark' ? 'false' : 'true'}">
+                <span class="theme-option-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="theme-option-copy"><strong>浅色 · 清岚</strong><small>米白纸面、墨绿主色，白天清爽柔和</small></span>
+              </button>
+              <button class="theme-option${state.settings.theme === 'dark' ? ' is-active' : ''}" type="button" data-action="set-theme" data-theme-choice="dark" aria-pressed="${state.settings.theme === 'dark' ? 'true' : 'false'}">
+                <span class="theme-option-preview theme-preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="theme-option-copy"><strong>深色 · 夜岚</strong><small>低亮墨绿底，夜间专注不刺眼</small></span>
+              </button>
+            </div>
+          </section>
+          <section class="settings-section">
             <h3 class="settings-heading">${icon('cloud-sun', 17)} 天气</h3>
             <p class="settings-desc">总览显示今天和未来几天的天气，数据来自 Open-Meteo。城市留空时默认显示北京；首次打开且未设置城市时会先尝试按当前位置显示当地天气。</p>
             <div class="field" data-field="weatherCity">
@@ -6114,10 +6232,22 @@ async function handleImportFile(input) {
 }
 
 /* ---------- Global search ---------- */
-function paletteItem({ action, kind = '', id = '', target = '', iconName, title, meta, side = '' }) {
+function paletteItem({
+  action,
+  kind = '',
+  id = '',
+  target = '',
+  projectId = '',
+  iconName,
+  title,
+  meta,
+  side = '',
+}) {
   return `<button class="palette-item" type="button" data-action="${action}" ${
     kind ? `data-kind="${kind}"` : ''
-  } ${id ? `data-id="${esc(id)}"` : ''} ${target ? `data-target="${target}"` : ''}>
+  } ${id ? `data-id="${esc(id)}"` : ''} ${projectId ? `data-project-id="${esc(projectId)}"` : ''} ${
+    target ? `data-target="${target}"` : ''
+  }>
     <span class="palette-item-icon">${icon(iconName, 16)}</span>
     <span class="palette-item-body"><span class="palette-item-title">${esc(
       title,
@@ -6180,23 +6310,52 @@ function renderPaletteResults() {
         }),
       ],
     });
-    const upcoming = state.events
+    const upcomingEvents = state.events
       .filter((event) => !event.done && event.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+      .map((event) => ({
+        kind: 'event',
+        date: event.date,
+        event,
+      }));
+    const upcomingTasks = state.projects.flatMap((project) =>
+      (project.tasks || [])
+        .filter((task) => !task.done && (task.endDate || task.startDate || '') >= today)
+        .map((task) => ({
+          kind: 'task',
+          date: task.startDate || task.endDate,
+          project,
+          task,
+        })),
+    );
+    const upcoming = [...upcomingEvents, ...upcomingTasks]
+      .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 5);
     if (upcoming.length) {
       groups.push({
         title: '近期日程',
-        items: upcoming.map((event) =>
-          paletteItem({
+        items: upcoming.map((entry) => {
+          if (entry.kind === 'task') {
+            const { task, project } = entry;
+            return paletteItem({
+              action: 'palette-open',
+              kind: 'task',
+              id: task.id,
+              projectId: project.id,
+              iconName: 'check-circle',
+              title: task.title,
+              meta: `待办 · ${project.name} · ${taskDateText(task)}`,
+            });
+          }
+          const event = entry.event;
+          return paletteItem({
             action: 'palette-open',
             kind: 'event',
             id: event.id,
             iconName: 'calendar',
             title: event.title,
             meta: `${fullDateLabel(event.date)} · ${eventTimeText(event)}`,
-          }),
-        ),
+          });
+        }),
       });
     }
     const recent = [...state.transactions]
@@ -6257,14 +6416,43 @@ function renderPaletteResults() {
         ),
       });
     }
-    const events = state.events
+    const eventMatches = state.events
       .filter((event) => `${event.title} ${event.note}`.toLowerCase().includes(query))
-      .sort((a, b) => b.date.localeCompare(a.date) || a.start.localeCompare(b.start))
+      .map((event) => ({
+        kind: 'event',
+        date: event.date,
+        event,
+      }));
+    const taskMatches = state.projects.flatMap((project) =>
+      (project.tasks || [])
+        .filter((task) => String(task.title || '').toLowerCase().includes(query))
+        .map((task) => ({
+          kind: 'task',
+          date: task.startDate || task.endDate || '',
+          project,
+          task,
+        })),
+    );
+    const scheduleMatches = [...eventMatches, ...taskMatches]
+      .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5);
-    if (events.length) {
+    if (scheduleMatches.length) {
       groups.push({
         title: '日程',
-        items: events.map((event) => {
+        items: scheduleMatches.map((entry) => {
+          if (entry.kind === 'task') {
+            const { task, project } = entry;
+            return paletteItem({
+              action: 'palette-open',
+              kind: 'task',
+              id: task.id,
+              projectId: project.id,
+              iconName: 'check-circle',
+              title: task.title,
+              meta: `待办 · ${project.name} · ${taskDateText(task)}`,
+            });
+          }
+          const event = entry.event;
           const project = event.projectId ? projectById(event.projectId) : null;
           return paletteItem({
             action: 'palette-open',
@@ -6427,6 +6615,12 @@ const actions = {
   'open-settings'() {
     openSettingsModal();
   },
+  'toggle-theme'() {
+    toggleTheme();
+  },
+  'set-theme'(el) {
+    setTheme(el.dataset.themeChoice);
+  },
   'sync-login'() {
     syncAccountAction('login');
   },
@@ -6521,6 +6715,24 @@ const actions = {
     event.done = !event.done;
     event.completedAt = event.done ? Date.now() : null;
     if (event.done) burstSparkles(el);
+    commit();
+  },
+  'edit-task'(el) {
+    const projectId = el.dataset.projectId || '';
+    const project = projectById(projectId);
+    if (!project) {
+      toast('项目不存在，可能已经被删除。', 'danger');
+      return;
+    }
+    openProjectModal(projectId, { taskId: el.dataset.taskId || '' });
+  },
+  'toggle-task'(el) {
+    const project = projectById(el.dataset.projectId);
+    const task = project?.tasks?.find((item) => item.id === el.dataset.taskId);
+    if (!task) return;
+    task.done = !task.done;
+    task.completedAt = task.done ? Date.now() : null;
+    if (task.done) burstSparkles(el);
     commit();
   },
   'delete-event'(el) {
@@ -6854,6 +7066,7 @@ const actions = {
     const { kind, id } = el.dataset;
     if (kind === 'event') openEventModal(id);
     else if (kind === 'project') openProjectModal(id);
+    else if (kind === 'task') openProjectModal(el.dataset.projectId, { taskId: id });
     else if (kind === 'transaction') openTransactionModal(id);
     else if (kind === 'note') openNoteModal(id);
   },

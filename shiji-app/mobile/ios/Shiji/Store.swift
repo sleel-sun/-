@@ -275,6 +275,20 @@ final class Store: ObservableObject {
         }
     }
 
+    /// 勾选一条安排：待办更新任务完成状态，事件更新事件完成状态。
+    func toggleScheduleItem(_ item: ScheduleItem) {
+        switch item.kind {
+        case .task:
+            if let projectId = item.projectId, let taskId = item.taskId {
+                toggleTask(projectId: projectId, taskId: taskId)
+            }
+        case .event:
+            if let eventId = item.eventId {
+                toggleEventDone(eventId)
+            }
+        }
+    }
+
     // MARK: - 账目
 
     func upsertTransaction(_ transaction: TransactionItem) {
@@ -329,6 +343,13 @@ final class Store: ObservableObject {
 
     func updateSettings(_ mutate: (inout AppSettings) -> Void) {
         commit { s in mutate(&s.settings) }
+    }
+
+    /// 切换外观：只接受 light / dark（不跟随系统），变更即写入并持久化。
+    func setTheme(_ theme: String) {
+        let next = theme == "dark" ? "dark" : "light"
+        guard next != state.settings.theme else { return }
+        updateSettings { $0.theme = next }
     }
 
     func setMonthlyBudget(_ value: Double) {

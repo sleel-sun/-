@@ -15,6 +15,7 @@ import {
   emptyState,
   eventEndAt,
   eventsOn,
+  scheduleOn,
   formatDateRange,
   buildGanttLayout,
   isDateStr,
@@ -211,7 +212,7 @@ test('project stats identify overdue and over-budget projects', () => {
     version: 1,
     settings: { monthlyBudget: 0, theme: 'light' },
     projects: [
-      { id: 'p1', name: '超支', description: '', color: '#146356', status: 'active', budget: 100, startDate: '2026-12-01', endDate: '2026-12-10', tasks: [], createdAt: 1 },
+      { id: 'p1', name: '超支', description: '', color: '#3c6353', status: 'active', budget: 100, startDate: '2026-12-01', endDate: '2026-12-10', tasks: [], createdAt: 1 },
     ],
     events: [],
     transactions: [
@@ -538,4 +539,103 @@ test('buildGanttLayout keeps today visible and enforces a minimum span', () => {
   assert.ok(future.end >= '2027-03-02');
   assert.ok(future.totalDays >= 49);
   assert.equal(future.days[future.todayOffset].isToday, true);
+});
+
+
+test('scheduleOn merges events and dated tasks with the agreed order and no mutation', () => {
+  const state = {
+    events: [
+      { id: 'e1', title: '晨会', date: '2026-12-25', start: '09:00', end: '10:00', allDay: false, done: false, createdAt: 1 },
+      { id: 'e2', title: '元旦', date: '2026-12-25', start: '00:00', end: '23:59', allDay: true, done: false, createdAt: 2 },
+      { id: 'e3', title: '午餐', date: '2026-12-25', start: '12:00', end: '13:00', allDay: false, done: false, createdAt: 3 },
+    ],
+    projects: [
+      {
+        id: 'p1',
+        name: '项目',
+        createdAt: 100,
+        tasks: [
+          { id: 't1', title: '写方案', done: false, completedAt: null, startDate: '2026-12-25', endDate: '2026-12-26' },
+          { id: 't2', title: '无日期', done: false, completedAt: null, startDate: null, endDate: null },
+        ],
+      },
+      {
+        id: 'p2',
+        name: '另一项目',
+        createdAt: 200,
+        tasks: [
+          { id: 't3', title: '买菜', done: true, completedAt: 1700000000000, startDate: '2026-12-26', endDate: null },
+        ],
+      },
+    ],
+  };
+  const snapshot = JSON.stringify(state);
+  const items = scheduleOn(state, '2026-12-25');
+  assert.equal(JSON.stringify(state), snapshot, 'scheduleOn must not mutate state');
+  assert.deepEqual(
+    items.map((item) => [item.kind, item.id, item.title, item.date]),
+    [
+      ['event', 'e2', '元旦', '2026-12-25'],
+      ['task', 'task:p1:t1', '写方案', '2026-12-25'],
+      ['event', 'e1', '晨会', '2026-12-25'],
+      ['event', 'e3', '午餐', '2026-12-25'],
+    ],
+  );
+  const task = items.find((item) => item.kind === 'task');
+  assert.equal(task.allDay, true);
+  assert.equal(task.start, '00:00');
+  assert.equal(task.end, '23:59');
+  assert.equal(task.reminder, null);
+  assert.equal(task.projectId, 'p1');
+  assert.equal(task.note, '');
+  assert.equal(task.eventId, null);
+  assert.equal(task.taskId, 't1');
+  assert.equal(task.createdAt, 100);
+  assert.equal(task.done, false);
+  assert.equal(task.completedAt, null);
+
+  // eventsOn keeps its original semantics: only events.
+  assert.deepEqual(
+    eventsOn(state, '2026-12-25').map((event) => event.id),
+    ['e2', 'e1', 'e3'],
+  );
+});
+
+test('scheduleOn spans multi-day tasks inclusively and skips undated tasks', () => {
+  const state = {
+    events: [],
+    projects: [
+      {
+        id: 'p1',
+        name: '项目',
+        createdAt: 100,
+        tasks: [
+          { id: 't1', title: '跨天任务', done: false, completedAt: null, startDate: '2026-12-25', endDate: '2026-12-27' },
+          { id: 't2', title: '单边任务', done: false, completedAt: null, startDate: '2026-12-26', endDate: null },
+          { id: 't3', title: '无日期', done: false, completedAt: null, startDate: null, endDate: null },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(
+    scheduleOn(state, '2026-12-25').map((item) => item.taskId),
+    ['t1'],
+  );
+  assert.deepEqual(
+    scheduleOn(state, '2026-12-26').map((item) => item.taskId),
+    ['t2', 't1'],
+  );
+  assert.deepEqual(
+    scheduleOn(state, '2026-12-27').map((item) => item.taskId),
+    ['t1'],
+  );
+  assert.deepEqual(scheduleOn(state, '2026-12-24'), []);
+  assert.deepEqual(scheduleOn(state, '2026-12-28'), []);
+  assert.deepEqual(scheduleOn({ events: [], projects: [] }, '2026-12-26'), []);
+  // A completed task stays visible in the schedule, marked done.
+  state.projects[0].tasks[0].done = true;
+  state.projects[0].tasks[0].completedAt = 1700000000000;
+  const doneItem = scheduleOn(state, '2026-12-25').find((item) => item.taskId === 't1');
+  assert.equal(doneItem.done, true);
+  assert.equal(doneItem.completedAt, 1700000000000);
 });

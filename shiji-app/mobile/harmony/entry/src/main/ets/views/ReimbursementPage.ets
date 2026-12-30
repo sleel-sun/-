@@ -19,6 +19,7 @@ import {
 
 @Component
 export struct ReimbursementPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop projectId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
 
@@ -159,11 +160,11 @@ export struct ReimbursementPage {
           Text('项目')
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
           Blank()
           Text(this.projectFilter === '' ? '全部项目' : this.projectName())
             .fontSize(FONT_SM)
-            .fontColor(colors().primary)
+            .fontColor(colors(this.theme).primary)
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
@@ -196,12 +197,12 @@ export struct ReimbursementPage {
           Text('月份')
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .width(44)
           Row() {
             Text('‹')
               .fontSize(FONT_XL)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .width(36)
               .height(36)
               .textAlign(TextAlign.Center)
@@ -209,12 +210,12 @@ export struct ReimbursementPage {
             Text(monthLabel(this.monthValue()))
               .fontSize(FONT_MD)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .textAlign(TextAlign.Center)
               .layoutWeight(1)
             Text('›')
               .fontSize(FONT_XL)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .width(36)
               .height(36)
               .textAlign(TextAlign.Center)
@@ -228,7 +229,7 @@ export struct ReimbursementPage {
 
         Text(`统计范围：${this.rangeText()}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .width('100%')
           .margin({ top: SPACE_XS })
       }
@@ -238,20 +239,20 @@ export struct ReimbursementPage {
 
   @Builder
   summaryCard() {
-    Card({ cardPadding: SPACE_LG, bg: colors().primarySoft }) {
+    Card({ cardPadding: SPACE_LG, bg: colors(this.theme).primarySoft }) {
       Column() {
         Text('报销合计')
           .fontSize(FONT_XS)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().primary)
+          .fontColor(colors(this.theme).primary)
         Text(formatMoney(this.summary().total))
           .fontSize(FONT_XL)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .margin({ top: SPACE_XS })
         Text(`共 ${this.summary().count} 笔支出 · ${this.rangeText()}`)
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .margin({ top: SPACE_XS })
         Row({ space: SPACE_MD }) {
           Column() {
@@ -288,19 +289,19 @@ export struct ReimbursementPage {
     Row() {
       Text('日期')
         .fontSize(FONT_XS)
-        .fontColor(colors().muted2)
+        .fontColor(colors(this.theme).muted2)
         .width(48)
       Text('分类')
         .fontSize(FONT_XS)
-        .fontColor(colors().muted2)
+        .fontColor(colors(this.theme).muted2)
         .width(44)
       Text('备注 / 标签')
         .fontSize(FONT_XS)
-        .fontColor(colors().muted2)
+        .fontColor(colors(this.theme).muted2)
         .layoutWeight(1)
       Text('金额')
         .fontSize(FONT_XS)
-        .fontColor(colors().muted2)
+        .fontColor(colors(this.theme).muted2)
         .width(78)
         .textAlign(TextAlign.End)
     }
@@ -315,12 +316,12 @@ export struct ReimbursementPage {
       Row() {
         Text(this.shortDate(row.date))
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .width(48)
         Text(categoryMeta(row.category).label)
           .fontSize(FONT_SM)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width(44)
@@ -328,14 +329,14 @@ export struct ReimbursementPage {
           if (row.note !== '') {
             Text(row.note)
               .fontSize(FONT_SM)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
           if (row.tags.length > 0) {
             Text(this.tagsText(row.tags))
               .fontSize(FONT_XS)
-              .fontColor(colors().accent)
+              .fontColor(colors(this.theme).accent)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: row.note !== '' ? 2 : 0 })
@@ -343,7 +344,7 @@ export struct ReimbursementPage {
           if (row.attachments.length > 0) {
             Text(`附件：${row.attachments.join('、')}`)
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: row.note !== '' || row.tags.length > 0 ? 2 : 0 })
@@ -351,7 +352,7 @@ export struct ReimbursementPage {
           if (row.note === '' && row.tags.length === 0 && row.attachments.length === 0) {
             Text('—')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
           }
         }
         .layoutWeight(1)
@@ -361,7 +362,7 @@ export struct ReimbursementPage {
         Text(formatMoney(row.amount))
           .fontSize(FONT_SM)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .width(78)
           .textAlign(TextAlign.End)
       }
@@ -371,7 +372,7 @@ export struct ReimbursementPage {
       if (this.projectFilter === '' && row.project !== '') {
         Text(`项目：${row.project}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .width('100%')
           .margin({ top: SPACE_XS })
       }
@@ -396,10 +397,10 @@ export struct ReimbursementPage {
             Text('所选范围内没有符合条件的支出')
               .fontSize(FONT_MD)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
             Text('换一个项目或月份试试，或者先记一笔带项目和标签的支出。')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .textAlign(TextAlign.Center)
               .margin({ top: SPACE_XS })
             Row() {
@@ -435,12 +436,12 @@ export struct ReimbursementPage {
               Text(`合计（${this.summary().count} 笔）`)
                 .fontSize(FONT_SM)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .layoutWeight(1)
               Text(formatMoney(this.summary().total))
                 .fontSize(FONT_MD)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(colors().primary)
+                .fontColor(colors(this.theme).primary)
             }
             .width('100%')
             .padding({ top: SPACE_MD })
@@ -476,12 +477,12 @@ export struct ReimbursementPage {
               Row() {
                 Text(this.errorMsg)
                   .fontSize(FONT_SM)
-                  .fontColor(colors().red)
+                  .fontColor(colors(this.theme).red)
                   .layoutWeight(1)
               }
               .width('100%')
               .padding(SPACE_MD)
-              .backgroundColor(colors().bgSoft)
+              .backgroundColor(colors(this.theme).bgSoft)
               .borderRadius(RADIUS_SM)
               .margin({ top: SPACE_MD })
             }
@@ -494,7 +495,7 @@ export struct ReimbursementPage {
 
             Text('导出的 CSV 已带 UTF-8 BOM 与 CRLF 换行，可直接用 Excel 打开；文件保存在应用沙箱的 files 目录里。')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .lineHeight(FONT_XS + 8)
               .width('100%')
               .margin({ top: SPACE_LG })
@@ -511,6 +512,6 @@ export struct ReimbursementPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

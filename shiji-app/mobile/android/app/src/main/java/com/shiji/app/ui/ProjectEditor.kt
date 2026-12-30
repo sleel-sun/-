@@ -38,6 +38,7 @@ import com.shiji.app.Project
 import com.shiji.app.Task
 import com.shiji.app.formatDateRange
 import com.shiji.app.isValidDate
+import com.shiji.app.nextTaskRange
 import com.shiji.app.roundMoney
 import com.shiji.app.shijiColors
 import com.shiji.app.todayStr
@@ -290,7 +291,7 @@ private fun ColorSwatch(hex: String, selected: Boolean, onClick: () -> Unit) {
                 Icon(
                     Icons.Rounded.Check,
                     contentDescription = "已选颜色",
-                    tint = androidx.compose.ui.graphics.Color.White,
+                    tint = com.shiji.app.BrandPaper,
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -300,7 +301,9 @@ private fun ColorSwatch(hex: String, selected: Boolean, onClick: () -> Unit) {
 
 /**
  * 新建 / 编辑项目任务。
- * 起止日期都可留空；只填一端时按任务规则对齐（只填开始→结束=开始；只填结束→开始=结束）。
+ * 新建任务默认用 nextTaskRange 自动排期（接在项目内最后任务之后、默认 2 天），
+ * 编辑保持原值；起止日期都可留空，留空的任务不进入日程。只填一端时按任务规则对齐
+ * （只填开始→结束=开始；只填结束→开始=结束）。
  */
 @Composable
 fun TaskEditorSheet(
@@ -313,10 +316,14 @@ fun TaskEditorSheet(
     val context = LocalContext.current
     val project = remember(projectId, state.projects) { state.projects.firstOrNull { it.id == projectId } }
     val existing = remember(projectId, taskId, project) { taskId?.let { id -> project?.tasks?.firstOrNull { it.id == id } } }
+    // 新建任务默认接在项目内最后任务之后自动排期，保证刚加的待办立刻出现在总览/日历；
+    // 编辑旧任务保持原值（包括原本未排期的任务），用户仍可手动清空日期。
+    val defaultRange = remember(project) { project?.let { nextTaskRange(it) } }
+    val isNewTask = taskId == null
 
     var title by remember(taskId) { mutableStateOf(existing?.title ?: "") }
-    var startDate by remember(taskId) { mutableStateOf(existing?.startDate) }
-    var endDate by remember(taskId) { mutableStateOf(existing?.endDate) }
+    var startDate by remember(taskId) { mutableStateOf(if (isNewTask) defaultRange?.first else existing?.startDate) }
+    var endDate by remember(taskId) { mutableStateOf(if (isNewTask) defaultRange?.second else existing?.endDate) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showDelete by remember { mutableStateOf(false) }
 
@@ -368,7 +375,14 @@ fun TaskEditorSheet(
             }
             current.copy(projects = current.projects.map { if (it.id == target.id) it.copy(tasks = tasks) else it })
         }
-        toast(context, if (existing != null) "任务已更新" else "任务已添加")
+        toast(
+            context,
+            when {
+                existing != null -> "任务已更新"
+                finalStart != null -> "任务已添加，已排入日程"
+                else -> "任务已添加"
+            },
+        )
         onClose()
     }
 
@@ -428,11 +442,11 @@ fun TaskEditorSheet(
         Spacer(Modifier.height(4.dp))
         HintText(
             if (startDate == null && endDate == null) {
-                "不填日期也可以先记下任务；填了日期才会出现在项目甘特图里。"
+                "不填日期也可以先记下任务；留空不会进入总览与日历的当天安排，填上起止日期后会自动出现在日程里。"
             } else {
                 "当前任务周期：${
                     if (startDate != null && endDate != null) formatDateRange(startDate, endDate) else "只填了一端，保存时会自动对齐"
-                }"
+                }；按起止日期自动出现在总览与日历的当天安排里。"
             },
         )
 

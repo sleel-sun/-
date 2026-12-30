@@ -35,15 +35,18 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -88,11 +91,13 @@ import com.shiji.app.AppStore
 import com.shiji.app.DEFAULT_PLACE_NAME
 import com.shiji.app.REMINDER_OPTIONS
 import com.shiji.app.RemindersPermission
+import com.shiji.app.ShijiColors
 import com.shiji.app.SyncSession
 import com.shiji.app.WeatherService
 import com.shiji.app.WeatherException
 import com.shiji.app.roundMoney
 import com.shiji.app.shijiColors
+import com.shiji.app.shijiPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -125,6 +130,7 @@ fun SettingsScreen(
                     .navigationBarsPadding()
                     .padding(bottom = OverlayBottomPadding()),
             ) {
+                AppearanceSection(store = store, theme = state.settings.theme)
                 ScheduleSection(state = state, store = store)
                 WeatherSection(state = state, store = store)
                 AiSection(state = state, store = store)
@@ -149,6 +155,190 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+}
+
+/* ---------- 外观 ---------- */
+
+@Composable
+private fun AppearanceSection(store: AppStore, theme: String) {
+    val c = shijiColors()
+    val current = if (theme == "dark") "dark" else "light"
+
+    SectionHeader(
+        index = "01",
+        title = "外观",
+        trailing = { Icon(Icons.Rounded.Palette, contentDescription = null, tint = c.muted2, modifier = Modifier.size(16.dp)) },
+    )
+    SectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ThemeOptionCard(
+                label = "浅色 · 清岚",
+                caption = "米白纸面 · 墨绿主色\n白天清爽柔和",
+                icon = Icons.Rounded.LightMode,
+                palette = shijiPalette("light"),
+                selected = current == "light",
+                onClick = { store.update { it.copy(settings = it.settings.copy(theme = "light")) } },
+                modifier = Modifier.weight(1f),
+            )
+            ThemeOptionCard(
+                label = "深色 · 夜岚",
+                caption = "低亮墨绿底\n夜间专注不刺眼",
+                icon = Icons.Rounded.DarkMode,
+                palette = shijiPalette("dark"),
+                selected = current == "dark",
+                onClick = { store.update { it.copy(settings = it.settings.copy(theme = "dark")) } },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        HintText("点选即生效并保存；主题只由这里决定，不跟随系统深浅色自动切换。")
+    }
+}
+
+/** 外观主题卡片：半幅宽，缩略图始终展示该选项自己的配色，不随当前主题变化。 */
+@Composable
+private fun ThemeOptionCard(
+    label: String,
+    caption: String,
+    icon: ImageVector,
+    palette: ShijiColors,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = shijiColors()
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) c.primarySoft else c.surface)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) c.primary else c.line, shape)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(10.dp),
+    ) {
+        // 缩略预览：底 → 顶栏（品牌方块 + 墨线 + 陶色圆点）→ 卡片 → 双色进度条
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(86.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(palette.bg)
+                .padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(12.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(palette.primary),
+                )
+                Spacer(Modifier.width(5.dp))
+                Box(
+                    Modifier
+                        .width(28.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.ink.copy(alpha = 0.55f)),
+                )
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.line, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 7.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .width(24.dp)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(palette.primary),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Box(
+                        Modifier
+                            .width(34.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(palette.bgSoft),
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(palette.primary),
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(palette.surface),
+                )
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (selected) c.primary else c.muted,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) c.primary else c.ink,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = "已选中",
+                    tint = c.primary,
+                    modifier = Modifier.size(17.dp),
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .border(1.2.dp, c.lineStrong, CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = caption,
+            fontSize = 10.5.sp,
+            lineHeight = 15.sp,
+            color = c.muted,
+            modifier = Modifier.padding(start = 21.dp),
+        )
+        Spacer(Modifier.height(2.dp))
     }
 }
 

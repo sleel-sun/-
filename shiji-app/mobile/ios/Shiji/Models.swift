@@ -70,7 +70,7 @@ enum ShijiConst {
     static let stateVersion = 1
     static let expenseCategories = ["餐饮", "交通", "居住", "购物", "娱乐", "医疗", "学习", "其他"]
     static let incomeCategories = ["工资", "奖金", "理财", "兼职", "其他收入"]
-    static let projectColors = ["#6B442A", "#B56235", "#4A708A", "#5C7F60", "#A57A3C", "#86657D"]
+    static let projectColors = ["#4a7663", "#a86045", "#4a7288", "#4b7f62", "#8a6e3a", "#776a96"]
     static let projectStatuses = ["active", "paused", "done"]
     static let noteCollections = ["工作方法", "设计笔记", "读书摘录", "生活灵感"]
     static let noteMaxTitle = 120
@@ -103,7 +103,7 @@ enum ShijiConst {
     static func colorHex(_ hex: String) -> String {
         let s = hex.trimmed
         if s.count == 7, s.hasPrefix("#"), s.dropFirst().allSatisfy({ $0.isHexDigit }) { return s.uppercased() }
-        return "#6B442A"
+        return "#4a7663"
     }
 
     static func isHexColor(_ s: String) -> Bool {
@@ -871,6 +871,72 @@ enum Normalizer {
     }
 }
 
+// MARK: - 日程条目（事件 + 带日期任务派生）
+
+/// 总览/日历里的一条安排：既可能来自事件，也可能来自项目里带起止日期的待办。
+/// 任务不会写入 `state.events`，而是每次按 `[startDate, endDate]` 派生，
+/// 因此修改任务或项目后所有界面立即一致，持久化与同步结构保持不变。
+struct ScheduleItem: Identifiable {
+    enum Kind: String {
+        case event
+        case task
+    }
+
+    let kind: Kind
+    let id: String
+    let date: String
+    let title: String
+    let allDay: Bool
+    let start: String
+    let end: String
+    let reminder: Int?
+    let projectId: String?
+    let note: String
+    let done: Bool
+    let completedAt: Int64?
+    let createdAt: Int64
+    let eventId: String?
+    let taskId: String?
+
+    var isTask: Bool { kind == .task }
+
+    init(event: EventItem) {
+        kind = .event
+        id = event.id
+        date = event.date
+        title = event.title
+        allDay = event.allDay
+        start = event.start
+        end = event.end
+        reminder = event.reminder
+        projectId = event.projectId
+        note = event.note
+        done = event.done
+        completedAt = event.completedAt
+        createdAt = event.createdAt
+        eventId = event.id
+        taskId = nil
+    }
+
+    init(project: Project, task: ProjectTask, date: String) {
+        kind = .task
+        id = "task:\(project.id):\(task.id)"
+        self.date = date
+        title = task.title
+        allDay = true
+        start = "00:00"
+        end = "23:59"
+        reminder = nil
+        projectId = project.id
+        note = ""
+        done = task.done
+        completedAt = task.completedAt
+        createdAt = project.createdAt
+        eventId = nil
+        taskId = task.id
+    }
+}
+
 // MARK: - 派生计算（与 Web 版一致）
 
 enum Metrics {
@@ -931,6 +997,88 @@ enum Metrics {
         sortedEvents(events, on: date)
     }
 
+    /// 任务在日程里的起止日期（与 Web `taskDateBounds` 一致）：只有一端则按单日，两端都缺则不排期。
+    static func taskDateBounds(_ task: ProjectTask) -> (start: String, end: String)? {
+        let rawStart = task.startDate ?? ""
+        let rawEnd = task.endDate ?? ""
+        let s = DateUtils.isDateStr(rawStart) ? rawStart : ""
+        let e = DateUtils.isDateStr(rawEnd) ? rawEnd : ""
+        if s.isEmpty && e.isEmpty { return nil }
+        let start = s.isEmpty ? e : s
+        let end = e.isEmpty ? s : e
+        return (start, end < start ? start : end)
+    }
+
+    /// 某一天的安排（事件 + 覆盖该日的项目任务），只读派生，不修改 `state`。
+    static func scheduleOn(_ state: AppState, on date: String) -> [ScheduleItem] {
+        var items: [ScheduleItem] = []
+        for event in state.events where event.date == date {
+            items.append(ScheduleItem(event: event))
+        }
+        for project in state.projects {
+            for task in project.tasks {
+                guard let bounds = taskDateBounds(task),
+                      date >= bounds.start, date <= bounds.end else { continue }
+                items.append(ScheduleItem(project: project, task: task, date: date))
+            }
+        }
+        return sortScheduleItems(items)
+    }
+
+    /// `[start, end]` 日期区间内的安排总数（事件按日期，任务按覆盖天数）。
+    static func scheduleCount(_ state: AppState, from start: String, to end: String) -> Int {
+        guard start <= end else { return 0 }
+        var count = state.events.filter { $0.date >= start && $0.date <= end }.count
+        for project in state.projects {
+            for task in project.tasks {
+                guard let bounds = taskDateBounds(task) else { continue }
+                let s = max(bounds.start, start)
+                let e = min(bounds.end, end)
+                if s <= e, let days = DateUtils.diffDays(s, e) {
+                    count += days + 1
+                }
+            }
+        }
+        return count
+    }
+
+    /// 从 `startDate` 起 N 天内的安排；跨天任务只按窗口内首次出现日列一次（与 Web `scheduleUpcoming` 对齐）。
+    static func scheduleUpcoming(_ state: AppState, from startDate: String, days: Int = 7) -> [ScheduleItem] {
+        let safeDays = max(1, min(days, 366))
+        var seenTasks = Set<String>()
+        var items: [ScheduleItem] = []
+        for offset in 0..<safeDays {
+            let date = DateUtils.addDays(startDate, offset)
+            for item in scheduleOn(state, on: date) {
+                if item.isTask {
+                    if seenTasks.contains(item.id) { continue }
+                    seenTasks.insert(item.id)
+                }
+                items.append(item)
+            }
+        }
+        return items
+    }
+
+    /// 统一排序：全天事件 → 待办 → 定时事件；组内按标题本地化比较，定时事件先按开始时间，再按 id 稳定收尾。
+    static func sortScheduleItems(_ items: [ScheduleItem]) -> [ScheduleItem] {
+        let locale = Locale(identifier: "zh_CN")
+        return items.sorted { a, b in
+            let ga = scheduleGroup(a)
+            let gb = scheduleGroup(b)
+            if ga != gb { return ga < gb }
+            if ga == 2, a.start != b.start { return a.start < b.start }
+            let titleOrder = a.title.compare(b.title, options: [], range: nil, locale: locale)
+            if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+            return a.id < b.id
+        }
+    }
+
+    private static func scheduleGroup(_ item: ScheduleItem) -> Int {
+        if item.kind == .task { return 1 }
+        return item.allDay ? 0 : 2
+    }
+
     static func transactionsOn(_ transactions: [TransactionItem], date: String) -> [TransactionItem] {
         transactions.filter { $0.date == date }.sorted { a, b in
             if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
@@ -950,22 +1098,31 @@ enum Metrics {
         }
     }
 
-    /// 新任务默认排期：接在项目里最后一个已排期任务的次日，夹在项目周期内。
+    /// 新任务默认排期（与 Web / Android / Harmony 的 `nextTaskRange` 契约一致）：
+    /// 接在项目内最后一个已排期任务之后，默认 2 天，并夹在项目周期内；
+    /// 项目未设置周期时退回今天单日，保证新任务总能出现在总览 / 日历。
     static func nextTaskRange(project: Project) -> (start: String, end: String) {
-        let today = DateUtils.todayStr()
-        let anchor = max(today, project.startDate)
-        var cursor: String? = nil
-        for t in project.tasks {
-            if let e = t.endDate, DateUtils.isDateStr(e) {
-                if let c = cursor { cursor = max(c, e) } else { cursor = e }
-            }
+        let hasStart = DateUtils.isDateStr(project.startDate)
+        let hasEnd = DateUtils.isDateStr(project.endDate)
+        guard hasStart || hasEnd else {
+            let today = DateUtils.todayStr()
+            return (today, today)
         }
-        var start = cursor.map { DateUtils.addDays($0, 1) } ?? DateUtils.addDays(anchor, 1)
-        if start < project.startDate { start = project.startDate }
-        if start > project.endDate { start = project.endDate }
-        var end = DateUtils.addDays(start, 2)
-        if end > project.endDate { end = project.endDate }
-        return (start, end)
+        let projectStart = hasStart ? project.startDate : project.endDate
+        let rawEnd = hasEnd ? project.endDate : project.startDate
+        let projectEnd = rawEnd < projectStart ? projectStart : rawEnd
+        var cursor = projectStart
+        for t in project.tasks {
+            guard let bounds = taskDateBounds(t) else { continue }
+            let next = DateUtils.addDays(bounds.end, 1)
+            if next > cursor { cursor = next }
+        }
+        if cursor > projectEnd {
+            let tail = DateUtils.addDays(projectEnd, -1)
+            cursor = tail < projectStart ? projectStart : tail
+        }
+        let twoDaysLater = DateUtils.addDays(cursor, 1)
+        return (cursor, twoDaysLater > projectEnd ? projectEnd : twoDaysLater)
     }
 
     /// 快捷提示词用的工作区概览（AI 上下文）。

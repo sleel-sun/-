@@ -103,7 +103,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`[dmg] background.png ${WIDTH}×${HEIGHT}、background@2x.png ${WIDTH * 2}×${HEIGHT * 2} 已生成（时印：松墨绿方印 + 时字 + 朱砂落点）`);
+  console.log(`[dmg] background.png ${WIDTH}×${HEIGHT}、background@2x.png ${WIDTH * 2}×${HEIGHT * 2} 已生成（时印：清岚绿方印 + 时字 + 陶色落点）`);
 }
 
 main().catch((err) => {

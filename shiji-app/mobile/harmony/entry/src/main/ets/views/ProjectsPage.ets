@@ -28,6 +28,7 @@ interface FilterOption {
 // 项目列表：统计、状态筛选、搜索、项目卡、新建入口
 @Component
 export struct ProjectsPage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State query: string = '';
   @State filter: string = 'all';
@@ -163,22 +164,22 @@ export struct ProjectsPage {
 
   private statusTint(status: string): string {
     if (status === 'done') {
-      return colors().muted;
+      return colors(this.theme).muted;
     }
     if (status === 'paused') {
-      return colors().gold;
+      return colors(this.theme).gold;
     }
-    return colors().primary;
+    return colors(this.theme).primary;
   }
 
   private statusBg(status: string): string {
     if (status === 'done') {
-      return colors().bgSoft;
+      return colors(this.theme).bgSoft;
     }
     if (status === 'paused') {
-      return alpha(colors().gold, 0.13);
+      return alpha(colors(this.theme).gold, 0.13);
     }
-    return colors().primarySoft;
+    return colors(this.theme).primarySoft;
   }
 
   private statsOf(project: Project): ProjectStats {
@@ -208,7 +209,7 @@ export struct ProjectsPage {
 
   private budgetTint(project: Project): string {
     const stats: ProjectStats = this.statsOf(project);
-    return stats.budget > 0 && stats.spent > stats.budget ? colors().accent : colors().muted;
+    return stats.budget > 0 && stats.spent > stats.budget ? colors(this.theme).accent : colors(this.theme).muted;
   }
 
   private dateText(project: Project): string {
@@ -241,7 +242,7 @@ export struct ProjectsPage {
             Text(project.name)
               .fontSize(FONT_LG)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -258,7 +259,7 @@ export struct ProjectsPage {
           if (project.description !== '') {
             Text(project.description)
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: SPACE_SM })
@@ -267,11 +268,11 @@ export struct ProjectsPage {
           Row() {
             Text(`进度 ${this.progressText(project)}`)
               .fontSize(FONT_XS)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
             Blank()
             Text(this.taskText(project))
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
           }
           .width('100%')
           .margin({ top: SPACE_MD })
@@ -280,13 +281,13 @@ export struct ProjectsPage {
             .margin({ top: SPACE_XS })
 
           Row() {
-            Icon({ name: 'calendar', iconSize: 14, tint: colors().muted2 })
+            Icon({ name: 'calendar', iconSize: 14, tint: colors(this.theme).muted2 })
             Text(this.dateText(project))
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ left: SPACE_XS })
             Blank()
-            Icon({ name: 'wallet', iconSize: 14, tint: colors().muted2 })
+            Icon({ name: 'wallet', iconSize: 14, tint: colors(this.theme).muted2 })
             Text(this.budgetText(project))
               .fontSize(FONT_XS)
               .fontColor(this.budgetTint(project))
@@ -300,7 +301,7 @@ export struct ProjectsPage {
             Blank()
             Text('查看详情 →')
               .fontSize(FONT_XS)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
           }
           .width('100%')
           .margin({ top: SPACE_SM })
@@ -321,10 +322,10 @@ export struct ProjectsPage {
             Text('项目')
               .fontSize(FONT_XXL)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
             Text('把想做成的事，拆成一步一步。')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ top: SPACE_XS })
           }
           .layoutWeight(1)
@@ -333,8 +334,8 @@ export struct ProjectsPage {
           Text('＋ 新建')
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().primaryInk)
-            .backgroundColor(colors().primary)
+            .fontColor(colors(this.theme).primaryInk)
+            .backgroundColor(colors(this.theme).primary)
             .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
             .borderRadius(RADIUS_PILL)
             .onClick(() => Nav.push(new Route(Routes.projectEdit)))
@@ -361,7 +362,7 @@ export struct ProjectsPage {
               label: '预算',
               value: this.totalBudget() > 0 ? formatMoney(this.totalBudget()) : '未设',
               hint: this.budgetHint(),
-              tint: colors().blue
+              tint: colors(this.theme).blue
             })
           }
           .layoutWeight(1)

@@ -71,6 +71,29 @@ export interface EventItem {
   createdAt: number;
 }
 
+// 日程条目：事件与项目任务合并后的统一视图（只做派生，不落库、不参与同步）
+// 字段语义与 Web src/model.js / iOS / Android 的 ScheduleItem 保持一致。
+export interface ScheduleItem {
+  kind: string; // 'event' | 'task'
+  id: string; // event -> event.id；task -> `task:${projectId}:${taskId}`
+  date: string; // YYYY-MM-DD，条目所在日
+  title: string;
+  allDay: boolean; // task 恒为 true
+  start: string; // task 恒为 '00:00'
+  end: string; // task 恒为 '23:59'
+  reminder: number | null; // task 恒为 null
+  projectId: string | null;
+  note: string; // task 恒为 ''
+  done: boolean;
+  completedAt: number | null;
+  createdAt: number; // event.createdAt；task 用 project.createdAt（无则 0）
+  eventId: string | null; // task 为 null
+  taskId: string | null; // event 为 null
+}
+
+export const SCHEDULE_KIND_EVENT: string = 'event';
+export const SCHEDULE_KIND_TASK: string = 'task';
+
 export interface Transaction {
   id: string;
   type: string;
@@ -145,12 +168,12 @@ export interface CategoryInfo {
 
 // 项目可选颜色（对齐 model.js PROJECT_COLORS）
 export const PROJECT_COLORS: string[] = [
-  '#6B442A',
-  '#B56235',
-  '#4A708A',
-  '#5C7F60',
-  '#A57A3C',
-  '#86657D',
+  '#4a7663',
+  '#a86045',
+  '#4a7288',
+  '#4b7f62',
+  '#8a6e3a',
+  '#776a96',
 ];
 
 export const PROJECT_STATUS_ACTIVE: string = 'active';
@@ -191,17 +214,17 @@ export const NOTE_SORT_OPTIONS: StatusOption[] = [
 
 // 账目类别元信息（颜色 + 图标名，对齐 model.js CATEGORY_META）
 export const CATEGORY_META: Record<string, CategoryInfo> = {
-  '餐饮': { key: '餐饮', label: '餐饮', color: '#C4772B', icon: 'utensils' },
-  '交通': { key: '交通', label: '交通', color: '#3E7C9B', icon: 'bus' },
-  '居住': { key: '居住', label: '居住', color: '#8069A3', icon: 'home' },
-  '购物': { key: '购物', label: '购物', color: '#C26182', icon: 'shopping-bag' },
-  '娱乐': { key: '娱乐', label: '娱乐', color: '#B56235', icon: 'ticket' },
-  '医疗': { key: '医疗', label: '医疗', color: '#C94A40', icon: 'heart-pulse' },
-  '学习': { key: '学习', label: '学习', color: '#2F8C8C', icon: 'book-open' },
+  '餐饮': { key: '餐饮', label: '餐饮', color: '#a86045', icon: 'utensils' },
+  '交通': { key: '交通', label: '交通', color: '#4a7288', icon: 'bus' },
+  '居住': { key: '居住', label: '居住', color: '#776a96', icon: 'home' },
+  '购物': { key: '购物', label: '购物', color: '#b06f7a', icon: 'shopping-bag' },
+  '娱乐': { key: '娱乐', label: '娱乐', color: '#a86045', icon: 'ticket' },
+  '医疗': { key: '医疗', label: '医疗', color: '#a95850', icon: 'heart-pulse' },
+  '学习': { key: '学习', label: '学习', color: '#3f7d7a', icon: 'book-open' },
   '其他': { key: '其他', label: '其他', color: '#7C857B', icon: 'more-horizontal' },
-  '工资': { key: '工资', label: '工资', color: '#2E7D55', icon: 'briefcase' },
+  '工资': { key: '工资', label: '工资', color: '#4b7f62', icon: 'briefcase' },
   '奖金': { key: '奖金', label: '奖金', color: '#B4853E', icon: 'award' },
-  '理财': { key: '理财', label: '理财', color: '#17847A', icon: 'trending-up' },
+  '理财': { key: '理财', label: '理财', color: '#3f7d7a', icon: 'trending-up' },
   '兼职': { key: '兼职', label: '兼职', color: '#5A6FA6', icon: 'clock' },
   '其他收入': { key: '其他收入', label: '其他收入', color: '#7C857B', icon: 'plus-circle' },
 };

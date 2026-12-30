@@ -62,7 +62,7 @@ function assistantActionGuide(today) {
     '可用 action 及字段：',
     '1. create_event 新增日程：title（必填）、date（YYYY-MM-DD）、start/end（HH:MM）、allDay（true/false）、reminder（提前提醒的分钟数，如 0/5/15/30/60/180/1440；用户明确提到提醒时间时按要求填写，没有提到时按工作区概览里的「新日程默认提醒」填写，用户明确说不用提醒时不填）、project（关联的项目名称，可选）、note（备注，可选）。',
     '2. create_project 新建项目：name（必填）、description、status（active/paused/done）、budget（预算，元）、startDate、endDate（YYYY-MM-DD）。',
-    '3. add_task 给项目添加任务：project（项目名称，必填）、title（任务标题，必填）、startDate、endDate（可选，YYYY-MM-DD）。',
+    '3. add_task 给项目添加任务：project（项目名称，必填）、title（任务标题，必填）、startDate、endDate（可选，YYYY-MM-DD；未给日期时系统会按项目周期自动排期，任务会自动进入日程）。',
     '4. complete_task 完成项目任务：project（项目名称，必填）、task（任务标题，必填）。',
     `5. create_transaction 账本记账：type（expense 支出 或 income 收入，必填）、amount（金额，正数，单位元，必填）、category（支出分类：${categoriesFor('expense').join('、')}；收入分类：${categoriesFor('income').join('、')}）、date（YYYY-MM-DD）、project（关联项目名称，可选）、note（备注，可选）、tags（标签数组，可选）。`,
     `规则：日期一律换算成 YYYY-MM-DD，相对日期以今天（${today || '未提供'}）为基准；金额单位是元；除新建项目外，只能使用上面列出的进行中项目名称；找不到对应的项目或任务、或信息不足时，不要生成该操作，先在正文向用户确认；每个操作都要经用户确认后才会写入，正文不要声称已经完成；对已经展示的待确认操作，如果用户只回复「确认」而没有点击卡片上的按钮，不要重复输出操作块，直接请用户点击「确认执行」；普通问答不要附操作块。`,

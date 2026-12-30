@@ -25,12 +25,8 @@ struct CalendarView: View {
 
     private var today: String { DateUtils.todayStr() }
 
-    private var eventsByDate: [String: [EventItem]] {
-        Dictionary(grouping: store.state.events, by: { $0.date })
-    }
-
-    private var selectedEvents: [EventItem] {
-        Metrics.sortedEvents(store.state.events, on: selectedDate)
+    private var selectedItems: [ScheduleItem] {
+        Metrics.scheduleOn(store.state, on: selectedDate)
     }
 
     private var selectedTransactions: [TransactionItem] {
@@ -40,13 +36,17 @@ struct CalendarView: View {
     }
 
     private var monthCount: Int {
-        let key = DateUtils.monthKey(anchor)
-        return store.state.events.filter { DateUtils.monthKey($0.date) == key }.count
+        Metrics.scheduleCount(
+            store.state,
+            from: DateUtils.startOfMonth(anchor),
+            to: DateUtils.endOfMonth(anchor)
+        )
     }
 
     private var weekEventsCount: Int {
-        let dates = Set(DateUtils.weekDates(anchor))
-        return store.state.events.filter { dates.contains($0.date) }.count
+        let dates = DateUtils.weekDates(anchor)
+        guard let first = dates.first, let last = dates.last else { return 0 }
+        return Metrics.scheduleCount(store.state, from: first, to: last)
     }
 
     private var periodTitle: String {
@@ -71,7 +71,7 @@ struct CalendarView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PageTopBar(
                     title: "日历",
-                    subtitle: "\(DateUtils.monthLabel(DateUtils.monthKey(today))) · 本月 \(store.state.events.filter { DateUtils.monthKey($0.date) == DateUtils.monthKey(today) }.count) 项日程",
+                    subtitle: "\(DateUtils.monthLabel(DateUtils.monthKey(today))) · 本月 \(Metrics.scheduleCount(store.state, from: DateUtils.startOfMonth(today), to: DateUtils.endOfMonth(today))) 项安排",
                     showsAdd: true,
                     addAccessibilityLabel: "新建日程"
                 ) {
@@ -149,7 +149,7 @@ struct CalendarView: View {
     }
 
     private var summaryText: String {
-        mode == .month ? "本月 \(monthCount) 项日程" : "本周 \(weekEventsCount) 项日程"
+        mode == .month ? "本月 \(monthCount) 项安排" : "本周 \(weekEventsCount) 项安排"
     }
 
     private func navButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -181,7 +181,6 @@ struct CalendarView: View {
 
     private var monthGrid: some View {
         let cells = DateUtils.monthCells(anchor)
-        let grouped = eventsByDate
         return VStack(spacing: 8) {
             HStack(spacing: 4) {
                 ForEach(0..<7, id: \.self) { index in
@@ -197,15 +196,15 @@ struct CalendarView: View {
             ) {
                 ForEach(cells.indices, id: \.self) { index in
                     let cell = cells[index]
-                    let dayEvents = grouped[cell.date] ?? []
+                    let dayItems = Metrics.scheduleOn(store.state, on: cell.date)
                     let lunar = LunarEngine.dayBrief(cell.date)
                     CalendarDayCell(
                         dayText: dayNumber(cell.date),
                         inMonth: cell.inMonth,
                         isToday: cell.date == today,
                         isSelected: cell.date == selectedDate,
-                        dots: dotColors(for: dayEvents),
-                        hasEvents: !dayEvents.isEmpty,
+                        dots: dotColors(for: dayItems),
+                        hasEvents: !dayItems.isEmpty,
                         lunarLabel: lunar?.shortLabel ?? "",
                         lunarTone: lunarTone(for: lunar),
                         badge: lunar?.badge ?? "",
@@ -266,14 +265,10 @@ struct CalendarView: View {
         return parts.joined(separator: "，")
     }
 
-    private func dotColors(for events: [EventItem]) -> [Color] {
-        let sorted = events.sorted { a, b in
-            if a.date != b.date { return a.date < b.date }
-            return a.createdAt < b.createdAt
-        }
-        return sorted.prefix(3).map { event in
-            if event.done { return Theme.muted2.opacity(0.55) }
-            if let project = store.project(event.projectId) {
+    private func dotColors(for items: [ScheduleItem]) -> [Color] {
+        items.prefix(3).map { item in
+            if item.done { return Theme.muted2.opacity(0.55) }
+            if let project = store.project(item.projectId) {
                 return Theme.projectColor(project.color)
             }
             return Theme.primary
@@ -331,7 +326,7 @@ struct CalendarView: View {
             }
 
             VStack(spacing: 0) {
-                if selectedEvents.isEmpty {
+                if selectedItems.isEmpty {
                     EmptyHint(
                         symbol: "calendar.badge.plus",
                         title: "这一天没有安排",
@@ -341,16 +336,16 @@ struct CalendarView: View {
                         router.newEvent(on: selectedDate)
                     }
                 } else {
-                    ForEach(selectedEvents.indices, id: \.self) { index in
-                        let event = selectedEvents[index]
-                        EventRow(
-                            event: event,
-                            projectName: store.projectName(event.projectId),
-                            projectColor: store.project(event.projectId).map { Theme.projectColor($0.color) },
-                            onToggle: { store.toggleEventDone(event.id) },
-                            onTap: { router.sheet = .eventEditor(event.id) }
+                    ForEach(selectedItems.indices, id: \.self) { index in
+                        let item = selectedItems[index]
+                        ScheduleRow(
+                            item: item,
+                            projectName: store.projectName(item.projectId),
+                            projectColor: store.project(item.projectId).map { Theme.projectColor($0.color) },
+                            onToggle: { store.toggleScheduleItem(item) },
+                            onTap: { router.openScheduleItem(item) }
                         )
-                        if index < selectedEvents.count - 1 {
+                        if index < selectedItems.count - 1 {
                             RowDivider(leading: 38)
                         }
                     }
@@ -428,9 +423,9 @@ struct CalendarView: View {
     }
 
     private var selectedSummary: String {
-        let doneCount = selectedEvents.filter { $0.done }.count
-        if selectedEvents.isEmpty { return "暂无安排" }
-        return "\(selectedEvents.count) 项日程 · 已完成 \(doneCount) 项"
+        let doneCount = selectedItems.filter { $0.done }.count
+        if selectedItems.isEmpty { return "暂无安排" }
+        return "\(selectedItems.count) 项安排 · 已完成 \(doneCount) 项"
     }
 }
 
@@ -456,7 +451,7 @@ struct CalendarDayCell: View {
     let action: () -> Void
 
     private var numberColor: Color {
-        if isToday { return Color.white }
+        if isToday { return Theme.primaryInk }
         if isSelected { return Theme.primary }
         if inMonth { return Theme.ink }
         return Theme.muted2.opacity(0.55)
@@ -547,7 +542,7 @@ struct CalendarDayCell: View {
         parts.append(inMonth ? dayText : "\(dayText)，非本月")
         if isToday { parts.append("今天") }
         if !lunarAccessibility.isEmpty { parts.append(lunarAccessibility) }
-        if hasEvents { parts.append("有 \(dots.count) 项或更多日程") }
+        if hasEvents { parts.append("有 \(dots.count) 项或更多安排") }
         return parts.joined(separator: "，")
     }
 }
@@ -560,23 +555,14 @@ struct WeekDayBlock: View {
     let date: String
     let onSelect: () -> Void
 
-    private var events: [EventItem] {
-        Metrics.sortedEvents(store.state.events, on: date)
+    private var items: [ScheduleItem] {
+        Metrics.scheduleOn(store.state, on: date)
     }
 
     private var isToday: Bool { date == DateUtils.todayStr() }
 
-    private var eventsByKey: [String: [EventItem]] {
-        Dictionary(grouping: store.state.events, by: { $0.date })
-    }
-
     var body: some View {
-        let list = eventsByKey[date] ?? []
-        let sorted = list.sorted { a, b in
-            if a.allDay != b.allDay { return a.allDay }
-            if a.start != b.start { return a.start < b.start }
-            return a.createdAt < b.createdAt
-        }
+        let dayItems = items
         let lunar = LunarEngine.dayBrief(date)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
@@ -610,13 +596,13 @@ struct WeekDayBlock: View {
                     PillLabel(text: "今天", fg: Theme.accent, bg: Theme.accentSoft, size: 10)
                 }
                 Spacer(minLength: 6)
-                if sorted.isEmpty {
+                if dayItems.isEmpty {
                     Text("无安排")
                         .font(.system(size: 11.5))
                         .foregroundColor(Theme.muted2)
                         .lineLimit(1)
                 } else {
-                    Text("\(sorted.count) 项")
+                    Text("\(dayItems.count) 项")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(Theme.muted)
                         .lineLimit(1)
@@ -636,18 +622,18 @@ struct WeekDayBlock: View {
             .contentShape(Rectangle())
             .onTapGesture { onSelect() }
 
-            if !sorted.isEmpty {
+            if !dayItems.isEmpty {
                 VStack(spacing: 0) {
-                    ForEach(sorted.indices, id: \.self) { index in
-                        let event = sorted[index]
-                        EventRow(
-                            event: event,
-                            projectName: store.projectName(event.projectId),
-                            projectColor: store.project(event.projectId).map { Theme.projectColor($0.color) },
-                            onToggle: { store.toggleEventDone(event.id) },
-                            onTap: { router.sheet = .eventEditor(event.id) }
+                    ForEach(dayItems.indices, id: \.self) { index in
+                        let item = dayItems[index]
+                        ScheduleRow(
+                            item: item,
+                            projectName: store.projectName(item.projectId),
+                            projectColor: store.project(item.projectId).map { Theme.projectColor($0.color) },
+                            onToggle: { store.toggleScheduleItem(item) },
+                            onTap: { router.openScheduleItem(item) }
                         )
-                        if index < sorted.count - 1 {
+                        if index < dayItems.count - 1 {
                             RowDivider(leading: 38)
                         }
                     }

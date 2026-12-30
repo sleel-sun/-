@@ -94,10 +94,17 @@ function trayColorHtml(svg, size) {
 }
 
 async function renderPng(browser, html, width, height, deviceScaleFactor) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
+  // 本机 Chromium 在视口小于约 50px 时 page.screenshot 会挂起（16/32px 托盘图标曾卡死）。
+  // 统一用不小于 128px 的视口渲染，再按目标尺寸 clip 出图。
+  const viewport = { width: Math.max(width, 128), height: Math.max(height, 128) };
+  const context = await browser.newContext({ viewport, deviceScaleFactor });
   const page = await context.newPage();
   await page.setContent(html, { waitUntil: 'load' });
-  const buffer = await page.screenshot({ omitBackground: true, type: 'png' });
+  const buffer = await page.screenshot({
+    omitBackground: true,
+    type: 'png',
+    clip: { x: 0, y: 0, width, height },
+  });
   await context.close();
   return buffer;
 }

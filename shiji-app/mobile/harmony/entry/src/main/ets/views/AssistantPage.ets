@@ -29,6 +29,7 @@ const QUICK_PROMPTS: string[] = [
 
 @Component
 export struct AssistantPage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State messages: ChatMessage[] = [];
   @State input: string = '';
@@ -144,22 +145,22 @@ export struct AssistantPage {
       Column() {
         Row() {
           Stack() {
-            Icon({ name: 'bot', iconSize: 20, tint: colors().primary })
+            Icon({ name: 'bot', iconSize: 20, tint: colors(this.theme).primary })
           }
           .width(40)
           .height(40)
           .borderRadius(RADIUS_MD)
-          .backgroundColor(colors().primarySoft)
+          .backgroundColor(colors(this.theme).primarySoft)
           .margin({ right: SPACE_MD })
 
           Column() {
             Text('还没有连接 AI 助手')
               .fontSize(FONT_LG)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
             Text('时迹 AI · 本机对话')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ top: 2 })
           }
           .layoutWeight(1)
@@ -170,7 +171,7 @@ export struct AssistantPage {
 
         Text('在设置里填写接口地址、模型和可选的 API Key，就能开始对话。接口地址与密钥只保存在这台手机上，不会随同步上传。')
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .lineHeight(21)
           .margin({ top: SPACE_MD })
 
@@ -192,15 +193,15 @@ export struct AssistantPage {
         Text('时迹 AI · 本机对话')
           .fontSize(FONT_XS)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().accent)
+          .fontColor(colors(this.theme).accent)
         Text('把散落的念头，理成今天的下一步。')
           .fontSize(FONT_LG)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .margin({ top: SPACE_SM })
         Text('我可以帮你安排时间、整理笔记，也能总结这个月的花销、看看项目进度。点下面的快捷问题，或者直接输入。')
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .lineHeight(21)
           .margin({ top: SPACE_SM })
       }
@@ -215,7 +216,7 @@ export struct AssistantPage {
       Text(inlineText(block.text))
         .fontSize(block.level <= 1 ? FONT_LG : FONT_MD)
         .fontWeight(FontWeight.Bold)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .width('100%')
         .margin({ top: SPACE_SM, bottom: SPACE_XS })
     } else if (block.kind === 'list') {
@@ -224,11 +225,11 @@ export struct AssistantPage {
           Row() {
             Text(block.ordered ? `${index + 1}.` : '•')
               .fontSize(FONT_MD)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .width(22)
             Text(inlineText(item))
               .fontSize(FONT_MD)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .lineHeight(22)
               .layoutWeight(1)
           }
@@ -244,7 +245,7 @@ export struct AssistantPage {
         ForEach(block.items, (item: string, index: number) => {
           Text(inlineText(item))
             .fontSize(FONT_MD)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .fontStyle(FontStyle.Italic)
             .lineHeight(22)
             .width('100%')
@@ -252,17 +253,17 @@ export struct AssistantPage {
       }
       .width('100%')
       .padding({ left: SPACE_MD, top: SPACE_XS, bottom: SPACE_XS })
-      .border({ width: { left: 3 }, color: colors().primary })
+      .border({ width: { left: 3 }, color: colors(this.theme).primary })
       .margin({ top: SPACE_SM, bottom: SPACE_SM })
     } else if (block.kind === 'code') {
       Text(block.text)
         .fontSize(FONT_SM)
-        .fontColor(colors().inkSoft)
+        .fontColor(colors(this.theme).inkSoft)
         .fontFamily('monospace')
         .lineHeight(20)
         .width('100%')
         .padding(SPACE_MD)
-        .backgroundColor(colors().bgSoft)
+        .backgroundColor(colors(this.theme).bgSoft)
         .borderRadius(RADIUS_MD)
         .margin({ top: SPACE_SM, bottom: SPACE_SM })
     } else if (block.kind === 'hr') {
@@ -271,7 +272,7 @@ export struct AssistantPage {
     } else {
       Text(inlineText(block.text))
         .fontSize(FONT_MD)
-        .fontColor(colors().inkSoft)
+        .fontColor(colors(this.theme).inkSoft)
         .lineHeight(23)
         .width('100%')
         .margin({ top: SPACE_XS, bottom: SPACE_XS })
@@ -286,9 +287,9 @@ export struct AssistantPage {
           Blank()
           Text(msg.content)
             .fontSize(FONT_MD)
-            .fontColor(colors().primaryInk)
+            .fontColor(colors(this.theme).primaryInk)
             .lineHeight(22)
-            .backgroundColor(colors().primary)
+            .backgroundColor(colors(this.theme).primary)
             .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
             .borderRadius(RADIUS_LG)
             .constraintSize({ maxWidth: '82%' })
@@ -297,7 +298,7 @@ export struct AssistantPage {
 
         Text(`你 · ${msg.time}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: SPACE_XS })
       }
       .width('100%')
@@ -309,25 +310,25 @@ export struct AssistantPage {
           Icon({
             name: msg.error ? 'alert-triangle' : 'bot',
             iconSize: 16,
-            tint: msg.error ? colors().accent : colors().primary
+            tint: msg.error ? colors(this.theme).accent : colors(this.theme).primary
           })
         }
         .width(28)
         .height(28)
         .borderRadius(RADIUS_MD)
-        .backgroundColor(msg.error ? colors().accentSoft : colors().primarySoft)
+        .backgroundColor(msg.error ? colors(this.theme).accentSoft : colors(this.theme).primarySoft)
         .margin({ right: SPACE_SM })
 
         Column() {
           Text(`${msg.error ? '时迹助手 · 请求失败' : '时迹助手'} · ${msg.time}`)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
 
           Column() {
             if (msg.error) {
               Text(msg.content)
                 .fontSize(FONT_MD)
-                .fontColor(colors().accent)
+                .fontColor(colors(this.theme).accent)
                 .lineHeight(23)
                 .width('100%')
             } else {
@@ -338,9 +339,9 @@ export struct AssistantPage {
           }
           .width('100%')
           .padding(SPACE_MD)
-          .backgroundColor(msg.error ? colors().accentSoft : colors().surface)
+          .backgroundColor(msg.error ? colors(this.theme).accentSoft : colors(this.theme).surface)
           .borderRadius(RADIUS_LG)
-          .border({ width: 1, color: msg.error ? colors().accentSoft : colors().line })
+          .border({ width: 1, color: msg.error ? colors(this.theme).accentSoft : colors(this.theme).line })
           .margin({ top: SPACE_XS })
           .alignItems(HorizontalAlign.Start)
         }
@@ -357,23 +358,23 @@ export struct AssistantPage {
   typingBubble() {
     Row() {
       Stack() {
-        Icon({ name: 'bot', iconSize: 16, tint: colors().primary })
+        Icon({ name: 'bot', iconSize: 16, tint: colors(this.theme).primary })
       }
       .width(28)
       .height(28)
       .borderRadius(RADIUS_MD)
-      .backgroundColor(colors().primarySoft)
+      .backgroundColor(colors(this.theme).primarySoft)
       .margin({ right: SPACE_SM })
 
       Row() {
         Text('思考中…')
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
       }
       .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
-      .backgroundColor(colors().surface)
+      .backgroundColor(colors(this.theme).surface)
       .borderRadius(RADIUS_LG)
-      .border({ width: 1, color: colors().line })
+      .border({ width: 1, color: colors(this.theme).line })
     }
     .width('100%')
     .alignItems(VerticalAlign.Center)
@@ -446,11 +447,11 @@ export struct AssistantPage {
       Text(this.sending ? '…' : '发送')
         .fontSize(FONT_MD)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.canSend() ? colors().primaryInk : colors().muted2)
+        .fontColor(this.canSend() ? colors(this.theme).primaryInk : colors(this.theme).muted2)
         .textAlign(TextAlign.Center)
         .width(68)
         .height(46)
-        .backgroundColor(this.canSend() ? colors().primary : colors().bgSoft)
+        .backgroundColor(this.canSend() ? colors(this.theme).primary : colors(this.theme).bgSoft)
         .borderRadius(RADIUS_MD)
         .margin({ left: SPACE_SM })
         .onClick(() => {
@@ -477,18 +478,18 @@ export struct AssistantPage {
                     Text('连接后可以做什么')
                       .fontSize(FONT_MD)
                       .fontWeight(FontWeight.Bold)
-                      .fontColor(colors().ink)
+                      .fontColor(colors(this.theme).ink)
                     Text('· 总结本周安排，帮你规划今天剩下的时间')
                       .fontSize(FONT_SM)
-                      .fontColor(colors().muted)
+                      .fontColor(colors(this.theme).muted)
                       .margin({ top: SPACE_SM })
                     Text('· 看看这个月花了多少、哪类花得最多')
                       .fontSize(FONT_SM)
-                      .fontColor(colors().muted)
+                      .fontColor(colors(this.theme).muted)
                       .margin({ top: SPACE_XS })
                     Text('· 梳理项目进度，整理笔记要点')
                       .fontSize(FONT_SM)
-                      .fontColor(colors().muted)
+                      .fontColor(colors(this.theme).muted)
                       .margin({ top: SPACE_XS })
                   }
                   .width('100%')
@@ -509,7 +510,7 @@ export struct AssistantPage {
           Row() {
             Text('对话仅保留在当前页面，退出后清空。')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .layoutWeight(1)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -517,7 +518,7 @@ export struct AssistantPage {
               Text('清空对话')
                 .fontSize(FONT_XS)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().primary)
+                .fontColor(colors(this.theme).primary)
                 .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
                 .onClick(() => {
                   this.clearChat();
@@ -539,6 +540,6 @@ export struct AssistantPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

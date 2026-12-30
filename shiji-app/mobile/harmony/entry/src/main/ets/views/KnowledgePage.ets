@@ -39,6 +39,7 @@ function noteTimeLabel(millis: number): string {
 
 @Component
 export struct KnowledgePage {
+  @StorageLink('theme') theme: string = 'light';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State search: string = '';
   @State collection: string = '';
@@ -199,16 +200,16 @@ export struct KnowledgePage {
       Column() {
         Text(`知识库 · ${this.stats().total} 篇笔记`)
           .fontSize(FONT_XS)
-          .fontColor(colors().accent)
+          .fontColor(colors(this.theme).accent)
           .fontWeight(FontWeight.Medium)
         Text('知识')
           .fontSize(FONT_XXL)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .margin({ top: 2 })
         Text(this.subtitle())
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .margin({ top: SPACE_XS })
       }
       .layoutWeight(1)
@@ -217,8 +218,8 @@ export struct KnowledgePage {
       Text('＋ 写笔记')
         .fontSize(FONT_SM)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().primaryInk)
-        .backgroundColor(colors().primary)
+        .fontColor(colors(this.theme).primaryInk)
+        .backgroundColor(colors(this.theme).primary)
         .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
         .borderRadius(RADIUS_PILL)
         .margin({ left: SPACE_SM })
@@ -283,7 +284,7 @@ export struct KnowledgePage {
           Row() {
             Text('标签')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .margin({ right: SPACE_SM, bottom: SPACE_SM })
             ChoiceChip({
               text: '全部标签',
@@ -316,13 +317,13 @@ export struct KnowledgePage {
       Row() {
         Text(this.hasFilter() ? `筛出 ${this.filtered().length} 篇 / 共 ${this.notes().length} 篇` : `共 ${this.notes().length} 篇笔记`)
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
         Blank()
         if (this.hasFilter()) {
           Text('清除筛选')
             .fontSize(FONT_SM)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().primary)
+            .fontColor(colors(this.theme).primary)
             .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
             .onClick(() => this.clearFilter())
         }
@@ -356,13 +357,13 @@ export struct KnowledgePage {
               Text(noteCollection(note))
                 .fontSize(FONT_XS)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().accent)
+                .fontColor(colors(this.theme).accent)
               if (note.pinned) {
                 Row() {
-                  Icon({ name: 'pin', iconSize: 12, tint: colors().primary })
+                  Icon({ name: 'pin', iconSize: 12, tint: colors(this.theme).primary })
                   Text('置顶')
                     .fontSize(FONT_XS)
-                    .fontColor(colors().primary)
+                    .fontColor(colors(this.theme).primary)
                     .margin({ left: 3 })
                 }
                 .margin({ left: SPACE_SM })
@@ -372,7 +373,7 @@ export struct KnowledgePage {
               if (this.projectName(note.projectId) !== '') {
                 Text(this.projectName(note.projectId))
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted)
+                  .fontColor(colors(this.theme).muted)
                   .maxLines(1)
               }
             }
@@ -382,14 +383,14 @@ export struct KnowledgePage {
             Text(note.title)
               .fontSize(FONT_LG)
               .fontWeight(FontWeight.Bold)
-              .fontColor(colors().ink)
+              .fontColor(colors(this.theme).ink)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: SPACE_SM })
 
             Text(noteExcerpt(note, 120) !== '' ? noteExcerpt(note, 120) : '还没有正文')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .maxLines(3)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: SPACE_SM })
@@ -397,13 +398,13 @@ export struct KnowledgePage {
             if (note.tags.length > 0) {
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(note.tags.slice(0, 6), (item: string) => {
-                  Pill({ text: `#${item}`, tint: colors().primary, bg: colors().primarySoft })
+                  Pill({ text: `#${item}`, tint: colors(this.theme).primary, bg: colors(this.theme).primarySoft })
                     .margin({ right: SPACE_XS, top: SPACE_SM })
                 }, (item: string) => `${note.id}-${item}`)
                 if (note.tags.length > 6) {
                   Text(`+${note.tags.length - 6}`)
                     .fontSize(FONT_XS)
-                    .fontColor(colors().muted)
+                    .fontColor(colors(this.theme).muted)
                     .margin({ top: SPACE_SM, left: SPACE_XS })
                 }
               }
@@ -420,24 +421,24 @@ export struct KnowledgePage {
           Row() {
             Text(`${noteWordCount(note)} 字 · 更新于 ${noteTimeLabel(note.updatedAt)}`)
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .layoutWeight(1)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
 
             Text(note.pinned ? '取消置顶' : '置顶')
               .fontSize(FONT_XS)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
               .onClick(() => this.togglePin(note))
             Text('编辑')
               .fontSize(FONT_XS)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
               .onClick(() => this.openEdit(note.id))
             Text('删除')
               .fontSize(FONT_XS)
-              .fontColor(colors().accent)
+              .fontColor(colors(this.theme).accent)
               .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
               .onClick(() => {
                 this.removeNote(note);
@@ -503,6 +504,6 @@ export struct KnowledgePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

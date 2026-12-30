@@ -18,6 +18,9 @@ import {
   PROJECT_STATUS_DONE,
   Project,
   ProjectLocation,
+  SCHEDULE_KIND_EVENT,
+  SCHEDULE_KIND_TASK,
+  ScheduleItem,
   Settings,
   Task,
   TRANSACTION_ATTACHMENT_MAX,
@@ -45,6 +48,7 @@ import {
   stringify,
 } from './Json';
 import { ensureSyncState } from './SyncMerge';
+import { DateRange } from './Gantt';
 
 const DAY: number = 24 * 60 * 60 * 1000;
 const PROJECT_STATUSES: string[] = ['active', 'paused', 'done'];
@@ -768,6 +772,169 @@ export function eventsOn(state: AppState, date: string): EventItem[] {
       return time;
     }
     return a.title.localeCompare(b.title, 'zh');
+  });
+  return list;
+}
+
+/* ---------- 待办进入日程（派生排期） ---------- */
+
+// 任务的起止范围：两端都无效返回 null；只有一端时按单日处理；结束早于开始时以开始日为准。
+function scheduleTaskBounds(task: Task): DateRange | null {
+  const start: string = isValidDate(task.startDate) ? (task.startDate as string) : '';
+  const end: string = isValidDate(task.endDate) ? (task.endDate as string) : '';
+  if (start === '' && end === '') {
+    return null;
+  }
+  const a: string = start !== '' ? start : end;
+  const b: string = end !== '' ? end : start;
+  const range: DateRange = { start: a, end: b < a ? a : b };
+  return range;
+}
+
+// 事件 → 日程条目（字段与事件本身一致，不修改原始数据）
+function eventToSchedule(ev: EventItem): ScheduleItem {
+  return {
+    kind: SCHEDULE_KIND_EVENT,
+    id: ev.id,
+    date: ev.date,
+    title: ev.title,
+    allDay: ev.allDay,
+    start: ev.start,
+    end: ev.end,
+    reminder: ev.reminder,
+    projectId: ev.projectId,
+    note: ev.note,
+    done: ev.done,
+    completedAt: ev.completedAt,
+    createdAt: ev.createdAt,
+    eventId: ev.id,
+    taskId: null,
+  };
+}
+
+// 任务 → 日程条目（任务恒为全天待办，无提醒；日期取条目所在日）
+function taskToSchedule(project: Project, task: Task, date: string): ScheduleItem {
+  const createdAt: number = Number.isFinite(project.createdAt) ? project.createdAt : 0;
+  return {
+    kind: SCHEDULE_KIND_TASK,
+    id: `task:${project.id}:${task.id}`,
+    date: date,
+    title: task.title,
+    allDay: true,
+    start: '00:00',
+    end: '23:59',
+    reminder: null,
+    projectId: project.id,
+    note: '',
+    done: task.done,
+    completedAt: task.completedAt,
+    createdAt: createdAt,
+    eventId: null,
+    taskId: task.id,
+  };
+}
+
+// 排序分组：全天事件 0、任务 1、定时事件 2
+function scheduleGroupOf(item: ScheduleItem): number {
+  if (item.kind === SCHEDULE_KIND_TASK) {
+    return 1;
+  }
+  return item.allDay ? 0 : 2;
+}
+
+// 日程排序：先分组；定时事件组内按开始时间，其余（及时间相同的）按标题本地化、再按 id。
+function compareScheduleItems(a: ScheduleItem, b: ScheduleItem): number {
+  const groupA: number = scheduleGroupOf(a);
+  const groupB: number = scheduleGroupOf(b);
+  if (groupA !== groupB) {
+    return groupA - groupB;
+  }
+  if (groupA === 2) {
+    const time: number = a.start.localeCompare(b.start);
+    if (time !== 0) {
+      return time;
+    }
+  }
+  const title: number = a.title.localeCompare(b.title, 'zh');
+  if (title !== 0) {
+    return title;
+  }
+  return a.id.localeCompare(b.id);
+}
+
+// 某天的安排：当天事件 + 当天落在起止区间内的任务（含首尾）。
+// 只读派生，不改 state；全天事件在前、任务居中、定时事件在后。
+export function scheduleOn(state: AppState, date: string): ScheduleItem[] {
+  const list: ScheduleItem[] = [];
+  for (let i = 0; i < state.events.length; i++) {
+    const ev: EventItem = state.events[i];
+    if (ev.date === date) {
+      list.push(eventToSchedule(ev));
+    }
+  }
+  for (let i = 0; i < state.projects.length; i++) {
+    const project: Project = state.projects[i];
+    const tasks: Task[] = project.tasks;
+    for (let j = 0; j < tasks.length; j++) {
+      const task: Task = tasks[j];
+      const bounds: DateRange | null = scheduleTaskBounds(task);
+      if (bounds === null || date < bounds.start || date > bounds.end) {
+        continue;
+      }
+      list.push(taskToSchedule(project, task, date));
+    }
+  }
+  list.sort(compareScheduleItems);
+  return list;
+}
+
+// 今天之后的安排（不含 fromDate）：事件逐条、任务在窗口内按首次出现日只列一次。
+// days > 0 时取 (fromDate, fromDate + days] 窗口；days <= 0 时取 fromDate 之后的全部。
+// 返回按日期、再按 scheduleOn 的排序结果；不改 state。
+export function scheduleUpcoming(state: AppState, fromDate: string, days: number = 7): ScheduleItem[] {
+  const list: ScheduleItem[] = [];
+  if (!isValidDate(fromDate)) {
+    return list;
+  }
+  const bounded: boolean = days > 0;
+  const windowStart: string = addDays(fromDate, 1);
+  const windowEnd: string = bounded ? addDays(fromDate, days) : '';
+
+  for (let i = 0; i < state.events.length; i++) {
+    const ev: EventItem = state.events[i];
+    if (ev.date <= fromDate) {
+      continue;
+    }
+    if (bounded && ev.date > windowEnd) {
+      continue;
+    }
+    list.push(eventToSchedule(ev));
+  }
+  for (let i = 0; i < state.projects.length; i++) {
+    const project: Project = state.projects[i];
+    const tasks: Task[] = project.tasks;
+    for (let j = 0; j < tasks.length; j++) {
+      const task: Task = tasks[j];
+      const bounds: DateRange | null = scheduleTaskBounds(task);
+      if (bounds === null || bounds.end < windowStart) {
+        continue;
+      }
+      // 首次出现日：项目内区间起点与窗口起点取较晚者
+      const first: string = bounds.start > windowStart ? bounds.start : windowStart;
+      if (first > bounds.end) {
+        continue;
+      }
+      if (bounded && first > windowEnd) {
+        continue;
+      }
+      list.push(taskToSchedule(project, task, first));
+    }
+  }
+  list.sort((a: ScheduleItem, b: ScheduleItem): number => {
+    if (a.date !== b.date) {
+      return a.date < b.date ? -1 : 1;
+    }
+    return compareScheduleItems(a, b);
   });
   return list;
 }

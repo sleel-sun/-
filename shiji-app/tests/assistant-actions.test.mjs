@@ -527,3 +527,44 @@ test('assistant wiring renders a confirmation card and executes on click', async
   assert.match(css, /\.ai-action-card/);
   assert.match(css, /\.ai-action-buttons/);
 });
+
+
+test('executeAssistantActions add_task without dates falls back to nextTaskRange', () => {
+  const state = baseState();
+  state.projects[0].startDate = '2026-12-24';
+  state.projects[0].endDate = '2027-01-10';
+  const outcome = executeAssistantActions(
+    state,
+    [{ action: 'add_task', project: '发布项目', title: '拆需求', startDate: null, endDate: null }],
+    { now: 1700000000000, today: TODAY },
+  );
+  assert.equal(outcome.submitted, true);
+  assert.equal(outcome.results.length, 1);
+  assert.equal(outcome.results[0].ok, true);
+  assert.match(outcome.results[0].text, /2026-12-24 至 2026-12-25/);
+  const task = outcome.state.projects[0].tasks.find((item) => item.title === '拆需求');
+  assert.ok(task);
+  assert.equal(task.startDate, '2026-12-24');
+  assert.equal(task.endDate, '2026-12-25');
+});
+
+test('executeAssistantActions add_task keeps explicit dates and only auto-schedules missing ones', () => {
+  const state = baseState();
+  state.projects[0].startDate = '2026-12-24';
+  state.projects[0].endDate = '2027-01-10';
+  const outcome = executeAssistantActions(
+    state,
+    [
+      { action: 'add_task', project: '发布项目', title: '显式日期', startDate: '2026-12-28', endDate: '2026-12-28' },
+      { action: 'add_task', project: '发布项目', title: '只给开始', startDate: '2026-12-30', endDate: null },
+      { action: 'add_task', project: '发布项目', title: '自动排期', startDate: null, endDate: null },
+    ],
+    { now: 1700000000000, today: TODAY },
+  );
+  assert.equal(outcome.submitted, true);
+  const byTitle = Object.fromEntries(outcome.state.projects[0].tasks.map((task) => [task.title, task]));
+  assert.deepEqual([byTitle['显式日期'].startDate, byTitle['显式日期'].endDate], ['2026-12-28', '2026-12-28']);
+  assert.deepEqual([byTitle['只给开始'].startDate, byTitle['只给开始'].endDate], ['2026-12-30', '2026-12-30']);
+  // Existing scheduled tasks end on 12-30, so the next range starts 12-31.
+  assert.deepEqual([byTitle['自动排期'].startDate, byTitle['自动排期'].endDate], ['2026-12-31', '2027-01-01']);
+});

@@ -14,6 +14,7 @@ import { normalizeNoteTags } from '../core/Normalize';
 
 @Component
 export struct TransactionEditPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop transactionId: string = '';
   @Prop projectId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
@@ -350,7 +351,7 @@ export struct TransactionEditPage {
         if (this.tagPreview().length > 0) {
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.tagPreview(), (item: string) => {
-              Pill({ text: `#${item}`, tint: colors().primary, bg: colors().primarySoft })
+              Pill({ text: `#${item}`, tint: colors(this.theme).primary, bg: colors(this.theme).primarySoft })
                 .margin({ right: SPACE_SM, top: SPACE_SM })
             }, (item: string) => `tag-${item}`)
           }
@@ -399,19 +400,19 @@ export struct TransactionEditPage {
               Row() {
                 Text(this.errorMsg)
                   .fontSize(FONT_SM)
-                  .fontColor(colors().red)
+                  .fontColor(colors(this.theme).red)
                   .layoutWeight(1)
               }
               .width('100%')
               .padding(SPACE_MD)
-              .backgroundColor(colors().bgSoft)
+              .backgroundColor(colors(this.theme).bgSoft)
               .borderRadius(RADIUS_SM)
               .margin({ bottom: SPACE_MD })
             }
 
             Text(this.editing ? '保存后会覆盖原来的记录，删除后无法恢复。' : '保存后可以在账本里按月份、分类或项目筛选。')
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .width('100%')
               .margin({ top: SPACE_XS })
           }
@@ -448,11 +449,11 @@ export struct TransactionEditPage {
       }
       .width('100%')
       .padding({ left: SPACE_XL, right: SPACE_XL, top: SPACE_MD, bottom: SPACE_LG })
-      .backgroundColor(colors().surface)
-      .border({ width: { top: 1 }, color: colors().line })
+      .backgroundColor(colors(this.theme).surface)
+      .border({ width: { top: 1 }, color: colors(this.theme).line })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

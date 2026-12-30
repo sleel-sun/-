@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.shiji.app.AppState
 import com.shiji.app.AppStore
 import com.shiji.app.LunarEngine
+import com.shiji.app.ScheduleItem
 import com.shiji.app.ShijiType
-import com.shiji.app.eventsForDate
 import com.shiji.app.formatMoney
 import com.shiji.app.fullDateLabel
 import com.shiji.app.monthDays
@@ -51,6 +51,7 @@ import com.shiji.app.monthKey
 import com.shiji.app.monthLabel
 import com.shiji.app.parseDate
 import com.shiji.app.relativeDayLabel
+import com.shiji.app.scheduleOn
 import com.shiji.app.shijiColors
 import com.shiji.app.shiftMonth
 import com.shiji.app.todayStr
@@ -62,6 +63,7 @@ fun CalendarScreen(
     store: AppStore,
     onNewEvent: (String) -> Unit,
     onEditEvent: (String) -> Unit,
+    onEditTask: (String, String) -> Unit,
     onNewTx: (String) -> Unit,
     onEditTx: (String) -> Unit,
 ) {
@@ -69,12 +71,37 @@ fun CalendarScreen(
     val today = remember { todayStr() }
     var month by rememberSaveable { mutableStateOf(monthKey(today)) }
     var selected by rememberSaveable { mutableStateOf(today) }
-    val eventsByDate = remember(state.events) { state.events.groupBy { it.date } }
-    val monthEventCount = state.events.count { monthKey(it.date) == month }
-    val selectedEvents = eventsForDate(state.events, selected)
+    val gridDays = remember(month) { monthDays(month) }
+    val scheduleByDate = remember(state.events, state.projects, gridDays) {
+        gridDays.associate { (date, _) -> date to scheduleOn(state, date) }
+    }
+    val monthEventCount = gridDays.sumOf { (date, inMonth) ->
+        if (inMonth) scheduleByDate[date].orEmpty().size else 0
+    }
+    val selectedItems = scheduleOn(state, selected)
     val selectedTx = transactionsForDate(state.transactions, selected)
     val txExpense = selectedTx.filter { it.type == "expense" }.sumOf { it.amount }
     val txIncome = selectedTx.filter { it.type == "income" }.sumOf { it.amount }
+
+    fun openScheduleItem(item: ScheduleItem) {
+        if (item.isTask) {
+            val pid = item.projectId
+            val tid = item.taskId
+            if (pid != null && tid != null) onEditTask(pid, tid)
+        } else {
+            onEditEvent(item.eventId ?: item.id)
+        }
+    }
+
+    fun toggleScheduleItem(item: ScheduleItem) {
+        if (item.isTask) {
+            val pid = item.projectId
+            val tid = item.taskId
+            if (pid != null && tid != null) store.toggleTask(pid, tid)
+        } else {
+            store.toggleEvent(item.eventId ?: item.id)
+        }
+    }
 
     fun moveMonth(delta: Int) {
         val next = shiftMonth(month, delta)
@@ -114,7 +141,7 @@ fun CalendarScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "本月 $monthEventCount 项日程",
+                            text = "本月 $monthEventCount 项安排",
                             fontSize = 11.sp,
                             color = c.muted,
                         )
@@ -152,7 +179,7 @@ fun CalendarScreen(
                         week.forEach { (date, inMonth) ->
                             val isSelected = date == selected
                             val isToday = date == today
-                            val dayEvents = eventsByDate[date].orEmpty()
+                            val dayItems = scheduleByDate[date].orEmpty()
                             val day = parseDate(date)?.dayOfMonth ?: 0
                             val brief = remember(date) { LunarEngine.dayBrief(date) }
                             val lunarLabel = brief?.shortLabel.orEmpty()
@@ -218,7 +245,7 @@ fun CalendarScreen(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(4.dp)) {
-                                        dayEvents.take(3).forEach { ev ->
+                                        dayItems.take(3).forEach { ev ->
                                             val dotColor = when {
                                                 ev.done -> c.muted2.copy(alpha = 0.45f)
                                                 isSelected -> c.primaryInk
@@ -249,7 +276,7 @@ fun CalendarScreen(
                         }
                     }
                 }
-                if (state.events.none { monthKey(it.date) == month }) {
+                if (monthEventCount == 0) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "这个月还没有安排，点选一天开始计划吧。",
@@ -264,7 +291,7 @@ fun CalendarScreen(
         item {
             SectionHeader(
                 index = "01",
-                title = "当天日程",
+                title = "当天安排",
                 trailing = { TextAction("＋ 新建日程", onClick = { onNewEvent(selected) }) },
             )
         }
@@ -280,9 +307,9 @@ fun CalendarScreen(
                     Spacer(Modifier.width(7.dp))
                     Text(fullDateLabel(selected), fontSize = 11.5.sp, color = c.muted)
                     Spacer(Modifier.weight(1f))
-                    Text("${selectedEvents.size} 项", fontSize = 11.sp, color = c.muted2)
+                    Text("${selectedItems.size} 项", fontSize = 11.sp, color = c.muted2)
                 }
-                if (selectedEvents.isEmpty()) {
+                if (selectedItems.isEmpty()) {
                     EmptyState(
                         icon = Icons.Rounded.CalendarMonth,
                         title = "这一天还没有安排",
@@ -292,14 +319,14 @@ fun CalendarScreen(
                         TextAction("＋ 新建日程", onClick = { onNewEvent(selected) })
                     }
                 } else {
-                    selectedEvents.forEachIndexed { index, event ->
+                    selectedItems.forEachIndexed { index, item ->
                         if (index > 0) RowDivider()
-                        EventRow(
-                            event = event,
-                            project = state.projects.firstOrNull { it.id == event.projectId },
-                            toggleLabel = "标记完成：${event.title}",
-                            onClick = { onEditEvent(event.id) },
-                            onToggle = { store.toggleEvent(event.id) },
+                        ScheduleRow(
+                            item = item,
+                            project = state.projects.firstOrNull { it.id == item.projectId },
+                            toggleLabel = "标记完成：${item.title}",
+                            onClick = { openScheduleItem(item) },
+                            onToggle = { toggleScheduleItem(item) },
                         )
                     }
                     Spacer(Modifier.height(2.dp))

@@ -104,5 +104,5 @@ export function icon(name, size = 18, className = '') {
 }
 
 export function brandMark(size = 38) {
-  return `<span class="brand-mark" style="width:${size}px;height:${size}px" aria-hidden="true"><svg width="${size}" height="${size}" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/><circle cx="397" cy="320" r="34" fill="#b86b42" stroke="none"/></svg></span>`;
+  return `<span class="brand-mark" style="width:${size}px;height:${size}px" aria-hidden="true"><svg width="${size}" height="${size}" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><rect x="101" y="134" width="126" height="244" rx="33"/><path d="M101 256h126"/><path d="M279 170h112"/><path d="M335 116v254c0 22-16 34-42 30l-24-4"/><circle cx="397" cy="320" r="34" fill="#c88061" stroke="none"/></svg></span>`;
 }

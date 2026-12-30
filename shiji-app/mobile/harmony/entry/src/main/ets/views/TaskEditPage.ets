@@ -19,11 +19,13 @@ import {
 } from '../common/Theme';
 import { Store } from '../core/Store';
 import { Project, Task } from '../core/Models';
+import { DateRange, nextTaskRange } from '../core/Gantt';
 import { addDays, dayLabel, isValidDate, todayStr, uid } from '../core/DateUtils';
 
 // 新建 / 编辑项目任务
 @Component
 export struct TaskEditPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop projectId: string = '';
   @Prop taskId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
@@ -39,6 +41,15 @@ export struct TaskEditPage {
   aboutToAppear(): void {
     const existing: Task | null = this.findTask();
     if (existing === null) {
+      // 新建任务默认排期：接在项目已有任务之后，夹在项目周期内
+      const project: Project | null = this.findProject();
+      if (project !== null) {
+        const range: DateRange | null = this.autoRangeForProject(project);
+        if (range !== null) {
+          this.startDate = range.start;
+          this.endDate = range.end;
+        }
+      }
       return;
     }
     this.editing = true;
@@ -87,7 +98,7 @@ export struct TaskEditPage {
     const start: string = this.startDate.trim();
     const end: string = this.endDate.trim();
     if (start === '' && end === '') {
-      return '留空表示未排期，项目详情页的「自动排期」会为它安排日期。';
+      return '留空表示未排期，不会出现在总览与日历；可点「自动排期」或手动填写日期。';
     }
     if (start !== '' && !isValidDate(start)) {
       return '开始日期格式应为 YYYY-MM-DD';
@@ -104,19 +115,22 @@ export struct TaskEditPage {
     if (end < start) {
       return '结束日期不能早于开始日期';
     }
-    return `${dayLabel(start)} 至 ${dayLabel(end)}`;
+    if (start === end) {
+      return `${dayLabel(start)} 会在总览与日历中显示为待办`;
+    }
+    return `${dayLabel(start)} 至 ${dayLabel(end)}，每天都会在总览与日历中显示为待办`;
   }
 
   private dateHintColor(): string {
     const start: string = this.startDate.trim();
     const end: string = this.endDate.trim();
     if ((start !== '' && !isValidDate(start)) || (end !== '' && !isValidDate(end))) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
     if (start !== '' && end !== '' && end < start) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().muted2;
+    return colors(this.theme).muted2;
   }
 
   private pickStart(offset: number): void {
@@ -133,6 +147,35 @@ export struct TaskEditPage {
       : todayStr();
     this.startDate = start;
     this.endDate = addDays(start, days);
+  }
+
+  // 自动排期：按项目周期与已有任务安排到下一段空档；编辑时排除当前任务本身
+  private autoRangeForProject(project: Project): DateRange | null {
+    const tasks: Task[] = [];
+    const editing: boolean = this.editing;
+    const taskId: string = this.taskId;
+    for (let i = 0; i < project.tasks.length; i++) {
+      if (editing && project.tasks[i].id === taskId) {
+        continue;
+      }
+      tasks.push(project.tasks[i]);
+    }
+    return nextTaskRange(tasks, project.startDate, project.endDate);
+  }
+
+  private applyAutoRange(): void {
+    const project: Project | null = this.findProject();
+    if (project === null) {
+      Nav.toast('所属项目不存在，无法自动排期');
+      return;
+    }
+    const range: DateRange | null = this.autoRangeForProject(project);
+    if (range === null) {
+      Nav.toast('项目还没有起止日期，请先补全项目周期');
+      return;
+    }
+    this.startDate = range.start;
+    this.endDate = range.end;
   }
 
   private save(): void {
@@ -203,11 +246,11 @@ export struct TaskEditPage {
       Column() {
         Text(label)
           .fontSize(FONT_MD)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
         if (hint !== '') {
           Text(hint)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .margin({ top: 2 })
         }
       }
@@ -215,14 +258,14 @@ export struct TaskEditPage {
       .alignItems(HorizontalAlign.Start)
 
       Toggle({ type: ToggleType.Switch, isOn: isOn })
-        .selectedColor(colors().primary)
+        .selectedColor(colors(this.theme).primary)
         .onChange((on: boolean) => onToggle(on))
     }
     .width('100%')
     .padding(SPACE_MD)
-    .backgroundColor(colors().surface)
+    .backgroundColor(colors(this.theme).surface)
     .borderRadius(RADIUS_MD)
-    .border({ width: 1, color: colors().line })
+    .border({ width: 1, color: colors(this.theme).line })
     .margin({ bottom: SPACE_LG })
     .alignItems(VerticalAlign.Center)
   }
@@ -251,7 +294,7 @@ export struct TaskEditPage {
 
           Row() {
             Column() {
-              FormField({ label: '开始日期', hint: '可留空' }) {
+              FormField({ label: '开始日期', hint: '可留空（不进日程）' }) {
                 AppTextInput({
                   value: this.startDate,
                   placeholder: 'YYYY-MM-DD',
@@ -266,7 +309,7 @@ export struct TaskEditPage {
             .margin({ right: SPACE_SM })
 
             Column() {
-              FormField({ label: '结束日期', hint: '可留空' }) {
+              FormField({ label: '结束日期', hint: '可留空（不进日程）' }) {
                 AppTextInput({
                   value: this.endDate,
                   placeholder: 'YYYY-MM-DD',
@@ -286,31 +329,37 @@ export struct TaskEditPage {
             ChoiceChip({
               text: '今天',
               active: this.startDate === todayStr(),
-              activeColor: colors().primary,
+              activeColor: colors(this.theme).primary,
               onTap: () => this.pickStart(0),
             })
             ChoiceChip({
               text: '明天',
               active: this.startDate === addDays(todayStr(), 1),
-              activeColor: colors().primary,
+              activeColor: colors(this.theme).primary,
               onTap: () => this.pickStart(1),
             })
             ChoiceChip({
               text: '排 3 天',
               active: false,
-              activeColor: colors().primary,
+              activeColor: colors(this.theme).primary,
               onTap: () => this.pickRange(2),
             })
             ChoiceChip({
               text: '排 1 周',
               active: false,
-              activeColor: colors().primary,
+              activeColor: colors(this.theme).primary,
               onTap: () => this.pickRange(6),
+            })
+            ChoiceChip({
+              text: '自动排期',
+              active: false,
+              activeColor: colors(this.theme).primary,
+              onTap: () => this.applyAutoRange(),
             })
             ChoiceChip({
               text: '清空日期',
               active: false,
-              activeColor: colors().muted,
+              activeColor: colors(this.theme).muted,
               onTap: () => {
                 this.startDate = '';
                 this.endDate = '';
@@ -347,9 +396,11 @@ export struct TaskEditPage {
             .margin({ top: SPACE_SM })
           }
 
-          Text(this.editing ? '修改会立即同步到项目详情与甘特图。' : '保存后会出现在项目任务清单中。')
+          Text(this.editing
+            ? '修改会立即同步到项目详情、甘特图与总览/日历的待办。'
+            : '保存后会出现在项目任务清单中，并按起止日期进入总览与日历的待办。')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .textAlign(TextAlign.Center)
             .width('100%')
             .margin({ top: SPACE_MD })
@@ -365,6 +416,6 @@ export struct TaskEditPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

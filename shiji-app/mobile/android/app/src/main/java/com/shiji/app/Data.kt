@@ -2,6 +2,7 @@ package com.shiji.app
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Collator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -143,7 +144,7 @@ data class AppState(
 
 /* ---------- 常量 ---------- */
 
-val PROJECT_COLORS = listOf("#6B442A", "#B56235", "#4A708A", "#5C7F60", "#A57A3C", "#86657D")
+val PROJECT_COLORS = listOf("#4a7663", "#a86045", "#4a7288", "#4b7f62", "#8a6e3a", "#776a96")
 val EXPENSE_CATEGORIES = listOf("餐饮", "交通", "居住", "购物", "娱乐", "医疗", "学习", "其他")
 val INCOME_CATEGORIES = listOf("工资", "奖金", "理财", "兼职", "其他收入")
 val NOTE_COLLECTION_SUGGESTIONS = listOf("工作方法", "设计笔记", "读书摘录", "生活灵感")
@@ -1181,6 +1182,153 @@ fun upcomingEvents(events: List<Event>, today: String): List<Event> =
 
 fun eventsForDate(events: List<Event>, date: String): List<Event> =
     events.filter { it.date == date }.sortedWith(compareBy<Event> { it.allDay }.thenBy { it.start }.thenBy { it.createdAt })
+
+/* ---------- 派生日程（事件 + 项目待办，不改写 events、不写持久化） ---------- */
+
+/**
+ * 派生到日程里的一条安排。
+ * 事件保持原字段语义；带日期的项目任务在 startDate..endDate 的每一天各派生一条
+ * （任务恒为全天、无提醒），提醒逻辑仍只针对 events。
+ */
+data class ScheduleItem(
+    val kind: String,
+    val id: String,
+    val date: String,
+    val title: String,
+    val allDay: Boolean,
+    val start: String,
+    val end: String,
+    val reminder: Int?,
+    val projectId: String?,
+    val note: String,
+    val done: Boolean,
+    val completedAt: Long?,
+    val createdAt: Long,
+    val eventId: String?,
+    val taskId: String?,
+) {
+    val isTask: Boolean get() = kind == "task"
+    val isEvent: Boolean get() = kind == "event"
+}
+
+/** 任务在日程中占用的日期区间（含首尾；只填一端按单日；反向区间收敛为开始日）。 */
+private fun taskDateBounds(task: Task): Pair<String, String>? {
+    val start = task.startDate?.takeIf { isValidDate(it) }
+    val end = task.endDate?.takeIf { isValidDate(it) }
+    if (start == null && end == null) return null
+    val first = start ?: end!!
+    val last = end ?: first
+    return first to (if (last < first) first else last)
+}
+
+private fun scheduleGroup(item: ScheduleItem): Int = when {
+    item.kind == "task" -> 1
+    item.allDay -> 0
+    else -> 2
+}
+
+/** 全天事件组 0、任务组 1、定时事件组 2；组内按标题本地化比较/时间排序，再按 id。 */
+private fun compareSchedule(a: ScheduleItem, b: ScheduleItem, collator: Collator): Int {
+    val group = scheduleGroup(a) - scheduleGroup(b)
+    if (group != 0) return group
+    if (scheduleGroup(a) == 2) {
+        val time = a.start.compareTo(b.start)
+        if (time != 0) return time
+        val title = collator.compare(a.title, b.title)
+        if (title != 0) return title
+        return a.id.compareTo(b.id)
+    }
+    val title = collator.compare(a.title, b.title)
+    if (title != 0) return title
+    return a.id.compareTo(b.id)
+}
+
+/**
+ * 某一天的安排：事件（date 相同）+ 带日期项目任务（区间内每天一次）。
+ * 不修改任何原始数据，云端/导入导出/旧数据自动生效。
+ */
+private fun scheduleOnWith(state: AppState, date: String, collator: Collator): List<ScheduleItem> {
+    val items = mutableListOf<ScheduleItem>()
+    for (event in state.events) {
+        if (event.date != date) continue
+        items.add(
+            ScheduleItem(
+                kind = "event",
+                id = event.id,
+                date = event.date,
+                title = event.title,
+                allDay = event.allDay,
+                start = event.start,
+                end = event.end,
+                reminder = event.reminder,
+                projectId = event.projectId,
+                note = event.note,
+                done = event.done,
+                completedAt = event.completedAt,
+                createdAt = event.createdAt,
+                eventId = event.id,
+                taskId = null,
+            ),
+        )
+    }
+    for (project in state.projects) {
+        for (task in project.tasks) {
+            val bounds = taskDateBounds(task) ?: continue
+            if (date < bounds.first || date > bounds.second) continue
+            items.add(
+                ScheduleItem(
+                    kind = "task",
+                    id = "task:${project.id}:${task.id}",
+                    date = date,
+                    title = task.title,
+                    allDay = true,
+                    start = "00:00",
+                    end = "23:59",
+                    reminder = null,
+                    projectId = project.id,
+                    note = "",
+                    done = task.done,
+                    completedAt = task.completedAt,
+                    createdAt = project.createdAt,
+                    eventId = null,
+                    taskId = task.id,
+                ),
+            )
+        }
+    }
+    return items.sortedWith(Comparator { a, b -> compareSchedule(a, b, collator) })
+}
+
+fun scheduleOn(state: AppState, date: String): List<ScheduleItem> =
+    scheduleOnWith(state, date, Collator.getInstance(Locale.CHINA))
+
+/**
+ * 接下来 [days] 天（不含今天）的行程：事件逐条，任务在窗口内按首次出现日只列一次，
+ * 已完成的条目不进入「即将到来」；按日期、再按 schedule 排序。
+ */
+fun scheduleUpcoming(state: AppState, today: String, days: Int = 7): List<ScheduleItem> {
+    if (!isValidDate(today)) return emptyList()
+    val lastDate = addDays(today, days)
+    val collator = Collator.getInstance(Locale.CHINA)
+    val seenTasks = mutableSetOf<String>()
+    val items = mutableListOf<ScheduleItem>()
+    var cursor = addDays(today, 1)
+    while (cursor <= lastDate) {
+        for (item in scheduleOnWith(state, cursor, collator)) {
+            if (item.done) continue
+            if (item.isTask) {
+                val key = "${item.projectId}:${item.taskId}"
+                if (!seenTasks.add(key)) continue
+            }
+            items.add(item)
+        }
+        cursor = addDays(cursor, 1)
+    }
+    return items.sortedWith(Comparator { a, b ->
+        val byDate = a.date.compareTo(b.date)
+        if (byDate != 0) byDate else compareSchedule(a, b, collator)
+    })
+}
 
 fun transactionsForDate(transactions: List<Transaction>, date: String): List<Transaction> =
     transactions.filter { it.date == date }.sortedByDescending { it.createdAt }

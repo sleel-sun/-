@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.WindowCompat
 import com.shiji.app.ui.AssistantScreen
 import com.shiji.app.ui.CalendarScreen
 import com.shiji.app.ui.EventEditorSheet
@@ -74,12 +73,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val state by store.state.collectAsState()
-            LaunchedEffect(Unit) {
-                val controller = WindowCompat.getInsetsController(this@MainActivity.window, this@MainActivity.window.decorView)
-                controller.isAppearanceLightStatusBars = true
-                controller.isAppearanceLightNavigationBars = true
-            }
-            ShijiTheme {
+            ShijiTheme(theme = state.settings.theme) {
                 AppRoot(state = state, store = store, pendingShortcut = pendingShortcut)
             }
         }
@@ -284,6 +278,7 @@ private fun AppRoot(state: AppState, store: AppStore, pendingShortcut: MutableSt
                     store = store,
                     onNewEvent = { date -> openEvent(null, date) },
                     onEditEvent = { id -> openEvent(id, null) },
+                    onEditTask = { pid, tid -> openTask(pid, tid) },
                     onNewTx = { date -> openTx(null, date) },
                     onEditTx = { id -> openTx(id, null) },
                 )
@@ -313,6 +308,7 @@ private fun AppRoot(state: AppState, store: AppStore, pendingShortcut: MutableSt
                     store = store,
                     onGoTab = { tab = it },
                     onEditEvent = { id -> openEvent(id, null) },
+                    onEditTask = { pid, tid -> openTask(pid, tid) },
                     onEditTx = { id -> openTx(id, null) },
                     onNewEvent = { date -> openEvent(null, date) },
                     onOpenProject = { id -> push("$PREFIX_PROJECT$id") },

@@ -8,8 +8,15 @@ struct OverviewView: View {
     @State private var upcomingDate: String = DateUtils.todayStr()
 
     private var today: String { DateUtils.todayStr() }
-    private var todayEvents: [EventItem] { Metrics.sortedEvents(store.state.events, on: today) }
-    private var todayDoneCount: Int { todayEvents.filter { $0.done }.count }
+    private var todayItems: [ScheduleItem] { Metrics.scheduleOn(store.state, on: today) }
+    private var todayDoneCount: Int { todayItems.filter { $0.done }.count }
+    private var todayCaption: String {
+        if todayItems.isEmpty { return "尚未开始" }
+        let pending = todayItems.count - todayDoneCount
+        if pending == 0 { return "已完成 \(todayDoneCount) 项" }
+        if todayDoneCount > 0 { return "已完成 \(todayDoneCount) 项 · 待完成 \(pending) 项" }
+        return "待完成 \(pending) 项"
+    }
     private var upcomingDays: [String] { (0..<7).map { DateUtils.addDays(today, $0) } }
     private var activeProjects: [Project] {
         Metrics.sortedProjects(store.state.projects).filter { $0.status == "active" }
@@ -75,10 +82,10 @@ struct OverviewView: View {
             spacing: 12
         ) {
             OverviewStatCard(
-                eyebrow: "今日日程",
-                value: "\(todayEvents.count)",
+                eyebrow: "今日安排",
+                value: "\(todayItems.count)",
                 unit: "项",
-                caption: todayDoneCount > 0 ? "已完成 \(todayDoneCount) 项" : "尚未开始",
+                caption: todayCaption,
                 symbol: "calendar",
                 tint: Theme.primary
             ) {
@@ -136,15 +143,15 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: 今日日程
+    // MARK: 今日安排
 
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "今日日程", trailing: "打开日历") {
+            SectionHeader(title: "今日安排", trailing: "打开日历") {
                 router.tab = .calendar
             }
             VStack(spacing: 0) {
-                if todayEvents.isEmpty {
+                if todayItems.isEmpty {
                     EmptyHint(
                         symbol: "calendar.badge.plus",
                         title: "今天还没有安排",
@@ -154,16 +161,16 @@ struct OverviewView: View {
                         router.newEvent()
                     }
                 } else {
-                    ForEach(todayEvents.indices, id: \.self) { index in
-                        let event = todayEvents[index]
-                        EventRow(
-                            event: event,
-                            projectName: store.projectName(event.projectId),
-                            projectColor: store.project(event.projectId).map { Theme.projectColor($0.color) },
-                            onToggle: { store.toggleEventDone(event.id) },
-                            onTap: { router.sheet = .eventEditor(event.id) }
+                    ForEach(todayItems.indices, id: \.self) { index in
+                        let item = todayItems[index]
+                        ScheduleRow(
+                            item: item,
+                            projectName: store.projectName(item.projectId),
+                            projectColor: store.project(item.projectId).map { Theme.projectColor($0.color) },
+                            onToggle: { store.toggleScheduleItem(item) },
+                            onTap: { router.openScheduleItem(item) }
                         )
-                        if index < todayEvents.count - 1 {
+                        if index < todayItems.count - 1 {
                             RowDivider(leading: 38)
                         }
                     }
@@ -176,7 +183,7 @@ struct OverviewView: View {
     // MARK: 近 7 天
 
     private var upcomingSection: some View {
-        let events = Metrics.sortedEvents(store.state.events, on: upcomingDate)
+        let items = Metrics.scheduleOn(store.state, on: upcomingDate)
         return VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "近 7 天", trailing: "打开日历") {
                 router.tab = .calendar
@@ -187,7 +194,7 @@ struct OverviewView: View {
                         OverviewDayChip(
                             date: date,
                             isSelected: upcomingDate == date,
-                            count: Metrics.sortedEvents(store.state.events, on: date).count
+                            count: Metrics.scheduleOn(store.state, on: date).count
                         ) {
                             upcomingDate = date
                         }
@@ -196,7 +203,7 @@ struct OverviewView: View {
                 .padding(.vertical, 2)
             }
             VStack(spacing: 0) {
-                if events.isEmpty {
+                if items.isEmpty {
                     EmptyHint(
                         symbol: "calendar",
                         title: "\(dayTitle(upcomingDate))没有安排",
@@ -205,16 +212,16 @@ struct OverviewView: View {
                         router.newEvent(on: upcomingDate)
                     }
                 } else {
-                    ForEach(events.indices, id: \.self) { index in
-                        let event = events[index]
-                        EventRow(
-                            event: event,
-                            projectName: store.projectName(event.projectId),
-                            projectColor: store.project(event.projectId).map { Theme.projectColor($0.color) },
-                            onToggle: { store.toggleEventDone(event.id) },
-                            onTap: { router.sheet = .eventEditor(event.id) }
+                    ForEach(items.indices, id: \.self) { index in
+                        let item = items[index]
+                        ScheduleRow(
+                            item: item,
+                            projectName: store.projectName(item.projectId),
+                            projectColor: store.project(item.projectId).map { Theme.projectColor($0.color) },
+                            onToggle: { store.toggleScheduleItem(item) },
+                            onTap: { router.openScheduleItem(item) }
                         )
-                        if index < events.count - 1 {
+                        if index < items.count - 1 {
                             RowDivider(leading: 38)
                         }
                     }
@@ -418,13 +425,13 @@ struct OverviewDayChip: View {
             VStack(spacing: 3) {
                 Text(topText)
                     .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(isSelected ? Color.white.opacity(0.82) : Theme.muted)
+                    .foregroundColor(isSelected ? Theme.primaryInk.opacity(0.82) : Theme.muted)
                 Text(dayNumber)
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundColor(isSelected ? Color.white : Theme.ink)
+                    .foregroundColor(isSelected ? Theme.primaryInk : Theme.ink)
                 Circle()
-                    .fill(isSelected ? Color.white : Theme.accent)
+                    .fill(isSelected ? Theme.primaryInk : Theme.accent)
                     .frame(width: 4, height: 4)
                     .opacity(count > 0 ? 1 : 0.001)
             }
@@ -440,7 +447,7 @@ struct OverviewDayChip: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(DateUtils.dayLabel(date))，\(count) 项日程")
+        .accessibilityLabel("\(DateUtils.dayLabel(date))，\(count) 项安排")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -458,7 +465,7 @@ struct WeatherHeroCard: View {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: 0x1E5A4B), Color(hex: 0x163F35)],
+                        colors: [Theme.weatherHeroTop, Theme.weatherHeroBottom],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -491,7 +498,7 @@ struct WeatherHeroCard: View {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
         )
-        .shadow(color: Color(hex: 0x143C34).opacity(0.26), radius: 16, x: 0, y: 10)
+        .shadow(color: Theme.weatherHeroShadow, radius: 16, x: 0, y: 10)
     }
 
     private var header: some View {
@@ -673,7 +680,7 @@ struct WeatherHeroCard: View {
             } label: {
                 Text("重试")
                     .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(Color(hex: 0x163F35))
+                    .foregroundColor(Theme.brandGreenDeep)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 7)
                     .background(Capsule(style: .continuous).fill(Color.white.opacity(0.92)))

@@ -1,10 +1,11 @@
 import { ICON_FILL, ICON_STROKE } from './Icons';
-import { colors, Palette, RADIUS_LG, RADIUS_MD, RADIUS_PILL, RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, FONT_MD, FONT_SM, FONT_XS, FONT_LG, FONT_XL } from './Theme';
+import { BRAND_GREEN, BRAND_PAPER, BRAND_RED, colors, Palette, RADIUS_LG, RADIUS_MD, RADIUS_PILL, RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, FONT_MD, FONT_SM, FONT_XS, FONT_LG, FONT_XL } from './Theme';
 import { Nav } from './Nav';
 
 // 图标：24x24 视图盒，描边 1.7，支持填充型图标
 @Component
 export struct Icon {
+  @StorageLink('theme') theme: string = 'light';
   @Prop name: string = 'info';
   @Prop iconSize: number = 22;
   @Prop tint: string = '';
@@ -15,14 +16,14 @@ export struct Icon {
       Path()
         .commands(ICON_STROKE[this.name] ?? '')
         .fill(Color.Transparent)
-        .stroke(this.tint !== '' ? this.tint : colors().inkSoft)
+        .stroke(this.tint !== '' ? this.tint : colors(this.theme).inkSoft)
         .strokeWidth(this.weight)
         .strokeLineCap(LineCapStyle.Round)
         .strokeLineJoin(LineJoinStyle.Round)
       if ((ICON_FILL[this.name] ?? '') !== '') {
         Path()
           .commands(ICON_FILL[this.name])
-          .fill(this.tint !== '' ? this.tint : colors().inkSoft)
+          .fill(this.tint !== '' ? this.tint : colors(this.theme).inkSoft)
       }
     }
     .viewPort({ x: 0, y: 0, width: 24, height: 24 })
@@ -31,9 +32,35 @@ export struct Icon {
   }
 }
 
+// 品牌标识：墨绿方印 + 米白「时」字 + 朱红落点。两套主题下均为常量，深色不反色。
+@Component
+export struct BrandMark {
+  @Prop size: number = 36;
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      Text('时')
+        .fontSize(this.size * 0.5)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(BRAND_PAPER)
+      Circle()
+        .width(this.size * 0.17)
+        .height(this.size * 0.17)
+        .fill(BRAND_RED)
+        .position({ x: this.size * 0.64, y: this.size * 0.64 })
+    }
+    .width(this.size)
+    .height(this.size)
+    .borderRadius(this.size * 0.33)
+    .backgroundColor(BRAND_GREEN)
+    .clip(true)
+  }
+}
+
 // 圆角图标按钮（44x44 触控区）
 @Component
 export struct IconButton {
+  @StorageLink('theme') theme: string = 'light';
   @Prop name: string = 'chevron-left';
   @Prop tint: string = '';
   @Prop iconSize: number = 22;
@@ -42,7 +69,7 @@ export struct IconButton {
 
   build() {
     Stack() {
-      Icon({ name: this.name, iconSize: this.iconSize, tint: this.tint !== '' ? this.tint : colors().ink })
+      Icon({ name: this.name, iconSize: this.iconSize, tint: this.tint !== '' ? this.tint : colors(this.theme).ink })
     }
     .width(44)
     .height(44)
@@ -59,6 +86,7 @@ export struct IconButton {
 // 二级页面顶栏：返回 + 标题 + 右侧操作
 @Component
 export struct PageHeader {
+  @StorageLink('theme') theme: string = 'light';
   @Prop title: string = '';
   @Prop subtitle: string = '';
   @Prop rightText: string = '';
@@ -75,13 +103,13 @@ export struct PageHeader {
         Text(this.title)
           .fontSize(FONT_XL)
           .fontWeight(FontWeight.Bold)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.subtitle !== '') {
           Text(this.subtitle)
             .fontSize(FONT_SM)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 2 })
@@ -95,7 +123,7 @@ export struct PageHeader {
         Text(this.rightText)
           .fontSize(FONT_MD)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().primary)
+          .fontColor(colors(this.theme).primary)
           .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
           .onClick(() => this.onRight())
       }
@@ -113,6 +141,7 @@ export struct PageHeader {
 // 区块标题 + 可选右侧操作
 @Component
 export struct SectionTitle {
+  @StorageLink('theme') theme: string = 'light';
   @Prop text: string = '';
   @Prop action: string = '';
   onAction: () => void = () => {};
@@ -122,12 +151,12 @@ export struct SectionTitle {
       Text(this.text)
         .fontSize(FONT_LG)
         .fontWeight(FontWeight.Bold)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .layoutWeight(1)
       if (this.action !== '') {
         Text(this.action)
           .fontSize(FONT_SM)
-          .fontColor(colors().primary)
+          .fontColor(colors(this.theme).primary)
           .padding({ left: SPACE_SM, top: SPACE_XS, bottom: SPACE_XS })
           .onClick(() => this.onAction())
       }
@@ -141,6 +170,7 @@ export struct SectionTitle {
 // 卡片容器（圆角 + 细描边 + 表面色）
 @Component
 export struct Card {
+  @StorageLink('theme') theme: string = 'light';
   @Prop cardPadding: number = SPACE_LG;
   @Prop radius: number = RADIUS_LG;
   @Prop bg: string = '';
@@ -157,15 +187,16 @@ export struct Card {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding(this.cardPadding)
-    .backgroundColor(this.bg !== '' ? this.bg : colors().surface)
+    .backgroundColor(this.bg !== '' ? this.bg : colors(this.theme).surface)
     .borderRadius(this.radius)
-    .border({ width: 1, color: colors().line })
+    .border({ width: 1, color: colors(this.theme).line })
   }
 }
 
 // 胶囊标签
 @Component
 export struct Pill {
+  @StorageLink('theme') theme: string = 'light';
   @Prop text: string = '';
   @Prop tint: string = '';
   @Prop bg: string = '';
@@ -175,8 +206,8 @@ export struct Pill {
     Text(this.text)
       .fontSize(this.small ? FONT_XS : FONT_SM)
       .fontWeight(FontWeight.Medium)
-      .fontColor(this.tint !== '' ? this.tint : colors().muted)
-      .backgroundColor(this.bg !== '' ? this.bg : colors().bgSoft)
+      .fontColor(this.tint !== '' ? this.tint : colors(this.theme).muted)
+      .backgroundColor(this.bg !== '' ? this.bg : colors(this.theme).bgSoft)
       .padding({ left: SPACE_SM, right: SPACE_SM, top: 3, bottom: 3 })
       .borderRadius(RADIUS_PILL)
       .maxLines(1)
@@ -186,6 +217,7 @@ export struct Pill {
 // 空状态
 @Component
 export struct EmptyState {
+  @StorageLink('theme') theme: string = 'light';
   @Prop icon: string = 'inbox';
   @Prop title: string = '';
   @Prop hint: string = '';
@@ -195,22 +227,22 @@ export struct EmptyState {
   build() {
     Column() {
       Stack() {
-        Icon({ name: this.icon, iconSize: 30, tint: colors().muted2 })
+        Icon({ name: this.icon, iconSize: 30, tint: colors(this.theme).muted2 })
       }
       .width(64)
       .height(64)
       .borderRadius(32)
-      .backgroundColor(colors().bgSoft)
+      .backgroundColor(colors(this.theme).bgSoft)
 
       Text(this.title)
         .fontSize(FONT_LG)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().ink)
+        .fontColor(colors(this.theme).ink)
         .margin({ top: SPACE_MD })
       if (this.hint !== '') {
         Text(this.hint)
           .fontSize(FONT_SM)
-          .fontColor(colors().muted)
+          .fontColor(colors(this.theme).muted)
           .textAlign(TextAlign.Center)
           .margin({ top: SPACE_XS })
       }
@@ -218,8 +250,8 @@ export struct EmptyState {
         Text(this.actionText)
           .fontSize(FONT_MD)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().primaryInk)
-          .backgroundColor(colors().primary)
+          .fontColor(colors(this.theme).primaryInk)
+          .backgroundColor(colors(this.theme).primary)
           .padding({ left: SPACE_LG, right: SPACE_LG, top: SPACE_SM, bottom: SPACE_SM })
           .borderRadius(RADIUS_PILL)
           .margin({ top: SPACE_LG })
@@ -235,6 +267,7 @@ export struct EmptyState {
 // 主按钮
 @Component
 export struct PrimaryButton {
+  @StorageLink('theme') theme: string = 'light';
   @Prop text: string = '';
   @Prop disabled: boolean = false;
   @Prop tint: string = '';
@@ -244,11 +277,11 @@ export struct PrimaryButton {
     Text(this.text)
       .fontSize(FONT_MD)
       .fontWeight(FontWeight.Medium)
-      .fontColor(this.tint !== '' ? this.tint : colors().primaryInk)
+      .fontColor(this.tint !== '' ? this.tint : colors(this.theme).primaryInk)
       .textAlign(TextAlign.Center)
       .width('100%')
       .height(48)
-      .backgroundColor(this.disabled ? colors().muted2 : colors().primary)
+      .backgroundColor(this.disabled ? colors(this.theme).muted2 : colors(this.theme).primary)
       .borderRadius(RADIUS_MD)
       .opacity(this.disabled ? 0.5 : 1)
       .onClick(() => {
@@ -262,6 +295,7 @@ export struct PrimaryButton {
 // 次级按钮
 @Component
 export struct GhostButton {
+  @StorageLink('theme') theme: string = 'light';
   @Prop text: string = '';
   @Prop danger: boolean = false;
   onTap: () => void = () => {};
@@ -270,11 +304,11 @@ export struct GhostButton {
     Text(this.text)
       .fontSize(FONT_MD)
       .fontWeight(FontWeight.Medium)
-      .fontColor(this.danger ? colors().accent : colors().ink)
+      .fontColor(this.danger ? colors(this.theme).accent : colors(this.theme).ink)
       .textAlign(TextAlign.Center)
       .width('100%')
       .height(48)
-      .backgroundColor(colors().bgSoft)
+      .backgroundColor(colors(this.theme).bgSoft)
       .borderRadius(RADIUS_MD)
       .onClick(() => this.onTap())
   }
@@ -283,6 +317,7 @@ export struct GhostButton {
 // 列表行：图标 + 标题/副标题 + 右侧文本/箭头
 @Component
 export struct ListRow {
+  @StorageLink('theme') theme: string = 'light';
   @Prop icon: string = '';
   @Prop iconTint: string = '';
   @Prop title: string = '';
@@ -298,24 +333,24 @@ export struct ListRow {
       Row() {
         if (this.icon !== '') {
           Stack() {
-            Icon({ name: this.icon, iconSize: 20, tint: this.iconTint !== '' ? this.iconTint : colors().inkSoft })
+            Icon({ name: this.icon, iconSize: 20, tint: this.iconTint !== '' ? this.iconTint : colors(this.theme).inkSoft })
           }
           .width(36)
           .height(36)
           .borderRadius(10)
-          .backgroundColor(colors().bgSoft)
+          .backgroundColor(colors(this.theme).bgSoft)
           .margin({ right: SPACE_MD })
         }
         Column() {
           Text(this.title)
             .fontSize(FONT_MD)
-            .fontColor(colors().ink)
+            .fontColor(colors(this.theme).ink)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (this.subtitle !== '') {
             Text(this.subtitle)
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: 2 })
@@ -327,11 +362,11 @@ export struct ListRow {
         if (this.rightText !== '') {
           Text(this.rightText)
             .fontSize(FONT_SM)
-            .fontColor(this.rightTint !== '' ? this.rightTint : colors().muted)
+            .fontColor(this.rightTint !== '' ? this.rightTint : colors(this.theme).muted)
             .margin({ left: SPACE_SM })
         }
         if (this.showChevron) {
-          Icon({ name: 'chevron-right', iconSize: 16, tint: colors().muted2 })
+          Icon({ name: 'chevron-right', iconSize: 16, tint: colors(this.theme).muted2 })
             .margin({ left: SPACE_XS })
         }
       }
@@ -341,7 +376,7 @@ export struct ListRow {
       .onClick(() => this.onTap())
 
       if (this.showDivider) {
-        Divider().color(colors().line).margin({ left: this.icon !== '' ? 48 : 0 })
+        Divider().color(colors(this.theme).line).margin({ left: this.icon !== '' ? 48 : 0 })
       }
     }
     .width('100%')
@@ -351,11 +386,12 @@ export struct ListRow {
 // 分隔线
 @Component
 export struct LineDivider {
+  @StorageLink('theme') theme: string = 'light';
   @Prop inset: number = 0;
 
   build() {
     Divider()
-      .color(colors().line)
+      .color(colors(this.theme).line)
       .strokeWidth(1)
       .margin({ left: this.inset, right: this.inset })
   }
@@ -364,6 +400,7 @@ export struct LineDivider {
 // 进度条
 @Component
 export struct ProgressBar {
+  @StorageLink('theme') theme: string = 'light';
   @Prop value: number = 0;
   @Prop tint: string = '';
   @Prop barHeight: number = 6;
@@ -374,12 +411,12 @@ export struct ProgressBar {
         .width('100%')
         .height(this.barHeight)
         .borderRadius(this.barHeight / 2)
-        .backgroundColor(colors().bgSoft)
+        .backgroundColor(colors(this.theme).bgSoft)
       Row()
         .width(`${Math.max(0, Math.min(1, this.value)) * 100}%`)
         .height(this.barHeight)
         .borderRadius(this.barHeight / 2)
-        .backgroundColor(this.tint !== '' ? this.tint : colors().primary)
+        .backgroundColor(this.tint !== '' ? this.tint : colors(this.theme).primary)
     }
     .width('100%')
     .height(this.barHeight)
@@ -389,6 +426,7 @@ export struct ProgressBar {
 // 统计块：标签 + 数值 + 提示
 @Component
 export struct StatTile {
+  @StorageLink('theme') theme: string = 'light';
   @Prop label: string = '';
   @Prop value: string = '';
   @Prop hint: string = '';
@@ -398,18 +436,18 @@ export struct StatTile {
     Column() {
       Text(this.label)
         .fontSize(FONT_SM)
-        .fontColor(colors().muted)
+        .fontColor(colors(this.theme).muted)
       Text(this.value)
         .fontSize(FONT_XL)
         .fontWeight(FontWeight.Bold)
-        .fontColor(this.tint !== '' ? this.tint : colors().ink)
+        .fontColor(this.tint !== '' ? this.tint : colors(this.theme).ink)
         .margin({ top: SPACE_XS })
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       if (this.hint !== '') {
         Text(this.hint)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: 2 })
           .maxLines(1)
       }
@@ -417,7 +455,7 @@ export struct StatTile {
     .layoutWeight(1)
     .alignItems(HorizontalAlign.Start)
     .padding(SPACE_MD)
-    .backgroundColor(colors().bgSoft)
+    .backgroundColor(colors(this.theme).bgSoft)
     .borderRadius(RADIUS_MD)
   }
 }
@@ -425,6 +463,7 @@ export struct StatTile {
 // 分段选择器
 @Component
 export struct Segmented {
+  @StorageLink('theme') theme: string = 'light';
   @Prop options: string[] = [];
   @Prop selected: number = 0;
   onSelect: (index: number) => void = () => {};
@@ -435,18 +474,18 @@ export struct Segmented {
         Text(item)
           .fontSize(FONT_SM)
           .fontWeight(index === this.selected ? FontWeight.Medium : FontWeight.Normal)
-          .fontColor(index === this.selected ? colors().primaryInk : colors().muted)
+          .fontColor(index === this.selected ? colors(this.theme).primaryInk : colors(this.theme).muted)
           .textAlign(TextAlign.Center)
           .layoutWeight(1)
           .height(36)
-          .backgroundColor(index === this.selected ? colors().primary : Color.Transparent)
+          .backgroundColor(index === this.selected ? colors(this.theme).primary : Color.Transparent)
           .borderRadius(RADIUS_PILL)
           .onClick(() => this.onSelect(index))
       }, (item: string, index: number) => `${index}-${item}`)
     }
     .width('100%')
     .padding(3)
-    .backgroundColor(colors().bgSoft)
+    .backgroundColor(colors(this.theme).bgSoft)
     .borderRadius(RADIUS_PILL)
   }
 }
@@ -454,6 +493,7 @@ export struct Segmented {
 // 可选中标签（用于分类 / 状态 / 标签选择）
 @Component
 export struct ChoiceChip {
+  @StorageLink('theme') theme: string = 'light';
   @Prop text: string = '';
   @Prop active: boolean = false;
   @Prop activeColor: string = '';
@@ -463,8 +503,8 @@ export struct ChoiceChip {
     Text(this.text)
       .fontSize(FONT_SM)
       .fontWeight(this.active ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.active ? colors().primaryInk : colors().inkSoft)
-      .backgroundColor(this.active ? (this.activeColor !== '' ? this.activeColor : colors().primary) : colors().bgSoft)
+      .fontColor(this.active ? colors(this.theme).primaryInk : colors(this.theme).inkSoft)
+      .backgroundColor(this.active ? (this.activeColor !== '' ? this.activeColor : colors(this.theme).primary) : colors(this.theme).bgSoft)
       .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
       .borderRadius(RADIUS_PILL)
       .margin({ right: SPACE_SM, bottom: SPACE_SM })
@@ -475,6 +515,7 @@ export struct ChoiceChip {
 // 表单字段：标签 + 内容
 @Component
 export struct FormField {
+  @StorageLink('theme') theme: string = 'light';
   @Prop label: string = '';
   @Prop hint: string = '';
   @BuilderParam content: () => void = this.empty;
@@ -488,13 +529,13 @@ export struct FormField {
       Text(this.label)
         .fontSize(FONT_SM)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().muted)
+        .fontColor(colors(this.theme).muted)
         .margin({ bottom: SPACE_SM })
       this.content()
       if (this.hint !== '') {
         Text(this.hint)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: SPACE_XS })
       }
     }
@@ -507,6 +548,7 @@ export struct FormField {
 // 单行输入框（统一样式）
 @Component
 export struct AppTextInput {
+  @StorageLink('theme') theme: string = 'light';
   @Prop value: string = '';
   @Prop placeholder: string = '';
   @Prop inputType: InputType = InputType.Normal;
@@ -516,9 +558,9 @@ export struct AppTextInput {
   build() {
     TextInput({ text: this.value, placeholder: this.placeholder })
       .fontSize(FONT_MD)
-      .fontColor(colors().ink)
-      .placeholderColor(colors().muted2)
-      .backgroundColor(colors().bgSoft)
+      .fontColor(colors(this.theme).ink)
+      .placeholderColor(colors(this.theme).muted2)
+      .backgroundColor(colors(this.theme).bgSoft)
       .borderRadius(RADIUS_MD)
       .height(46)
       .maxLength(this.maxLength)
@@ -531,6 +573,7 @@ export struct AppTextInput {
 // 多行输入框
 @Component
 export struct AppTextArea {
+  @StorageLink('theme') theme: string = 'light';
   @Prop value: string = '';
   @Prop placeholder: string = '';
   @Prop minHeight: number = 120;
@@ -540,9 +583,9 @@ export struct AppTextArea {
   build() {
     TextArea({ text: this.value, placeholder: this.placeholder })
       .fontSize(FONT_MD)
-      .fontColor(colors().ink)
-      .placeholderColor(colors().muted2)
-      .backgroundColor(colors().bgSoft)
+      .fontColor(colors(this.theme).ink)
+      .placeholderColor(colors(this.theme).muted2)
+      .backgroundColor(colors(this.theme).bgSoft)
       .borderRadius(RADIUS_MD)
       .padding(SPACE_MD)
       .constraintSize({ minHeight: this.minHeight })

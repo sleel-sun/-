@@ -154,7 +154,7 @@ struct TransactionEditorView: View {
                 Text(title)
                     .font(.system(size: 13.5, weight: .semibold))
             }
-            .foregroundColor(selected ? Color.white : Theme.inkSoft)
+            .foregroundColor(selected ? Theme.primaryInk : Theme.inkSoft)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
             .background(

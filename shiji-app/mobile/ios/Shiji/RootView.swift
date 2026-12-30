@@ -50,6 +50,7 @@ enum ShijiSheet: Identifiable {
     case transactionEditor(String?)
     case projectEditor(String?)
     case noteEditor(String?)
+    case taskEditor(projectId: String, taskId: String)
 
     var id: String {
         switch self {
@@ -59,6 +60,7 @@ enum ShijiSheet: Identifiable {
         case .transactionEditor(let id): return "transaction-\(id ?? "new")"
         case .projectEditor(let id): return "project-\(id ?? "new")"
         case .noteEditor(let id): return "note-\(id ?? "new")"
+        case .taskEditor(let projectId, let taskId): return "task-\(projectId)-\(taskId)"
         }
     }
 }
@@ -99,6 +101,25 @@ final class Router: ObservableObject {
         projectPath = [id]
     }
 
+    /// 打开任务编辑：从总览/日历点待办时直接进入任务编辑页。
+    func openTask(projectId: String, taskId: String) {
+        sheet = .taskEditor(projectId: projectId, taskId: taskId)
+    }
+
+    /// 打开一条安排：待办进入任务编辑，事件进入日程详情。
+    func openScheduleItem(_ item: ScheduleItem) {
+        switch item.kind {
+        case .task:
+            if let projectId = item.projectId, let taskId = item.taskId {
+                openTask(projectId: projectId, taskId: taskId)
+            }
+        case .event:
+            if let eventId = item.eventId {
+                sheet = .eventEditor(eventId)
+            }
+        }
+    }
+
     func resetForDataChange() {
         projectPath = []
         sheet = nil
@@ -118,9 +139,11 @@ final class Router: ObservableObject {
 
 extension View {
     /// 把 settings.theme 落实为界面外观，并统一 tint。
+    /// 外观完全由设置决定（不跟随系统）；`.preferredColorScheme` 会同时驱动
+    /// Theme 的动态色、状态栏样式与系统导航栏/弹层的明暗。
     func shijiTheme(_ store: Store) -> some View {
         self
-            .preferredColorScheme(.light)
+            .preferredColorScheme(Theme.scheme(for: store.state.settings.theme))
             .tint(Theme.primary)
     }
 }
@@ -200,7 +223,7 @@ struct QuickAddFAB: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 23, weight: .semibold))
-                .foregroundColor(Color.white)
+                .foregroundColor(Theme.primaryInk)
                 .frame(width: 54, height: 54)
                 .background(
                     Circle()
@@ -208,7 +231,7 @@ struct QuickAddFAB: View {
                 )
                 .overlay(
                     Circle()
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        .strokeBorder(Theme.primaryInk.opacity(0.22), lineWidth: 1)
                 )
                 .shadow(color: Theme.accent.opacity(0.34), radius: 12, x: 0, y: 6)
         }
@@ -324,6 +347,8 @@ struct RootView: View {
             ProjectEditorView(projectId: id)
         case .noteEditor(let id):
             NoteEditorView(noteId: id)
+        case .taskEditor(let projectId, let taskId):
+            TaskEditorView(projectId: projectId, taskId: taskId)
         }
     }
 }

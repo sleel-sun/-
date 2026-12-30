@@ -773,6 +773,12 @@ enum AssistantActionExecutor {
             }
             var startDate: String? = action.startDate.flatMap { DateUtils.isDateStr($0) ? $0 : nil }
             var endDate: String? = action.endDate.flatMap { DateUtils.isDateStr($0) ? $0 : nil }
+            if startDate == nil && endDate == nil {
+                // 未提供有效日期时给任务默认排期，保存后直接出现在总览与日历。
+                let range = Metrics.nextTaskRange(project: project)
+                startDate = range.start
+                endDate = range.end
+            }
             if startDate != nil && endDate == nil { endDate = startDate }
             if startDate == nil && endDate != nil { startDate = endDate }
             if let s = startDate, let e = endDate, e < s { endDate = s }

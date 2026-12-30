@@ -39,6 +39,7 @@ import { Weather } from '../core/Weather';
 // 项目位置：定位、逆地理地址、保存/清除、导航链接
 @Component
 export struct ProjectLocationPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop projectId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
 
@@ -221,15 +222,15 @@ export struct ProjectLocationPage {
   @Builder
   navChip(link: NavLink) {
     Row() {
-      Icon({ name: 'map-pin', iconSize: 14, tint: colors().primary })
+      Icon({ name: 'map-pin', iconSize: 14, tint: colors(this.theme).primary })
       Text(link.name)
         .fontSize(FONT_SM)
         .fontWeight(FontWeight.Medium)
-        .fontColor(colors().primary)
+        .fontColor(colors(this.theme).primary)
         .margin({ left: 4 })
     }
     .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_SM, bottom: SPACE_SM })
-    .backgroundColor(colors().primarySoft)
+    .backgroundColor(colors(this.theme).primarySoft)
     .borderRadius(RADIUS_PILL)
     .margin({ right: SPACE_SM, bottom: SPACE_SM })
     .alignItems(VerticalAlign.Center)
@@ -254,7 +255,7 @@ export struct ProjectLocationPage {
               Column() {
                 Text('定位会在本机完成，坐标只保存在时迹里；地址由网络逆地理服务解析，可能只到城市级别。')
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted2)
+                  .fontColor(colors(this.theme).muted2)
                   .lineHeight(18)
 
                 PrimaryButton({
@@ -269,7 +270,7 @@ export struct ProjectLocationPage {
                 if (this.message !== '') {
                   Text(this.message)
                     .fontSize(FONT_SM)
-                    .fontColor(this.messageError ? colors().accent : colors().muted)
+                    .fontColor(this.messageError ? colors(this.theme).accent : colors(this.theme).muted)
                     .width('100%')
                     .margin({ top: SPACE_SM })
                 }
@@ -279,11 +280,11 @@ export struct ProjectLocationPage {
                     Row() {
                       Text('待保存的坐标')
                         .fontSize(FONT_XS)
-                        .fontColor(colors().muted)
+                        .fontColor(colors(this.theme).muted)
                       Blank()
                       Text(this.pendingTime())
                         .fontSize(FONT_XS)
-                        .fontColor(colors().muted2)
+                        .fontColor(colors(this.theme).muted2)
                     }
                     .width('100%')
                     .alignItems(VerticalAlign.Center)
@@ -291,7 +292,7 @@ export struct ProjectLocationPage {
                     Text(this.pendingCoords())
                       .fontSize(FONT_LG)
                       .fontWeight(FontWeight.Medium)
-                      .fontColor(colors().ink)
+                      .fontColor(colors(this.theme).ink)
                       .margin({ top: SPACE_XS })
                       .width('100%')
 
@@ -327,7 +328,7 @@ export struct ProjectLocationPage {
                   .width('100%')
                   .padding(SPACE_MD)
                   .margin({ top: SPACE_MD })
-                  .backgroundColor(colors().bgSoft)
+                  .backgroundColor(colors(this.theme).bgSoft)
                   .borderRadius(RADIUS_MD)
                   .alignItems(HorizontalAlign.Start)
                 }
@@ -346,11 +347,11 @@ export struct ProjectLocationPage {
                 if (this.saved() === null) {
                   Column() {
                     Row() {
-                      Icon({ name: 'map-pin', iconSize: 20, tint: colors().muted2 })
+                      Icon({ name: 'map-pin', iconSize: 20, tint: colors(this.theme).muted2 })
                       Text('还没有记录位置')
                         .fontSize(FONT_MD)
                         .fontWeight(FontWeight.Medium)
-                        .fontColor(colors().ink)
+                        .fontColor(colors(this.theme).ink)
                         .margin({ left: SPACE_SM })
                     }
                     .width('100%')
@@ -358,7 +359,7 @@ export struct ProjectLocationPage {
 
                     Text('点上方「获取当前位置」，把项目所在地记下来，之后就能一键唤起地图导航。')
                       .fontSize(FONT_XS)
-                      .fontColor(colors().muted2)
+                      .fontColor(colors(this.theme).muted2)
                       .lineHeight(18)
                       .margin({ top: SPACE_SM })
                       .width('100%')
@@ -370,18 +371,18 @@ export struct ProjectLocationPage {
                     Text(ProjectGeo.addressLabel(this.saved() as ProjectLocation))
                       .fontSize(FONT_LG)
                       .fontWeight(FontWeight.Bold)
-                      .fontColor(colors().ink)
+                      .fontColor(colors(this.theme).ink)
                       .width('100%')
 
                     Row() {
                       Text(this.savedCoords())
                         .fontSize(FONT_SM)
-                        .fontColor(colors().muted)
+                        .fontColor(colors(this.theme).muted)
                       Blank()
                       if (this.savedTime() !== '') {
                         Text(`记录于 ${this.savedTime()}`)
                           .fontSize(FONT_XS)
-                          .fontColor(colors().muted2)
+                          .fontColor(colors(this.theme).muted2)
                       }
                     }
                     .width('100%')
@@ -391,7 +392,7 @@ export struct ProjectLocationPage {
                     Text('导航到此处')
                       .fontSize(FONT_XS)
                       .fontWeight(FontWeight.Medium)
-                      .fontColor(colors().muted)
+                      .fontColor(colors(this.theme).muted)
                       .margin({ top: SPACE_LG, bottom: SPACE_SM })
                       .width('100%')
 
@@ -408,7 +409,7 @@ export struct ProjectLocationPage {
 
                     Text('需要安装对应地图应用；未安装时会尝试用浏览器打开网页版。')
                       .fontSize(FONT_XS)
-                      .fontColor(colors().muted2)
+                      .fontColor(colors(this.theme).muted2)
                       .margin({ top: SPACE_XS })
                       .width('100%')
 
@@ -434,7 +435,7 @@ export struct ProjectLocationPage {
 
           Text('位置信息仅用于项目导航展示，不会上传到同步服务器以外的任何服务。')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .textAlign(TextAlign.Center)
             .width('100%')
             .margin({ top: SPACE_LG })
@@ -450,6 +451,6 @@ export struct ProjectLocationPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

@@ -5,6 +5,7 @@ import { Store } from '../core/Store';
 import { Lunar } from '../core/Lunar';
 import { Reminders } from '../core/Reminders';
 import { Shortcuts } from '../common/Shortcuts';
+import { applySystemBarProperties } from '../common/SystemBars';
 
 const DOMAIN = 0x0001;
 const TAG = 'Shiji';
@@ -47,14 +48,7 @@ export default class EntryAbility extends UIAbility {
   private applySystemBar(windowStage: window.WindowStage): void {
     try {
       const mainWindow: window.Window = windowStage.getMainWindowSync();
-      mainWindow.setWindowSystemBarProperties({
-        statusBarColor: '#F6F1EA',
-        statusBarContentColor: '#2E231A',
-        navigationBarColor: '#F6F1EA',
-        navigationBarContentColor: '#2E231A'
-      }).catch((e: Error) => {
-        hilog.warn(DOMAIN, TAG, 'setWindowSystemBarProperties failed: %{public}s', e.message);
-      });
+      applySystemBarProperties(mainWindow);
     } catch (e) {
       hilog.warn(DOMAIN, TAG, 'applySystemBar failed: %{public}s', String(e));
     }

@@ -503,6 +503,14 @@ fun executeAssistantActions(
                 if (startDate != null && endDate == null) endDate = startDate
                 if (startDate == null && endDate != null) startDate = endDate
                 if (startDate != null && endDate != null && endDate < startDate) endDate = startDate
+                // 未提供有效日期时自动按项目 nextTaskRange 排期，保证新待办出现在总览/日历。
+                if (startDate == null && endDate == null) {
+                    val range = nextTaskRange(project)
+                    if (range != null) {
+                        startDate = range.first
+                        endDate = range.second
+                    }
+                }
                 val task = Task(
                     id = uid("task"),
                     title = title,
@@ -513,7 +521,13 @@ fun executeAssistantActions(
                 )
                 val index = projects.indexOfFirst { it.id == project.id }
                 projects[index] = project.copy(tasks = project.tasks + task)
-                return ActionResult(true, "已给项目「${project.name}」添加任务「$title」。", action)
+                val dates = if (startDate != null && endDate != null) {
+                    "（$startDate${if (endDate != startDate) " 至 $endDate" else ""}）"
+                } else {
+                    ""
+                }
+                val scheduleText = if (startDate != null) "，已排入日程" else ""
+                return ActionResult(true, "已给项目「${project.name}」添加任务「$title」$dates$scheduleText。", action)
             }
 
             "complete_task" -> {

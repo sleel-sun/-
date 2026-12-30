@@ -30,6 +30,7 @@ import {
 } from './Normalize';
 import { cloneState, ensureSyncState, stampStateChanges } from './SyncMerge';
 import { seedState } from './Seed';
+import { normalizeTheme, THEME_KEY } from '../common/Theme';
 
 // 设置局部更新补丁：未提供的字段保持不变
 export interface SettingsPatch {
@@ -75,13 +76,20 @@ export class Store {
     }
     Store.version = 1;
     AppStorage.setOrCreate('storeVersion', Store.version);
+    Store.syncTheme();
   }
 
   // 提交一次变更：版本号 +1、通知界面刷新、300ms 防抖落盘
   static commit(): void {
     Store.version = Store.version + 1;
     AppStorage.setOrCreate('storeVersion', Store.version);
+    Store.syncTheme();
     Store.scheduleSave();
+  }
+
+  // 把当前设置里的主题广播到 AppStorage，供所有显示颜色的组件响应
+  private static syncTheme(): void {
+    AppStorage.setOrCreate<string>(THEME_KEY, normalizeTheme(Store.state.settings.theme));
   }
 
   // 通用更新：先拍快照，执行 mutator，再打同步修订号 / 墓碑，最后 commit
@@ -99,6 +107,7 @@ export class Store {
     Store.state = state;
     Store.version = Store.version + 1;
     AppStorage.setOrCreate('storeVersion', Store.version);
+    Store.syncTheme();
     Store.saveNow();
   }
 

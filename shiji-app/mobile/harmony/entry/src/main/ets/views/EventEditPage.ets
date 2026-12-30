@@ -25,6 +25,7 @@ import { addDays, dayLabel, isValidDate, isValidTime, timeToMinutes, todayStr, u
 // 新建 / 编辑日程
 @Component
 export struct EventEditPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop eventId: string = '';
   @Prop defaultDate: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
@@ -104,9 +105,9 @@ export struct EventEditPage {
   private datePreviewColor(): string {
     const d: string = this.date.trim();
     if (!isValidDate(d)) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().muted2;
+    return colors(this.theme).muted2;
   }
 
   private pickDate(offset: number): void {
@@ -184,11 +185,11 @@ export struct EventEditPage {
       Column() {
         Text(label)
           .fontSize(FONT_MD)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
         if (hint !== '') {
           Text(hint)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .margin({ top: 2 })
         }
       }
@@ -196,14 +197,14 @@ export struct EventEditPage {
       .alignItems(HorizontalAlign.Start)
 
       Toggle({ type: ToggleType.Switch, isOn: isOn })
-        .selectedColor(colors().primary)
+        .selectedColor(colors(this.theme).primary)
         .onChange((on: boolean) => onToggle(on))
     }
     .width('100%')
     .padding(SPACE_MD)
-    .backgroundColor(colors().surface)
+    .backgroundColor(colors(this.theme).surface)
     .borderRadius(RADIUS_MD)
-    .border({ width: 1, color: colors().line })
+    .border({ width: 1, color: colors(this.theme).line })
     .margin({ bottom: SPACE_LG })
     .alignItems(VerticalAlign.Center)
   }
@@ -245,19 +246,19 @@ export struct EventEditPage {
                 ChoiceChip({
                   text: '今天',
                   active: this.date === todayStr(),
-                  activeColor: colors().primary,
+                  activeColor: colors(this.theme).primary,
                   onTap: () => this.pickDate(0),
                 })
                 ChoiceChip({
                   text: '明天',
                   active: this.date === addDays(todayStr(), 1),
-                  activeColor: colors().primary,
+                  activeColor: colors(this.theme).primary,
                   onTap: () => this.pickDate(1),
                 })
                 ChoiceChip({
                   text: '后天',
                   active: this.date === addDays(todayStr(), 2),
-                  activeColor: colors().primary,
+                  activeColor: colors(this.theme).primary,
                   onTap: () => this.pickDate(2),
                 })
               }
@@ -322,7 +323,7 @@ export struct EventEditPage {
                   ChoiceChip({
                     text: opt.label,
                     active: this.reminderIndex(this.reminder) === index,
-                    activeColor: colors().primary,
+                    activeColor: colors(this.theme).primary,
                     onTap: () => {
                       this.reminder = opt.value;
                     },
@@ -342,7 +343,7 @@ export struct EventEditPage {
               ChoiceChip({
                 text: '不关联',
                 active: this.projectId === null,
-                activeColor: colors().primary,
+                activeColor: colors(this.theme).primary,
                 onTap: () => {
                   this.projectId = null;
                 },
@@ -401,7 +402,7 @@ export struct EventEditPage {
 
           Text(this.editing ? '修改会立即同步到日历与首页。' : '保存后会立刻出现在日历里。')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .textAlign(TextAlign.Center)
             .width('100%')
             .margin({ top: SPACE_MD })
@@ -417,6 +418,6 @@ export struct EventEditPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

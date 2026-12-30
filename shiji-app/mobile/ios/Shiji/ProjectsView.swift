@@ -1054,7 +1054,7 @@ struct ProjectDetailTaskRow: View {
                     if task.done {
                         Image(systemName: "checkmark")
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(Theme.primaryInk)
                     }
                 }
                 .frame(width: 30, height: 36)
@@ -1176,7 +1176,7 @@ struct TaskEditorView: View {
                                 Text("安排起止日期")
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundColor(Theme.ink)
-                                Text("可选，不设置则只有完成状态")
+                                Text("开启后按起止日期进入总览与日历，关闭则不进入日程")
                                     .font(.system(size: 11.5))
                                     .foregroundColor(Theme.muted)
                             }
@@ -1253,16 +1253,24 @@ struct TaskEditorView: View {
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
-        guard let task = original else { return }
-        title = task.title
-        done = task.done
-        let s = task.startDate ?? ""
-        let e = task.endDate ?? ""
-        if !s.isEmpty || !e.isEmpty {
-            hasDates = true
-            startDate = DateUtils.pickerDate(s.isEmpty ? e : s)
-            endDate = DateUtils.pickerDate(e.isEmpty ? s : e)
+        if let task = original {
+            title = task.title
+            done = task.done
+            let s = task.startDate ?? ""
+            let e = task.endDate ?? ""
+            if !s.isEmpty || !e.isEmpty {
+                hasDates = true
+                startDate = DateUtils.pickerDate(s.isEmpty ? e : s)
+                endDate = DateUtils.pickerDate(e.isEmpty ? s : e)
+            }
+            return
         }
+        // 新建任务默认排期：接在项目里最后一个已排期任务之后，保存后直接出现在总览与日历。
+        guard taskId == nil, let project = store.project(for: projectId) else { return }
+        let range = Metrics.nextTaskRange(project: project)
+        hasDates = true
+        startDate = DateUtils.pickerDate(range.start)
+        endDate = DateUtils.pickerDate(range.end)
     }
 
     private func save() {
@@ -1326,12 +1334,12 @@ struct ProjectEditorView: View {
     @State private var errorText = ""
 
     private let palette: [(hex: String, name: String)] = [
-        ("#6B442A", "咖啡"),
-        ("#B56235", "焦糖"),
-        ("#4A708A", "雾蓝"),
-        ("#5C7F60", "苔绿"),
-        ("#A57A3C", "赭金"),
-        ("#86657D", "檀紫")
+        ("#4a7663", "清岚"),
+        ("#a86045", "陶土"),
+        ("#4a7288", "雾蓝"),
+        ("#4b7f62", "苔绿"),
+        ("#8a6e3a", "赭金"),
+        ("#776a96", "檀紫")
     ]
 
     private var isEditing: Bool { projectId != nil }
@@ -1702,16 +1710,17 @@ private enum GanttExporter {
     static let canvasWidth: CGFloat = 1400
 
     private enum P {
-        static let bg = UIColor(hex: 0xF4F0E8)
-        static let card = UIColor(hex: 0xFFFDF9)
-        static let ink = UIColor(hex: 0x1F1B16)
-        static let inkSoft = UIColor(hex: 0x4A4238)
-        static let muted = UIColor(hex: 0x5E554A)
-        static let muted2 = UIColor(hex: 0x7B7266)
-        static let accent = UIColor(hex: 0xC2402A)
-        static let primary = UIColor(hex: 0xFF6B442A)
-        static let chartBg = UIColor(hex: 0xFBF9F4)
-        static let headBg = UIColor(hex: 0xF6F1E9)
+        // 导出的 PNG 固定用浅色「清岚」配色，与 Theme 浅色 token 对齐。
+        static let bg = UIColor(hex: 0xF6F9F7)
+        static let card = UIColor(hex: 0xFFFFFF)
+        static let ink = UIColor(hex: 0x25322C)
+        static let inkSoft = UIColor(hex: 0x4B5B54)
+        static let muted = UIColor(hex: 0x5E6F67)
+        static let muted2 = UIColor(hex: 0x8C9C94)
+        static let accent = UIColor(hex: 0xA86045)
+        static let primary = UIColor(hex: 0x4A7663)
+        static let chartBg = UIColor(hex: 0xFBFCFB)
+        static let headBg = UIColor(hex: 0xEBF1EE)
     }
 
     static func fileName(project: Project, today: String) -> String {
@@ -2243,19 +2252,19 @@ private enum GanttExporter {
     private static func projectUIColor(_ raw: String) -> UIColor {
         let hex = raw.trimmed
         if ShijiConst.isHexColor(hex) { return UIColor(hexString: hex) }
-        return UIColor(hex: 0xFF6B442A)
+        return UIColor(hex: 0x4A7663)
     }
 
     private static func statusPalette(_ status: String) -> (fg: UIColor, bg: UIColor) {
         switch status {
         case "active":
-            return (UIColor(hex: 0xFF6B442A), UIColor(hex: 0xFFF0E7DC))
+            return (UIColor(hex: 0x4A7663), UIColor(hex: 0xE4EFE9))
         case "paused":
-            return (UIColor(hex: 0x8A6A2F), UIColor(hex: 0xF3EAD8))
+            return (UIColor(hex: 0x8A6E3A), UIColor(hex: 0xF4EEE1))
         case "done":
-            return (UIColor(hex: 0x2F6B4F), UIColor(hex: 0xE1EEE5))
+            return (UIColor(hex: 0x4B7F62), UIColor(hex: 0xE7F1EA))
         default:
-            return (UIColor(hex: 0x5E554A), UIColor(hex: 0xEFE9DF))
+            return (UIColor(hex: 0x5E6F67), UIColor(hex: 0xEBF1EE))
         }
     }
 

@@ -7,12 +7,12 @@ export const STORE_KEY = 'shiji.app.v1';
 let lastSyncSnapshot = null;
 
 export const PROJECT_COLORS = [
-  '#6b442a',
-  '#B56235',
-  '#4A708A',
-  '#5C7F60',
-  '#A57A3C',
-  '#86657D',
+  '#4a7663',
+  '#a86045',
+  '#4a7288',
+  '#4b7f62',
+  '#8a6e3a',
+  '#776a96',
 ];
 
 export const PROJECT_STATUS = {
@@ -38,17 +38,17 @@ export const NOTE_SORT_OPTIONS = [
 ];
 
 export const CATEGORY_META = {
-  餐饮: { icon: 'utensils', color: '#C4772B' },
-  交通: { icon: 'bus', color: '#3E7C9B' },
-  居住: { icon: 'home', color: '#8069A3' },
-  购物: { icon: 'shopping-bag', color: '#C26182' },
-  娱乐: { icon: 'ticket', color: '#B56235' },
-  医疗: { icon: 'heart-pulse', color: '#C94A40' },
-  学习: { icon: 'book-open', color: '#2F8C8C' },
+  餐饮: { icon: 'utensils', color: '#a86045' },
+  交通: { icon: 'bus', color: '#4a7288' },
+  居住: { icon: 'home', color: '#776a96' },
+  购物: { icon: 'shopping-bag', color: '#b06f7a' },
+  娱乐: { icon: 'ticket', color: '#a86045' },
+  医疗: { icon: 'heart-pulse', color: '#a95850' },
+  学习: { icon: 'book-open', color: '#3f7d7a' },
   其他: { icon: 'more-horizontal', color: '#7C857B' },
-  工资: { icon: 'briefcase', color: '#2E7D55' },
-  奖金: { icon: 'award', color: '#A57A3C' },
-  理财: { icon: 'trending-up', color: '#17847A' },
+  工资: { icon: 'briefcase', color: '#4b7f62' },
+  奖金: { icon: 'award', color: '#8a6e3a' },
+  理财: { icon: 'trending-up', color: '#3f7d7a' },
   兼职: { icon: 'clock', color: '#5A6FA6' },
   其他收入: { icon: 'plus-circle', color: '#7C857B' },
 };
@@ -930,6 +930,79 @@ function compareEvents(a, b) {
 
 export function eventsOn(state, date) {
   return state.events.filter((event) => event.date === date).sort(compareEvents);
+}
+
+function scheduleItemFromEvent(event) {
+  return {
+    ...event,
+    kind: 'event',
+    eventId: event.id,
+    taskId: null,
+  };
+}
+
+function scheduleItemFromTask(project, task, date) {
+  const createdAt = Number.isFinite(Number(project.createdAt)) ? Number(project.createdAt) : 0;
+  return {
+    kind: 'task',
+    id: `task:${project.id}:${task.id}`,
+    date,
+    title: task.title,
+    allDay: true,
+    start: '00:00',
+    end: '23:59',
+    reminder: null,
+    projectId: project.id,
+    note: '',
+    done: Boolean(task.done),
+    completedAt: Number.isFinite(Number(task.completedAt)) && Number(task.completedAt) > 0
+      ? Number(task.completedAt)
+      : null,
+    createdAt,
+    eventId: null,
+    taskId: task.id,
+  };
+}
+
+function scheduleGroup(item) {
+  if (item.kind === 'task') return 1;
+  return item.allDay ? 0 : 2;
+}
+
+function compareScheduleItems(a, b) {
+  const group = scheduleGroup(a) - scheduleGroup(b);
+  if (group !== 0) return group;
+  if (scheduleGroup(a) === 2) {
+    const time = (a.start || '').localeCompare(b.start || '');
+    if (time !== 0) return time;
+    const title = a.title.localeCompare(b.title, 'zh');
+    if (title !== 0) return title;
+    return (a.id || '').localeCompare(b.id || '');
+  }
+  const title = a.title.localeCompare(b.title, 'zh');
+  if (title !== 0) return title;
+  return (a.id || '').localeCompare(b.id || '');
+}
+
+/**
+ * Derive one day's agenda from events and dated project tasks.
+ * Tasks are never copied into state.events: each dated task appears once for
+ * every day in its inclusive [startDate, endDate] range, so edits to the task
+ * or its project are reflected immediately on every client.
+ */
+export function scheduleOn(state, date) {
+  const events = (Array.isArray(state?.events) ? state.events : [])
+    .filter((event) => event?.date === date)
+    .map(scheduleItemFromEvent);
+  const tasks = [];
+  for (const project of Array.isArray(state?.projects) ? state.projects : []) {
+    for (const task of Array.isArray(project?.tasks) ? project.tasks : []) {
+      const bounds = taskDateBounds(task);
+      if (!bounds || date < bounds.start || date > bounds.end) continue;
+      tasks.push(scheduleItemFromTask(project, task, date));
+    }
+  }
+  return [...events, ...tasks].sort(compareScheduleItems);
 }
 
 export function transactionsOn(state, date) {

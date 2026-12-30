@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.shiji.app.AppStore
 import com.shiji.app.Event
 import com.shiji.app.Project
+import com.shiji.app.ScheduleItem
 import com.shiji.app.Transaction
 import com.shiji.app.reminderText
 import com.shiji.app.relativeDayLabel
@@ -168,6 +169,112 @@ fun EventRow(
                 tint = c.muted2,
                 modifier = Modifier.padding(start = 6.dp, top = 3.dp).size(14.dp),
             )
+        }
+    }
+}
+
+/** 将日程条目还原为事件（仅事件分支复用 EventRow，保证既有事件外观不变）。 */
+private fun ScheduleItem.toEvent(): Event = Event(
+    id = eventId ?: id,
+    title = title,
+    date = date,
+    start = start,
+    end = end,
+    allDay = allDay,
+    reminder = reminder,
+    projectId = projectId,
+    note = note,
+    done = done,
+    completedAt = completedAt,
+    createdAt = createdAt,
+)
+
+/**
+ * 统一日程行：事件交给 EventRow（外观与行为不变）；项目待办时间位显示「待办」、
+ * 元信息显示项目名、没有提醒图标，勾选切换任务完成状态、点击进入任务编辑。
+ */
+@Composable
+fun ScheduleRow(
+    item: ScheduleItem,
+    project: Project?,
+    toggleLabel: String,
+    onClick: () -> Unit,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    showDate: Boolean = false,
+) {
+    if (item.isEvent) {
+        EventRow(
+            event = item.toEvent(),
+            project = project,
+            toggleLabel = toggleLabel,
+            onClick = onClick,
+            onToggle = onToggle,
+            modifier = modifier,
+            showDate = showDate,
+        )
+    } else {
+        val c = shijiColors()
+        Row(
+            modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(23.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (item.done) Modifier.background(c.primary)
+                        else Modifier.border(1.5.dp, c.lineStrong, CircleShape),
+                    )
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item.done) {
+                    Icon(Icons.Rounded.Check, contentDescription = "取消完成", tint = c.primaryInk, modifier = Modifier.size(14.dp))
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "待办",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (item.done) c.muted2 else c.accent,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.width(46.dp).padding(top = 2.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (item.done) c.muted else c.ink,
+                    textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val extras = buildList {
+                    if (project != null) add(project.name)
+                    if (showDate) add(relativeDayLabel(item.date))
+                }
+                if (extras.isNotEmpty()) {
+                    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (project != null) {
+                            val pc = projectColor(project.color)
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(pc))
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(
+                            text = extras.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }

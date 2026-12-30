@@ -64,6 +64,7 @@ const GANTT_PAD: number = 8;
 
 @Component
 export struct ProjectDetailPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop projectId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
   @State zoom: string = 'day';
@@ -91,7 +92,7 @@ export struct ProjectDetailPage {
 
   private projectColor(): string {
     const p: Project | null = this.project();
-    return p !== null ? p.color : colors().primary;
+    return p !== null ? p.color : colors(this.theme).primary;
   }
 
   private description(): string {
@@ -520,9 +521,9 @@ export struct ProjectDetailPage {
 
   private infoTint(label: string, highlight: boolean): string {
     if (highlight && label === '已花费' && this.overBudget()) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().ink;
+    return colors(this.theme).ink;
   }
 
   // ---------- 构建 ----------
@@ -530,7 +531,7 @@ export struct ProjectDetailPage {
   @Builder
   infoRow(label: string, highlight: boolean) {
     Row() {
-      Text(label).fontSize(FONT_SM).fontColor(colors().muted)
+      Text(label).fontSize(FONT_SM).fontColor(colors(this.theme).muted)
       Blank()
       Text(this.infoValue(label))
         .fontSize(FONT_SM)
@@ -545,19 +546,19 @@ export struct ProjectDetailPage {
 
   @Builder
   heroCard() {
-    Card({ bg: colors().primary, cardPadding: SPACE_LG, radius: RADIUS_XL }) {
+    Card({ bg: colors(this.theme).primary, cardPadding: SPACE_LG, radius: RADIUS_XL }) {
       Column() {
         Row() {
           Text('项目进度')
             .fontSize(FONT_XS)
-            .fontColor(alpha(colors().primaryInk, 0.72))
+            .fontColor(alpha(colors(this.theme).primaryInk, 0.72))
             .letterSpacing(1.2)
             .layoutWeight(1)
           Text(this.statusLabel())
             .fontSize(FONT_XS)
             .fontWeight(FontWeight.Medium)
-            .fontColor(colors().primaryInk)
-            .backgroundColor(alpha(colors().primaryInk, 0.16))
+            .fontColor(colors(this.theme).primaryInk)
+            .backgroundColor(alpha(colors(this.theme).primaryInk, 0.16))
             .padding({ left: SPACE_SM, right: SPACE_SM, top: 3, bottom: 3 })
             .borderRadius(RADIUS_PILL)
         }
@@ -568,23 +569,23 @@ export struct ProjectDetailPage {
           Text(this.progressPercent())
             .fontSize(FONT_HERO)
             .fontWeight(FontWeight.Bold)
-            .fontColor(colors().primaryInk)
+            .fontColor(colors(this.theme).primaryInk)
           Text(`完成 ${this.doneCount()} / ${this.taskCount()} 个任务`)
             .fontSize(FONT_XS)
-            .fontColor(alpha(colors().primaryInk, 0.78))
+            .fontColor(alpha(colors(this.theme).primaryInk, 0.78))
             .margin({ left: SPACE_SM, bottom: 8 })
         }
         .width('100%')
         .alignItems(VerticalAlign.Bottom)
         .margin({ top: SPACE_SM })
 
-        ProgressBar({ value: this.progress(), tint: colors().primaryInk, barHeight: 7 })
+        ProgressBar({ value: this.progress(), tint: colors(this.theme).primaryInk, barHeight: 7 })
           .margin({ top: SPACE_MD })
 
         if (this.description() !== '') {
           Text(this.description())
             .fontSize(FONT_SM)
-            .fontColor(alpha(colors().primaryInk, 0.86))
+            .fontColor(alpha(colors(this.theme).primaryInk, 0.86))
             .maxLines(3)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: SPACE_MD })
@@ -592,33 +593,33 @@ export struct ProjectDetailPage {
 
         Row() {
           Column() {
-            Text('起止日期').fontSize(FONT_XS).fontColor(alpha(colors().primaryInk, 0.68))
+            Text('起止日期').fontSize(FONT_XS).fontColor(alpha(colors(this.theme).primaryInk, 0.68))
             Text(this.dateRangeText())
               .fontSize(FONT_SM)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().primaryInk)
+              .fontColor(colors(this.theme).primaryInk)
               .margin({ top: 2 })
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
           Column() {
-            Text('预算').fontSize(FONT_XS).fontColor(alpha(colors().primaryInk, 0.68))
+            Text('预算').fontSize(FONT_XS).fontColor(alpha(colors(this.theme).primaryInk, 0.68))
             Text(this.budgetText())
               .fontSize(FONT_SM)
               .fontWeight(FontWeight.Medium)
-              .fontColor(colors().primaryInk)
+              .fontColor(colors(this.theme).primaryInk)
               .margin({ top: 2 })
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
           Column() {
-            Text('已花费').fontSize(FONT_XS).fontColor(alpha(colors().primaryInk, 0.68))
+            Text('已花费').fontSize(FONT_XS).fontColor(alpha(colors(this.theme).primaryInk, 0.68))
             Text(this.spentText())
               .fontSize(FONT_SM)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.overBudget() ? colors().accent : colors().primaryInk)
+              .fontColor(this.overBudget() ? colors(this.theme).accent : colors(this.theme).primaryInk)
               .margin({ top: 2 })
           }
           .alignItems(HorizontalAlign.Start)
@@ -637,13 +638,13 @@ export struct ProjectDetailPage {
     Row() {
       Stack() {
         if (task.done) {
-          Icon({ name: 'check-circle', iconSize: 20, tint: colors().primary })
+          Icon({ name: 'check-circle', iconSize: 20, tint: colors(this.theme).primary })
         } else {
           Row()
             .width(20)
             .height(20)
             .borderRadius(10)
-            .border({ width: 1.5, color: colors().lineStrong })
+            .border({ width: 1.5, color: colors(this.theme).lineStrong })
             .backgroundColor(Color.Transparent)
         }
       }
@@ -654,17 +655,17 @@ export struct ProjectDetailPage {
       Column() {
         Text(task.title)
           .fontSize(FONT_MD)
-          .fontColor(task.done ? colors().muted2 : colors().ink)
+          .fontColor(task.done ? colors(this.theme).muted2 : colors(this.theme).ink)
           .fontWeight(FontWeight.Medium)
           .decoration({
             type: task.done ? TextDecorationType.LineThrough : TextDecorationType.None,
-            color: colors().muted2,
+            color: colors(this.theme).muted2,
           })
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(this.taskDateText(task))
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
@@ -675,7 +676,7 @@ export struct ProjectDetailPage {
       IconButton({
         name: 'trash',
         iconSize: 18,
-        tint: colors().muted2,
+        tint: colors(this.theme).muted2,
         onTap: () => this.confirmDeleteTask(project, task),
       })
     }
@@ -691,10 +692,10 @@ export struct ProjectDetailPage {
         Text(relativeDayLabel(ev.date, todayStr()))
           .fontSize(FONT_SM)
           .fontWeight(FontWeight.Medium)
-          .fontColor(colors().accent)
+          .fontColor(colors(this.theme).accent)
         Text(dayLabel(ev.date))
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: 2 })
       }
       .width(56)
@@ -703,20 +704,20 @@ export struct ProjectDetailPage {
       Column() {
         Text(ev.title)
           .fontSize(FONT_MD)
-          .fontColor(ev.done ? colors().muted2 : colors().ink)
+          .fontColor(ev.done ? colors(this.theme).muted2 : colors(this.theme).ink)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(ev.allDay ? '全天' : timeRangeText(ev.start, ev.end))
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .margin({ top: 2 })
       }
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       .margin({ left: SPACE_SM })
 
-      Icon({ name: 'chevron-right', iconSize: 18, tint: colors().muted2 })
+      Icon({ name: 'chevron-right', iconSize: 18, tint: colors(this.theme).muted2 })
     }
     .width('100%')
     .padding({ top: SPACE_SM, bottom: SPACE_SM })
@@ -733,18 +734,18 @@ export struct ProjectDetailPage {
       .width(36)
       .height(36)
       .borderRadius(12)
-      .backgroundColor(colors().bgSoft)
+      .backgroundColor(colors(this.theme).bgSoft)
 
       Column() {
         Text(categoryMeta(tx.category).label)
           .fontSize(FONT_MD)
-          .fontColor(colors().ink)
+          .fontColor(colors(this.theme).ink)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(`${tx.date} · ${tx.note !== '' ? tx.note : '无备注'}`)
           .fontSize(FONT_XS)
-          .fontColor(colors().muted2)
+          .fontColor(colors(this.theme).muted2)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ top: 2 })
@@ -756,7 +757,7 @@ export struct ProjectDetailPage {
       Text(`${tx.type === 'income' ? '+' : '-'}${formatMoney(tx.amount)}`)
         .fontSize(FONT_MD)
         .fontWeight(FontWeight.Medium)
-        .fontColor(tx.type === 'income' ? colors().green : colors().ink)
+        .fontColor(tx.type === 'income' ? colors(this.theme).green : colors(this.theme).ink)
     }
     .width('100%')
     .padding({ top: SPACE_SM, bottom: SPACE_SM })
@@ -771,7 +772,7 @@ export struct ProjectDetailPage {
         Row() {
           Text(`时间线 · ${this.ganttDays().length} 天`)
             .fontSize(FONT_XS)
-            .fontColor(colors().muted)
+            .fontColor(colors(this.theme).muted)
             .margin({ left: SPACE_LG })
           Blank()
           Segmented({
@@ -789,11 +790,11 @@ export struct ProjectDetailPage {
           Column() {
             Text('给任务填上起止日期，就会在时间线上出现。')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .textAlign(TextAlign.Center)
             Text('＋ 添加任务')
               .fontSize(FONT_SM)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .margin({ top: SPACE_SM })
               .padding({ top: SPACE_XS, bottom: SPACE_XS, left: SPACE_SM, right: SPACE_SM })
               .onClick(() => this.addTask())
@@ -805,12 +806,12 @@ export struct ProjectDetailPage {
             Column() {
               Text('日期')
                 .fontSize(10)
-                .fontColor(colors().muted2)
+                .fontColor(colors(this.theme).muted2)
                 .height(GANTT_HEADER)
                 .padding({ left: SPACE_MD })
               Text('项目')
                 .fontSize(10)
-                .fontColor(colors().muted2)
+                .fontColor(colors(this.theme).muted2)
                 .height(GANTT_PROJECT_ROW)
                 .padding({ left: SPACE_MD })
               ForEach(
@@ -818,7 +819,7 @@ export struct ProjectDetailPage {
                 (bar: GanttBar, index: number) => {
                   Text(bar.title)
                     .fontSize(FONT_XS)
-                    .fontColor(bar.done ? colors().muted2 : colors().inkSoft)
+                    .fontColor(bar.done ? colors(this.theme).muted2 : colors(this.theme).inkSoft)
                     .width('100%')
                     .height(GANTT_LANE)
                     .maxLines(1)
@@ -837,7 +838,7 @@ export struct ProjectDetailPage {
                 Row()
                   .width(this.dayWidth())
                   .height(this.ganttHeight())
-                  .backgroundColor(colors().primarySoft)
+                  .backgroundColor(colors(this.theme).primarySoft)
                   .position({ x: this.todayIndex() * this.dayWidth(), y: 0 })
 
                 ForEach(
@@ -846,7 +847,7 @@ export struct ProjectDetailPage {
                     Row()
                       .width(1)
                       .height(this.ganttHeight())
-                      .backgroundColor(colors().line)
+                      .backgroundColor(colors(this.theme).line)
                       .position({ x: index * this.dayWidth(), y: 0 })
                   },
                   (day: string, index: number) => `gg-${day}-${index}-${this.zoom}-${this.storeVersion}`,
@@ -857,7 +858,7 @@ export struct ProjectDetailPage {
                   (day: string, index: number) => {
                     Text(this.dayHeaderText(day, index))
                       .fontSize(10)
-                      .fontColor(index === this.todayIndex() ? colors().accent : colors().muted2)
+                      .fontColor(index === this.todayIndex() ? colors(this.theme).accent : colors(this.theme).muted2)
                       .fontWeight(FontWeight.Medium)
                       .width(this.headerLabelWidth())
                       .textAlign(TextAlign.Center)
@@ -879,7 +880,7 @@ export struct ProjectDetailPage {
                     Row() {
                       Text(bar.title)
                         .fontSize(10)
-                        .fontColor(bar.done ? colors().muted : colors().primaryInk)
+                        .fontColor(bar.done ? colors(this.theme).muted : colors(this.theme).primaryInk)
                         .maxLines(1)
                         .textOverflow({ overflow: TextOverflow.Ellipsis })
                         .padding({ left: 6, right: 6 })
@@ -887,7 +888,7 @@ export struct ProjectDetailPage {
                     .width(this.barWidth(bar))
                     .height(GANTT_BAR_H)
                     .borderRadius(7)
-                    .backgroundColor(bar.done ? colors().bgSoft : bar.color)
+                    .backgroundColor(bar.done ? colors(this.theme).bgSoft : bar.color)
                     .alignItems(VerticalAlign.Center)
                     .position({ x: this.barLeft(bar), y: this.barY(bar) })
                     .onClick(() => Nav.push(new Route(Routes.taskEdit, this.projectId, bar.id)))
@@ -898,7 +899,7 @@ export struct ProjectDetailPage {
                 Row()
                   .width(1.5)
                   .height(this.ganttHeight())
-                  .backgroundColor(colors().accent)
+                  .backgroundColor(colors(this.theme).accent)
                   .position({ x: this.todayLineX(), y: 0 })
               }
               .width(this.ganttWidth())
@@ -938,15 +939,15 @@ export struct ProjectDetailPage {
         Card({ cardPadding: SPACE_SM }) {
           if (this.tasks().length === 0) {
             Column() {
-              Icon({ name: 'check-circle', iconSize: 28, tint: colors().muted2 })
+              Icon({ name: 'check-circle', iconSize: 28, tint: colors(this.theme).muted2 })
               Text('还没有任务')
                 .fontSize(FONT_MD)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().ink)
+                .fontColor(colors(this.theme).ink)
                 .margin({ top: SPACE_SM })
               Text('把项目拆成能动手的小步骤，进度就会自己长出来。')
                 .fontSize(FONT_SM)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .textAlign(TextAlign.Center)
                 .margin({ top: SPACE_XS })
               PrimaryButton({ text: '添加第一个任务', onTap: () => this.addTask() })
@@ -960,7 +961,7 @@ export struct ProjectDetailPage {
               (task: Task, index: number) => {
                 this.taskRow(project, task)
                 if (index < this.tasks().length - 1) {
-                  Divider().color(colors().line).strokeWidth(1).margin({ left: 44, right: SPACE_SM })
+                  Divider().color(colors(this.theme).line).strokeWidth(1).margin({ left: 44, right: SPACE_SM })
                 }
               },
               (task: Task, index: number) =>
@@ -991,7 +992,7 @@ export struct ProjectDetailPage {
           if (this.relatedEvents().length === 0) {
             Text('还没有关联的日程，在新建日程时选择这个项目即可。')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .padding({ top: SPACE_SM, bottom: SPACE_SM })
           } else {
             ForEach(
@@ -999,7 +1000,7 @@ export struct ProjectDetailPage {
               (ev: EventItem, index: number) => {
                 this.relatedEventRow(ev)
                 if (index < this.relatedEvents().length - 1) {
-                  Divider().color(colors().line).strokeWidth(1).margin({ left: SPACE_SM })
+                  Divider().color(colors(this.theme).line).strokeWidth(1).margin({ left: SPACE_SM })
                 }
               },
               (ev: EventItem, index: number) =>
@@ -1021,22 +1022,22 @@ export struct ProjectDetailPage {
         Card({ cardPadding: SPACE_MD }) {
           Row() {
             Column() {
-              Text('支出').fontSize(FONT_XS).fontColor(colors().muted)
+              Text('支出').fontSize(FONT_XS).fontColor(colors(this.theme).muted)
               Text(formatMoney(this.relatedExpense()))
                 .fontSize(FONT_LG)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(colors().ink)
+                .fontColor(colors(this.theme).ink)
                 .margin({ top: 2 })
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
 
             Column() {
-              Text('收入').fontSize(FONT_XS).fontColor(colors().muted)
+              Text('收入').fontSize(FONT_XS).fontColor(colors(this.theme).muted)
               Text(formatMoney(this.relatedIncome()))
                 .fontSize(FONT_LG)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(colors().green)
+                .fontColor(colors(this.theme).green)
                 .margin({ top: 2 })
             }
             .alignItems(HorizontalAlign.Start)
@@ -1046,13 +1047,13 @@ export struct ProjectDetailPage {
           .padding({ top: SPACE_SM, bottom: SPACE_SM })
 
           if (this.relatedTx().length > 0) {
-            Divider().color(colors().line).strokeWidth(1)
+            Divider().color(colors(this.theme).line).strokeWidth(1)
             ForEach(
               this.relatedTx(),
               (tx: Transaction, index: number) => {
                 this.relatedTxRow(tx)
                 if (index < this.relatedTx().length - 1) {
-                  Divider().color(colors().line).strokeWidth(1).margin({ left: 44 })
+                  Divider().color(colors(this.theme).line).strokeWidth(1).margin({ left: 44 })
                 }
               },
               (tx: Transaction, index: number) =>
@@ -1061,18 +1062,18 @@ export struct ProjectDetailPage {
           } else {
             Text('还没有关联的账目。')
               .fontSize(FONT_SM)
-              .fontColor(colors().muted)
+              .fontColor(colors(this.theme).muted)
               .padding({ top: SPACE_SM, bottom: SPACE_SM })
           }
 
-          Divider().color(colors().line).strokeWidth(1)
+          Divider().color(colors(this.theme).line).strokeWidth(1)
           Row() {
             Text('查看报销明细')
               .fontSize(FONT_SM)
-              .fontColor(colors().primary)
+              .fontColor(colors(this.theme).primary)
               .fontWeight(FontWeight.Medium)
             Blank()
-            Icon({ name: 'chevron-right', iconSize: 16, tint: colors().muted2 })
+            Icon({ name: 'chevron-right', iconSize: 16, tint: colors(this.theme).muted2 })
           }
           .width('100%')
           .padding({ top: SPACE_SM, bottom: SPACE_SM })
@@ -1089,24 +1090,24 @@ export struct ProjectDetailPage {
         Card({ cardPadding: SPACE_MD }) {
           Column() {
             this.infoRow('状态', false)
-            Divider().color(colors().line).strokeWidth(1)
+            Divider().color(colors(this.theme).line).strokeWidth(1)
             this.infoRow('起止日期', false)
-            Divider().color(colors().line).strokeWidth(1)
+            Divider().color(colors(this.theme).line).strokeWidth(1)
             this.infoRow('预算', false)
-            Divider().color(colors().line).strokeWidth(1)
+            Divider().color(colors(this.theme).line).strokeWidth(1)
             this.infoRow('已花费', true)
-            Divider().color(colors().line).strokeWidth(1)
+            Divider().color(colors(this.theme).line).strokeWidth(1)
             this.infoRow('任务进度', false)
-            Divider().color(colors().line).strokeWidth(1)
+            Divider().color(colors(this.theme).line).strokeWidth(1)
             this.infoRow('创建于', false)
           }
           .width('100%')
 
           if (this.description() !== '') {
-            Divider().color(colors().line).strokeWidth(1).margin({ top: SPACE_SM })
+            Divider().color(colors(this.theme).line).strokeWidth(1).margin({ top: SPACE_SM })
             Text(this.description())
               .fontSize(FONT_SM)
-              .fontColor(colors().inkSoft)
+              .fontColor(colors(this.theme).inkSoft)
               .lineHeight(22)
               .width('100%')
               .margin({ top: SPACE_MD })
@@ -1127,21 +1128,21 @@ export struct ProjectDetailPage {
           if (this.hasLocation()) {
             Row() {
               Stack() {
-                Icon({ name: 'map-pin', iconSize: 18, tint: colors().primary })
+                Icon({ name: 'map-pin', iconSize: 18, tint: colors(this.theme).primary })
               }
               .width(36)
               .height(36)
               .borderRadius(12)
-              .backgroundColor(colors().primarySoft)
+              .backgroundColor(colors(this.theme).primarySoft)
 
               Column() {
                 Text(this.locationAddress())
                   .fontSize(FONT_MD)
-                  .fontColor(colors().ink)
+                  .fontColor(colors(this.theme).ink)
                   .fontWeight(FontWeight.Medium)
                 Text(this.locationCoords())
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted2)
+                  .fontColor(colors(this.theme).muted2)
                   .margin({ top: 2 })
               }
               .layoutWeight(1)
@@ -1153,7 +1154,7 @@ export struct ProjectDetailPage {
 
             Text(`记录于 ${this.locationTime()}`)
               .fontSize(FONT_XS)
-              .fontColor(colors().muted2)
+              .fontColor(colors(this.theme).muted2)
               .margin({ top: SPACE_SM })
 
             Flex({ wrap: FlexWrap.Wrap }) {
@@ -1162,8 +1163,8 @@ export struct ProjectDetailPage {
                 (link: NavLink, index: number) => {
                   Text(link.name)
                     .fontSize(FONT_SM)
-                    .fontColor(colors().primary)
-                    .backgroundColor(colors().primarySoft)
+                    .fontColor(colors(this.theme).primary)
+                    .backgroundColor(colors(this.theme).primarySoft)
                     .padding({ left: SPACE_MD, right: SPACE_MD, top: SPACE_XS + 2, bottom: SPACE_XS + 2 })
                     .borderRadius(RADIUS_PILL)
                     .margin({ right: SPACE_SM, top: SPACE_SM })
@@ -1179,10 +1180,10 @@ export struct ProjectDetailPage {
               Text('还没有记录项目位置')
                 .fontSize(FONT_MD)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(colors().ink)
+                .fontColor(colors(this.theme).ink)
               Text('记录项目所在地，之后可以直接选择地图应用导航前往。')
                 .fontSize(FONT_SM)
-                .fontColor(colors().muted)
+                .fontColor(colors(this.theme).muted)
                 .textAlign(TextAlign.Center)
                 .margin({ top: SPACE_XS })
               PrimaryButton({ text: '记录位置', onTap: () => Nav.push(new Route(Routes.projectLocation, this.projectId)) })
@@ -1250,6 +1251,6 @@ export struct ProjectDetailPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

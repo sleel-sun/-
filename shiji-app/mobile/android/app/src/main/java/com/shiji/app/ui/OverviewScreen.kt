@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.shiji.app.AppState
 import com.shiji.app.AppStore
 import com.shiji.app.Project
+import com.shiji.app.ScheduleItem
 import com.shiji.app.ShijiType
 import com.shiji.app.WeatherLoad
 import com.shiji.app.WeatherService
@@ -63,9 +64,10 @@ import com.shiji.app.monthSummary
 import com.shiji.app.projectProgress
 import com.shiji.app.projectSpent
 import com.shiji.app.relativeDayLabel
+import com.shiji.app.scheduleOn
+import com.shiji.app.scheduleUpcoming
 import com.shiji.app.shijiColors
 import com.shiji.app.todayStr
-import com.shiji.app.upcomingEvents
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -76,6 +78,7 @@ fun OverviewScreen(
     store: AppStore,
     onGoTab: (String) -> Unit,
     onEditEvent: (String) -> Unit,
+    onEditTask: (String, String) -> Unit,
     onEditTx: (String) -> Unit,
     onNewEvent: (String?) -> Unit,
     onOpenProject: (String) -> Unit,
@@ -86,10 +89,30 @@ fun OverviewScreen(
     val today = todayStr()
     val month = monthKey(today)
     val summary = monthSummary(state, month)
-    val todayEvents = state.events.filter { it.date == today }
-        .sortedWith(compareBy({ it.allDay }, { it.start }, { it.createdAt }))
-    val upcoming = upcomingEvents(state.events, today).filter { it.date > today }.take(5)
+    val todayItems = scheduleOn(state, today)
+    val upcoming = scheduleUpcoming(state, today).take(5)
     val slices = expenseBreakdown(state.transactions, month, 5)
+
+    fun openScheduleItem(item: ScheduleItem) {
+        if (item.isTask) {
+            val pid = item.projectId
+            val tid = item.taskId
+            if (pid != null && tid != null) onEditTask(pid, tid)
+        } else {
+            onEditEvent(item.eventId ?: item.id)
+        }
+    }
+
+    fun toggleScheduleItem(item: ScheduleItem) {
+        if (item.isTask) {
+            val pid = item.projectId
+            val tid = item.taskId
+            if (pid != null && tid != null) store.toggleTask(pid, tid)
+        } else {
+            store.toggleEvent(item.eventId ?: item.id)
+        }
+    }
+
     val overviewProjects = state.projects
         .sortedWith(compareBy<Project>({ when (it.status) { "active" -> 0; "paused" -> 1; else -> 2 } }, { -it.createdAt }))
         .take(4)
@@ -102,15 +125,15 @@ fun OverviewScreen(
         else -> "夜深了"
     }
     val headline = when {
-        todayEvents.isEmpty() -> "$greeting，留一点空白。"
-        todayEvents.all { it.done } -> "$greeting，今天都完成了。"
+        todayItems.isEmpty() -> "$greeting，留一点空白。"
+        todayItems.all { it.done } -> "$greeting，今天都完成了。"
         else -> "$greeting，慢慢来。"
     }
-    val pendingCount = todayEvents.count { !it.done }
+    val pendingCount = todayItems.count { !it.done }
     val subtitle = buildString {
-        append("${todayEvents.size} 件安排")
+        append("${todayItems.size} 件安排")
         append(" · ")
-        append(if (todayEvents.isEmpty()) "暂无待办" else "${pendingCount} 件待完成")
+        append(if (todayItems.isEmpty()) "暂无待办" else "${pendingCount} 件待完成")
         if (upcoming.isNotEmpty()) append(" · 前方还有 ${upcoming.size} 项")
     }
 
@@ -191,24 +214,24 @@ fun OverviewScreen(
         }
         item {
             SectionCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                if (todayEvents.isEmpty()) {
+                if (todayItems.isEmpty()) {
                     EmptyState(
                         icon = Icons.Rounded.CalendarMonth,
                         title = "今天还没有安排",
-                        text = "给自己留点白，或记下一件想做的事。",
+                        text = "给自己留点白，或记下一件待办。",
                     )
                     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.Center) {
                         TextAction("＋ 新建日程", onClick = { onNewEvent(today) })
                     }
                 } else {
-                    todayEvents.forEachIndexed { index, event ->
+                    todayItems.forEachIndexed { index, item ->
                         if (index > 0) RowDivider()
-                        EventRow(
-                            event = event,
-                            project = state.projects.firstOrNull { it.id == event.projectId },
-                            toggleLabel = "标记完成：${event.title}",
-                            onClick = { onEditEvent(event.id) },
-                            onToggle = { store.toggleEvent(event.id) },
+                        ScheduleRow(
+                            item = item,
+                            project = state.projects.firstOrNull { it.id == item.projectId },
+                            toggleLabel = "标记完成：${item.title}",
+                            onClick = { openScheduleItem(item) },
+                            onToggle = { toggleScheduleItem(item) },
                         )
                     }
                     RowDivider()
@@ -223,7 +246,7 @@ fun OverviewScreen(
                 index = "03",
                 title = "即将到来",
                 trailing = if (upcoming.isNotEmpty()) {
-                    { TextAction("全部日程", onClick = { onGoTab("calendar") }) }
+                    { TextAction("全部安排", onClick = { onGoTab("calendar") }) }
                 } else null,
             )
         }
@@ -236,14 +259,14 @@ fun OverviewScreen(
                         text = "可以提前为接下来几天做点计划。",
                     )
                 } else {
-                    upcoming.forEachIndexed { index, event ->
+                    upcoming.forEachIndexed { index, item ->
                         if (index > 0) RowDivider()
-                        EventRow(
-                            event = event,
-                            project = state.projects.firstOrNull { it.id == event.projectId },
-                            toggleLabel = "标记完成：${event.title}",
-                            onClick = { onEditEvent(event.id) },
-                            onToggle = { store.toggleEvent(event.id) },
+                        ScheduleRow(
+                            item = item,
+                            project = state.projects.firstOrNull { it.id == item.projectId },
+                            toggleLabel = "标记完成：${item.title}",
+                            onClick = { openScheduleItem(item) },
+                            onToggle = { toggleScheduleItem(item) },
                             showDate = true,
                         )
                     }
@@ -440,7 +463,7 @@ private fun BalanceHero(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(c.hero, Color(0xFFF3E9DA)),
+                    listOf(c.hero, c.heroSoft),
                 ),
             )
             .clickable(onClick = onClick),
@@ -454,7 +477,11 @@ private fun BalanceHero(
                     val glowRadius = size.width * 0.72f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0x40B56235), Color(0x14B56235), Color.Transparent),
+                            colors = listOf(
+                                c.accent.copy(alpha = 0.25f),
+                                c.accent.copy(alpha = 0.08f),
+                                Color.Transparent,
+                            ),
                             center = glowCenter,
                             radius = glowRadius,
                         ),
@@ -522,7 +549,7 @@ private fun BalanceHero(
                                 .fillMaxWidth(usedRatio)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(3.dp))
-                                .background(if (over) Color(0xFFF3AE95) else ink),
+                                .background(if (over) c.red else ink),
                         )
                     }
                 }
@@ -531,7 +558,7 @@ private fun BalanceHero(
                     text = usedPct?.let { "$it%" } ?: "—",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (over) Color(0xFFFFD4C4) else ink,
+                    color = if (over) c.red else ink,
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
@@ -540,7 +567,7 @@ private fun BalanceHero(
                 Text(
                     text = budgetLine,
                     fontSize = 11.5.sp,
-                    color = if (over) Color(0xFFFFD4C4) else ink.copy(alpha = 0.72f),
+                    color = if (over) c.red else ink.copy(alpha = 0.72f),
                     modifier = Modifier.weight(1f),
                 )
                 Text("看账本", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = ink.copy(alpha = 0.9f))

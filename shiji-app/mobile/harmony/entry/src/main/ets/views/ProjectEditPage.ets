@@ -36,6 +36,7 @@ import { addDays, dayLabel, diffDays, isValidDate, todayStr, uid } from '../core
 // 新建 / 编辑项目
 @Component
 export struct ProjectEditPage {
+  @StorageLink('theme') theme: string = 'light';
   @Prop projectId: string = '';
   @StorageLink('storeVersion') storeVersion: number = 0;
 
@@ -111,9 +112,9 @@ export struct ProjectEditPage {
     const start: string = this.startDate.trim();
     const end: string = this.endDate.trim();
     if (!isValidDate(start) || !isValidDate(end) || end < start) {
-      return colors().accent;
+      return colors(this.theme).accent;
     }
-    return colors().muted2;
+    return colors(this.theme).muted2;
   }
 
   private addDraftTask(): void {
@@ -224,14 +225,14 @@ export struct ProjectEditPage {
   colorSwatch(item: string, index: number) {
     Stack() {
       if (this.color === item) {
-        Icon({ name: 'check', iconSize: 16, tint: colors().primaryInk })
+        Icon({ name: 'check', iconSize: 16, tint: colors(this.theme).primaryInk })
       }
     }
     .width(38)
     .height(38)
     .borderRadius(19)
     .backgroundColor(item)
-    .border({ width: this.color === item ? 2 : 0, color: colors().ink })
+    .border({ width: this.color === item ? 2 : 0, color: colors(this.theme).ink })
     .margin({ right: SPACE_SM, bottom: SPACE_SM })
     .onClick(() => {
       this.color = item;
@@ -293,7 +294,7 @@ export struct ProjectEditPage {
                   ChoiceChip({
                     text: option.label,
                     active: this.status === option.key,
-                    activeColor: colors().primary,
+                    activeColor: colors(this.theme).primary,
                     onTap: () => {
                       this.status = option.key;
                     },
@@ -361,15 +362,15 @@ export struct ProjectEditPage {
               Column() {
                 Text(`当前共 ${this.existingTaskCount()} 个任务`)
                   .fontSize(FONT_MD)
-                  .fontColor(colors().ink)
+                  .fontColor(colors(this.theme).ink)
                 Text('需要新增任务？保存后进入项目详情，点「＋ 添加任务」。')
                   .fontSize(FONT_XS)
-                  .fontColor(colors().muted2)
+                  .fontColor(colors(this.theme).muted2)
                   .margin({ top: 4 })
               }
               .width('100%')
               .padding(SPACE_MD)
-              .backgroundColor(colors().bgSoft)
+              .backgroundColor(colors(this.theme).bgSoft)
               .borderRadius(RADIUS_MD)
               .alignItems(HorizontalAlign.Start)
             }
@@ -379,7 +380,7 @@ export struct ProjectEditPage {
                 if (this.draftTasks.length === 0) {
                   Text('还没有初始任务，也可以留空，创建后再补。')
                     .fontSize(FONT_XS)
-                    .fontColor(colors().muted2)
+                    .fontColor(colors(this.theme).muted2)
                     .width('100%')
                     .margin({ bottom: SPACE_SM })
                 } else {
@@ -389,7 +390,7 @@ export struct ProjectEditPage {
                       Row() {
                         Text(`${index + 1}. ${item}`)
                           .fontSize(FONT_SM)
-                          .fontColor(colors().ink)
+                          .fontColor(colors(this.theme).ink)
                           .layoutWeight(1)
                           .maxLines(1)
                           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -401,9 +402,9 @@ export struct ProjectEditPage {
                       }
                       .width('100%')
                       .padding({ left: SPACE_MD, right: SPACE_XS, top: SPACE_XS, bottom: SPACE_XS })
-                      .backgroundColor(colors().surface)
+                      .backgroundColor(colors(this.theme).surface)
                       .borderRadius(RADIUS_MD)
-                      .border({ width: 1, color: colors().line })
+                      .border({ width: 1, color: colors(this.theme).line })
                       .margin({ bottom: SPACE_SM })
                       .alignItems(VerticalAlign.Center)
                     },
@@ -427,7 +428,7 @@ export struct ProjectEditPage {
                   Text('添加')
                     .fontSize(FONT_MD)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(colors().primary)
+                    .fontColor(colors(this.theme).primary)
                     .padding({ left: SPACE_MD, right: SPACE_SM, top: SPACE_SM, bottom: SPACE_SM })
                     .onClick(() => this.addDraftTask())
                 }
@@ -458,7 +459,7 @@ export struct ProjectEditPage {
 
           Text(this.editing ? '修改会立即同步到项目列表与详情页。' : '创建后可以继续添加任务、排期、关联账目与位置。')
             .fontSize(FONT_XS)
-            .fontColor(colors().muted2)
+            .fontColor(colors(this.theme).muted2)
             .textAlign(TextAlign.Center)
             .width('100%')
             .margin({ top: SPACE_MD })
@@ -474,6 +475,6 @@ export struct ProjectEditPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(colors().bg)
+    .backgroundColor(colors(this.theme).bg)
   }
 }

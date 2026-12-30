@@ -5,7 +5,16 @@
  */
 
 import { normalizeAssistantAction } from './ai.js';
-import { PROJECT_COLORS, categoriesFor, isDateStr, roundMoney, todayStr, uid } from './model.js';
+import {
+  PROJECT_COLORS,
+  addDays,
+  categoriesFor,
+  isDateStr,
+  nextTaskRange,
+  roundMoney,
+  todayStr,
+  uid,
+} from './model.js';
 
 const MAX_TASK_TITLE = 80;
 const MAX_PROJECT_NAME = 60;
@@ -118,9 +127,26 @@ function applyOne(next, action, now) {
     if (startDate && !endDate) endDate = startDate;
     if (!startDate && endDate) startDate = endDate;
     if (startDate && endDate && endDate < startDate) endDate = startDate;
+    if (!startDate) {
+      const suggested =
+        nextTaskRange(
+          tasks,
+          isDateStr(project.startDate) ? project.startDate : todayStr(),
+          isDateStr(project.endDate) ? project.endDate : addDays(todayStr(), 30),
+        ) || null;
+      if (suggested) {
+        startDate = suggested.startDate;
+        endDate = suggested.endDate;
+      }
+    }
     project.tasks = tasks;
     project.tasks.push({ id: uid('task'), title, done: false, completedAt: null, startDate, endDate });
-    return { ok: true, text: `已给项目「${project.name}」添加任务「${title}」。` };
+    return {
+      ok: true,
+      text: `已给项目「${project.name}」添加任务「${title}」${
+        startDate && endDate ? `（${startDate}${endDate !== startDate ? ` 至 ${endDate}` : ''}）` : ''
+      }，已排入日程。`,
+    };
   }
 
   if (name === 'complete_task') {
